@@ -8,6 +8,7 @@ import type { Permission } from "@/lib/admin/permissions";
 import { dailySeries, ordersByStatus, overviewKpis, recentOrders, topProducts, type DailyPoint, type OverviewKpis } from "@/lib/admin/services/finance";
 import { unreadCount } from "@/lib/admin/services/notifications";
 import { lowStockDefault } from "@/lib/admin/services/settings";
+import { legalProblems } from "@/lib/checkout/service";
 import { getSql } from "@/lib/db/client";
 import { logError } from "@/lib/log";
 
@@ -61,17 +62,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const emptySeries: DailyPoint[] = daysIn(range).map((day) => ({ day, orders: 0, revenue: {} }));
   // Start the setting read in parallel too; overviewKpis only needs it once it arrives.
   const lowStock = lowStockDefault(sql);
-  const [k, series, statuses, top, recent, unread] = await Promise.all([
+  const [k, series, statuses, top, recent, unread, legalIssues] = await Promise.all([
     load("summary", lowStock.then((n) => overviewKpis(sql, range, n)), EMPTY_KPIS, failed),
     load("daily chart", dailySeries(sql, range), emptySeries, failed),
     load("orders by step", ordersByStatus(sql, range), [] as StatusCount[], failed),
     load("best sellers", topProducts(sql, range, 6), [] as TopProduct[], failed),
     can("orders.view") ? load("latest orders", recentOrders(sql), [] as RecentOrder[], failed) : Promise.resolve([] as RecentOrder[]),
     can("notifications.view") ? load("alerts", unreadCount(sql, session.user.id), 0, failed) : Promise.resolve(0),
+    can("settings.manage") || can("content.manage") ? load("legal readiness", legalProblems(sql), [] as string[], failed) : Promise.resolve([] as string[]),
   ]);
   const currencies = [...new Set(["EUR", ...Object.keys(k.revenueByCurrency)])];
 
   const todos: Todo[] = [];
+  if (legalIssues.length > 0) {
+    const hasSellerIssue = legalIssues.some((issue) => issue.startsWith("seller "));
+    const goToSettings = hasSellerIssue && can("settings.manage");
+    todos.push({
+      tone: "urgent",
+      text: "Checkout is blocked — store legal information is incomplete",
+      detail: `${legalIssues.join("; ")}.`,
+      href: goToSettings ? "/admin/settings" : "/admin/content",
+      button: goToSettings ? "Fix in Settings" : "Fix in Content",
+    });
+  }
   if (k.toFulfill && can("orders.view"))
     todos.push({ tone: "urgent", text: `${plural(k.toFulfill, "order is", "orders are")} paid and waiting to be sent`, detail: "The customers paid. Send these orders to your supplier.", href: "/admin/orders?status=paid", button: "Send orders" });
   if (k.failedSupplierOrders && can("suppliers.view"))

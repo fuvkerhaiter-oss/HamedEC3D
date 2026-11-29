@@ -54,6 +54,7 @@ export async function legalProblems(db: Db): Promise<string[]> {
 /**
  * Production refuses orders until the legal pages are published AND filled in and the seller identity is complete
  * (development only warns). Fails closed in production: if the check itself errors, no order is taken.
+ * Returns a generic public-facing message so internal seller/legal setup details are only shown in the admin dashboard.
  */
 export async function legalBlocker(db: Db, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   const prod = env.NODE_ENV === "production";
@@ -61,10 +62,10 @@ export async function legalBlocker(db: Db, env: NodeJS.ProcessEnv = process.env)
   try {
     problems = await legalProblems(db);
   } catch {
-    return prod ? "The store's legal information could not be checked." : null;
+    return prod ? "Checkout is coming soon." : null;
   }
   if (!problems.length) return null;
-  return prod ? `The store's legal information is incomplete (${problems.slice(0, 3).join("; ")}).` : null;
+  return prod ? "Checkout is coming soon." : null;
 }
 
 export async function startCheckout(

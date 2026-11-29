@@ -251,7 +251,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
       {/* The hero preview is a picture: no HUD, no rooms, no loading screen (the hero shows the still image). */}
       {playing && <Hud catalog={catalog} />}
       {playing && <RoomHud />}
-      {playing && <MiniMap signs={layout.signs} />}
+      {playing && <MiniMap signs={layout.signs} shops={catalog.shops} />}
       {!embedded && <LoadingScreen />}
       {playing && <RotateHint />}
       {playing && contextLost && <ContextLostNotice />}

@@ -7,11 +7,12 @@
  * the other shoppers in the room (../map/map-live, multiplayer/net). Pure DOM: no work in the 3D render loop.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PublicShop } from "@/features/rentals/format";
 import type { Sign } from "../layout";
 import { STORE_ENV } from "../env/supermarket";
 import { CHRISTMAS_ON, XMAS_TREE } from "../env/christmas";
 import { GATE, GATE_X, LUCKY_WHEEL, NEW_END_X, OLD_END_X, SUPPORTERS_STAND } from "../env/extension";
-import { HALL_WALL, SHOP_DOOR, SHOP_UNITS, SIDE_WALL, wallOf } from "../env/shops";
+import { HALL_WALL, SHOP_DOOR, SHOP_UNITS, SIDE_WALL, wallOf, type ShopUnit } from "../env/shops";
 import { aisleLabels, headingUpRotation, MAP_BOUNDS, mapFrame, mapHeading, type MapFrame } from "../map/map-geometry";
 
 const MAP_W = MAP_BOUNDS.maxX - MAP_BOUNDS.minX;
@@ -57,8 +58,28 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.fillText(text, x, y);
 }
 
+function truncate(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+function shopMapText(u: ShopUnit, shopsById: Map<string, PublicShop>): { title: string; subtitle: string; zone: string } {
+  const info = shopsById.get(u.id);
+  if (info?.state === "rented") {
+    const brand = (info.brand ?? info.storefront?.brand ?? "").trim();
+    if (brand) {
+      return {
+        title: truncate(brand.toUpperCase(), 16),
+        subtitle: u.label,
+        zone: `${truncate(brand, 22)} · ${u.label}`,
+      };
+    }
+    return { title: u.label, subtitle: "RESERVED", zone: `${u.label} · reserved` };
+  }
+  return { title: u.label, subtitle: "FOR RENT", zone: `${u.label} · for rent` };
+}
+
 /** Static layer: the building and everything fixed in it. */
-function drawStatic(ctx: CanvasRenderingContext2D, f: MapFrame, signs: Sign[], large: boolean) {
+function drawStatic(ctx: CanvasRenderingContext2D, f: MapFrame, signs: Sign[], shopsById: Map<string, PublicShop>, large: boolean) {
   const { px, py, s } = f;
   const env = STORE_ENV;
   const z0 = env.interior.min[2];
@@ -193,8 +214,9 @@ function drawStatic(ctx: CanvasRenderingContext2D, f: MapFrame, signs: Sign[], l
     const out = u.side === "N" ? 1 : -1;
     if (!large) continue; // the rotating compact map draws its labels upright itself
     {
-      label(ctx, u.label, px(u.x), py(z + out * 0.95), Math.max(10, s * 0.55), C.amber, 800);
-      label(ctx, "FOR RENT", px(u.x), py(z + out * 1.75), Math.max(8, s * 0.36), C.cream, 700);
+      const t = shopMapText(u, shopsById);
+      label(ctx, t.title, px(u.x), py(z + out * 0.95), Math.max(10, s * 0.55), C.amber, 800);
+      label(ctx, t.subtitle, px(u.x), py(z + out * 1.75), Math.max(8, s * 0.36), C.cream, 700);
     }
   }
 
@@ -321,7 +343,7 @@ function drawLive(ctx: CanvasRenderingContext2D, f: MapFrame, large: boolean, t:
 }
 
 /** Static + live canvases at one size. */
-function MapCanvas({ width, signs, large }: { width: number; signs: Sign[]; large: boolean }) {
+function MapCanvas({ width, signs, shopsById, large }: { width: number; signs: Sign[]; shopsById: Map<string, PublicShop>; large: boolean }) {
   const frame = useMemo(() => mapFrame(width), [width]);
   const staticRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
@@ -335,7 +357,7 @@ function MapCanvas({ width, signs, large }: { width: number; signs: Sign[]; larg
       c.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     const sctx = staticRef.current?.getContext("2d");
-    if (sctx) drawStatic(sctx, frame, signs, large);
+    if (sctx) drawStatic(sctx, frame, signs, shopsById, large);
     const lctx = liveRef.current?.getContext("2d");
     if (!lctx) return;
     let raf = 0;
@@ -348,7 +370,7 @@ function MapCanvas({ width, signs, large }: { width: number; signs: Sign[]; larg
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [frame, signs, large]);
+  }, [frame, signs, shopsById, large]);
 
   const style = { width: frame.width, height: frame.height };
   return (
@@ -362,11 +384,11 @@ function MapCanvas({ width, signs, large }: { width: number; signs: Sign[]; larg
 // ───────────────────────────── compact heading-up map ─────────────────────────────
 
 /** Where the shopper is, in words (shown under the compact map). */
-function zoneName(x: number, z: number, aisles: { text: string; x: number; z: number }[]): string {
+function zoneName(x: number, z: number, aisles: { text: string; x: number; z: number }[], shopsById: Map<string, PublicShop>): string {
   const near = (ax: number, az: number, r: number) => Math.hypot(x - ax, z - az) < r;
   for (const u of SHOP_UNITS) {
     const w = (u.wall === "hall" ? HALL_WALL : SIDE_WALL)[u.side].inner;
-    if (Math.abs(x - u.x) < SHOP_DOOR.width / 2 + 1.2 && Math.abs(z - w) < 3.2) return `${u.label} · for rent`;
+    if (Math.abs(x - u.x) < SHOP_DOOR.width / 2 + 1.2 && Math.abs(z - w) < 3.2) return shopMapText(u, shopsById).zone;
   }
   if (near(LUCKY_WHEEL.x, LUCKY_WHEEL.z, 4.5)) return "Lucky wheel";
   if (CHRISTMAS_ON && near(XMAS_TREE.x, XMAS_TREE.z, XMAS_TREE.radius + 2)) return "Christmas tree";
@@ -382,7 +404,7 @@ function zoneName(x: number, z: number, aisles: { text: string; x: number; z: nu
 }
 
 /** Round, heading-up minimap: the shopper stays in the middle pointing up; the store turns and slides around them. */
-function CompassMap({ size, signs, onZone }: { size: number; signs: Sign[]; onZone: (zone: string) => void }) {
+function CompassMap({ size, signs, shopsById, onZone }: { size: number; signs: Sign[]; shopsById: Map<string, PublicShop>; onZone: (zone: string) => void }) {
   const frame = useMemo(() => mapFrame((size / 30) * MAP_W), [size]); // ~30 m across the dial
   const ref = useRef<HTMLCanvasElement>(null);
   const aisles = useMemo(() => aisleLabels(signs), [signs]);
@@ -398,7 +420,7 @@ function CompassMap({ size, signs, onZone }: { size: number; signs: Sign[]; onZo
     const ctx = c?.getContext("2d");
     if (!sctx || !c || !ctx) return;
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawStatic(sctx, frame, signs, false);
+    drawStatic(sctx, frame, signs, shopsById, false);
     c.width = Math.round(size * dpr);
     c.height = Math.round(size * dpr);
 
@@ -451,7 +473,7 @@ function CompassMap({ size, signs, onZone }: { size: number; signs: Sign[]; onZo
       };
       for (const u of SHOP_UNITS) {
         const w = (u.wall === "hall" ? HALL_WALL : SIDE_WALL)[u.side].inner;
-        put(u.label, u.x, w + (u.side === "N" ? 1.4 : -1.4), C.amber);
+        put(shopMapText(u, shopsById).title, u.x, w + (u.side === "N" ? 1.4 : -1.4), C.amber);
       }
       put("COMING SOON", (GATE_X + NEW_END_X) / 2, 0.7, C.amber);
       put("ENTRANCE", (ENTRANCE.x0 + ENTRANCE.x1) / 2, ENTRANCE.z - 1.3, "#7fe0a8");
@@ -524,7 +546,7 @@ function CompassMap({ size, signs, onZone }: { size: number; signs: Sign[]; onZo
 
       if (p.valid && t - zoneAt > 250) {
         zoneAt = t;
-        const zone = zoneName(p.x, p.z, aisles);
+        const zone = zoneName(p.x, p.z, aisles, shopsById);
         if (zone !== lastZone) {
           lastZone = zone;
           onZone(zone);
@@ -533,7 +555,7 @@ function CompassMap({ size, signs, onZone }: { size: number; signs: Sign[]; onZo
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [frame, size, signs, aisles, onZone]);
+  }, [frame, size, signs, shopsById, aisles, onZone]);
 
   return <canvas ref={ref} style={{ width: size, height: size }} className="block rounded-full" aria-hidden />;
 }
@@ -554,7 +576,7 @@ function Legend() {
       {item(dot("#ff7eb6"), "Demo bots")}
       {item(box(C.gondola), "Aisles")}
       {item(box("rgba(47,143,91,0.85)"), "Checkout / entrance")}
-      {item(box(C.amber), "Shops for rent")}
+      {item(box(C.amber), "Brand shops & for rent")}
       {item(box("rgba(214,162,62,0.95)"), "Lucky wheel")}
       {item(box("rgba(247,196,22,0.35)"), "Coming soon")}
     </div>
@@ -562,7 +584,8 @@ function Legend() {
 }
 
 /** HUD minimap: compact while playing, large overlay on N / tap. */
-export function MiniMap({ signs }: { signs: Sign[] }) {
+export function MiniMap({ signs, shops }: { signs: Sign[]; shops?: PublicShop[] }) {
+  const shopsById = useMemo(() => new Map((shops ?? []).map((s) => [s.id, s])), [shops]);
   const locked = useStoreUi((s) => s.locked);
   const inspect = useStoreUi((s) => s.inspect);
   const touchMode = useStoreUi((s) => s.touchMode);
@@ -609,7 +632,7 @@ export function MiniMap({ signs }: { signs: Sign[] }) {
           className={`rounded-full p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.55)] ring-1 ring-black/40 ${touchMode ? "pointer-events-auto" : ""}`}
           style={{ background: "radial-gradient(circle at 30% 25%, #3a3424, #0d1311 70%)" }}
         >
-          <CompassMap size={small} signs={signs} onZone={setZone} />
+          <CompassMap size={small} signs={signs} shopsById={shopsById} onZone={setZone} />
         </div>
         <div className="flex max-w-[16rem] items-center gap-2 rounded-full bg-ink/85 px-3.5 py-1.5 text-cream shadow-lg ring-1 ring-amber/40 backdrop-blur">
           <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-amber" />
@@ -628,7 +651,7 @@ export function MiniMap({ signs }: { signs: Sign[] }) {
               <p className="text-xs text-cream/60">{touchMode ? "Tap to close" : "Press N to close"} · Seen from above · N on the small map = top of this map</p>
             </div>
             <div className="overflow-hidden rounded-2xl ring-1 ring-cream/10">
-              <MapCanvas width={big} signs={signs} large />
+              <MapCanvas width={big} signs={signs} shopsById={shopsById} large />
             </div>
             <Legend />
           </div>

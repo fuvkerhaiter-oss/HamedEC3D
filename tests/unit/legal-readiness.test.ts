@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { legalBlocker } from "../../src/lib/checkout/service";
 import { fillLegalPlaceholders } from "../../src/lib/legal/fill";
 import { legalPageProblems, legalReadiness, placeholderSignal, sellerIdentityProblems } from "../../src/lib/legal/readiness";
 import { LEGAL_PAGES } from "../../src/lib/legal/templates";
@@ -42,4 +43,17 @@ test("filled pages + complete identity pass; missing/short pages and an unnamed 
   assert.ok(legalReadiness([{ slug: "terms", body: "Short." }, ...pages.slice(1)], seller, REQUIRED).some((p) => p.includes("too short")));
   const other = REQUIRED.map((slug) => ({ slug, body: realBody("Someone Else S.p.A.") }));
   assert.ok(legalReadiness(other, seller, REQUIRED).some((p) => p.includes("does not name")));
+});
+
+test("legalBlocker returns generic coming soon message in production without leaking details", async () => {
+  const emptyDb = (async () => []) as unknown as Parameters<typeof legalBlocker>[0];
+  const failingDb = (async () => {
+    throw new Error("db error");
+  }) as unknown as Parameters<typeof legalBlocker>[0];
+  const prodEnv = { ...process.env, NODE_ENV: "production" as const };
+  const devEnv = { ...process.env, NODE_ENV: "development" as const };
+
+  assert.equal(await legalBlocker(emptyDb, prodEnv), "Checkout is coming soon.");
+  assert.equal(await legalBlocker(failingDb, prodEnv), "Checkout is coming soon.");
+  assert.equal(await legalBlocker(emptyDb, devEnv), null);
 });

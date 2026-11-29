@@ -10,6 +10,7 @@ import { saveProductAction, saveProfileAction, setOpenAction } from "@/app/selle
 import { SignPreview } from "./ui";
 import { SignFontPicker, SignFontInput } from "@/features/rentals/SignFontPicker";
 import { DEFAULT_SIGN_FONT } from "@/lib/rentals/sign-fonts";
+import { useUnsavedWarning } from "@/lib/hooks/useUnsavedWarning";
 
 type Action = (prev: SellerResult | null, fd: FormData) => Promise<SellerResult>;
 
@@ -98,9 +99,13 @@ export function ProfileForm({
   const [sign, setSign] = useState(signName);
   const [accent, setAccent] = useState(t.accent_color);
   const [fontId, setFontId] = useState(t.sign_font || DEFAULT_SIGN_FONT);
+  const [formTouched, setFormTouched] = useState(false);
   const fe = (!state?.ok && state?.fieldErrors) || {};
+  // Any controlled field changed, or any text input was edited
+  const dirty = formTouched || sign !== signName || accent !== t.accent_color || fontId !== (t.sign_font || DEFAULT_SIGN_FONT);
+  useUnsavedWarning(dirty && !state?.ok);
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} className="space-y-6" onChange={() => setFormTouched(true)}>
       {/* Two-column: fields left, live sign preview right */}
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div className="space-y-5">
@@ -176,9 +181,14 @@ export function ProfileForm({
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Submit>Save brand</Submit>
+        <Submit>{dirty ? "● Save brand" : "Save brand"}</Submit>
         <Result state={state} />
       </div>
+      {dirty && !state && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+          You have unsaved changes. Press <strong>Save brand</strong> before leaving this page.
+        </p>
+      )}
     </form>
   );
 }

@@ -36,14 +36,14 @@ export const saveProfileAction = sellerAction(
   async (input, { sql, tenant }) => {
     const { signPending } = await updateProfile(sql, tenant, input);
     refresh();
-    return { ok: true, message: signPending ? "Saved. Your new sign name goes live once our team approves it (usually within a day)." : "Saved. Your shop is updated." };
+    return { ok: true, message: signPending ? "Saved! Your new sign name goes live once our team approves it (usually within a day). Until then the 3D sign shows \"Opening soon\"." : "Saved! Your brand details and shop are updated. It may take up to a minute to appear in the 3D store." };
   },
 );
 
 export const saveDoorAction = sellerAction(DoorStyleInput, async (style, { sql, tenant }) => {
   await setDoorStyle(sql, tenant.id, style);
   refresh();
-  return { ok: true, message: "Saved. Your shop door in the 3D store is updated." };
+  return { ok: true, message: "Saved! Your door colour and lighting are updated. It may take up to a minute to appear in the 3D store." };
 });
 
 export const setOpenAction =sellerAction(z.object({ open: bool }), async ({ open }, { sql, tenant }) => {

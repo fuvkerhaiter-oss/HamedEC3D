@@ -176,7 +176,15 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
           <p role="status" className="rounded-2xl bg-amber/20 px-4 py-3 text-sm">Payment was cancelled. You have not been charged; your cart is still here.</p>
         )}
         {unavailable && (
-          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">Checkout is temporarily unavailable. {unavailable}</p>
+          unavailable === "Checkout is coming soon." ? (
+            <p role="status" className="rounded-2xl bg-amber/20 px-4 py-3 text-sm font-medium text-ink">
+              Checkout is coming soon.
+            </p>
+          ) : (
+            <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
+              Checkout is temporarily unavailable. {unavailable}
+            </p>
+          )
         )}
 
         <section className="rounded-3xl bg-white/70 p-5 shadow-card sm:p-6">

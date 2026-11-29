@@ -18,15 +18,16 @@ import {
   rainbowHue,
   type DoorStyle,
 } from "@/lib/rentals/door-style";
+import { useUnsavedWarning } from "@/lib/hooks/useUnsavedWarning";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 type Action = (prev: Result | null, fd: FormData) => Promise<Result>;
 
-function SaveButton() {
+function SaveButton({ dirty }: { dirty: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className="btn-primary px-5 py-2.5">
-      {pending ? "Saving…" : "Save door"}
+      {pending ? "Saving…" : dirty ? "● Save door" : "Save door"}
     </button>
   );
 }
@@ -153,6 +154,9 @@ export function DoorStyleEditor({ action, initial, fields = {}, stacked = false 
   const [s, setS] = useState<DoorStyle>(initial);
   const set = (p: Partial<DoorStyle>) => setS((x) => ({ ...x, ...p }));
   const fe = state && !state.ok ? (state.fieldErrors ?? {}) : {};
+  // Track unsaved changes: compare current state against the last saved (or initial) values.
+  const dirty = s.frame !== initial.frame || s.light !== initial.light || s.effect !== initial.effect || s.level !== initial.level;
+  useUnsavedWarning(dirty);
   return (
     <form action={formAction} className={`grid gap-6 ${stacked ? "" : "md:grid-cols-[1fr_minmax(0,420px)]"}`}>
       {Object.entries(fields).map(([k, v]) => (
@@ -194,11 +198,16 @@ export function DoorStyleEditor({ action, initial, fields = {}, stacked = false 
         )}
         {s.effect === "off" && <input type="hidden" name="level" value={s.level} />}
         <div className="flex flex-wrap items-center gap-3">
-          <SaveButton />
+          <SaveButton dirty={dirty} />
           <button type="button" className="btn-ghost px-4 py-2.5" onClick={() => setS({ ...DEFAULT_DOOR_STYLE })}>
             Reset to default
           </button>
         </div>
+        {dirty && !state && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+            You have unsaved changes. Press <strong>Save door</strong> before leaving this page.
+          </p>
+        )}
         {state && (
           <p role={state.ok ? "status" : "alert"} className={`rounded-xl px-3 py-2 text-sm ${state.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
             {state.ok ? (state.message ?? "Saved.") : state.error}

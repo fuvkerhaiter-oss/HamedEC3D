@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   }
   const db = getSql();
   const legal = await legalBlocker(db);
-  if (legal) return NextResponse.json({ error: `Checkout is not open yet. ${legal}` }, { status: 503 });
+  if (legal) return NextResponse.json({ error: legal }, { status: 503 });
   void expireStalePendingOrders(db).catch((e) => logError("pending order expiry failed", e));
   try {
     const user = await getAuthUser();
