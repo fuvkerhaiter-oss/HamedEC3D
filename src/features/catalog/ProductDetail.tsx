@@ -8,6 +8,7 @@ import { canOptimize } from "@/lib/catalog/image";
 import { priceIn, stockStatus, type Product } from "@/lib/catalog/types";
 import { MARKETS } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
+import { OrderingNotice } from "@/features/checkout/OrderingNotice";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
 
@@ -99,6 +100,7 @@ export function ProductDetail({ product, categoryName }: { product: Product; cat
             View cart & checkout
           </button>
         )}
+        <OrderingNotice className="mt-4" />
         <span className="sr-only" aria-live="polite">{added ? `${product.name} added to cart` : ""}</span>
         <ul className="mt-6 grid gap-2 text-sm text-ink-soft sm:grid-cols-3">
           {["Delivery options & cost shown at checkout", "Secure payment by Stripe", "14-day right of withdrawal (EU)"].map((t) => (

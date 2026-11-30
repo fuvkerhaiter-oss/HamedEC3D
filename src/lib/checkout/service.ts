@@ -11,6 +11,9 @@ import { publicStorageUrl } from "../catalog/source-map";
 import { orderUrl } from "./order-link";
 import { getSetting } from "../admin/services/settings";
 import { legalReadiness, type SellerIdentity } from "../legal/readiness";
+import { loadShippingZones } from "../admin/services/shipping";
+import { marketCountries } from "../markets";
+import { shippingCoverage } from "../shipping/quote";
 
 /**
  * Unpaid checkouts hold stock briefly: the payment page expires after CHECKOUT_SESSION_SECONDS (Stripe minimum
@@ -66,6 +69,17 @@ export async function legalBlocker(db: Db, env: NodeJS.ProcessEnv = process.env)
   }
   if (!problems.length) return null;
   return prod ? "Checkout is coming soon." : null;
+}
+
+/**
+ * True only when an order could really be placed right now: a payment provider and the order database are
+ * configured, the legal launch gate passes (checked as in production) and at least one market country has a priced
+ * shipping method. Anything that can't be checked counts as closed. Used by /api/health and /api/checkout/status.
+ */
+export async function checkoutOpen(db: Db, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  if (checkoutUnavailableReason(env)) return false;
+  const [legal, zones] = await Promise.all([legalBlocker(db, { ...env, NODE_ENV: "production" }), loadShippingZones(db)]);
+  return !legal && shippingCoverage(zones, marketCountries()).some((c) => c.shippable);
 }
 
 export async function startCheckout(
