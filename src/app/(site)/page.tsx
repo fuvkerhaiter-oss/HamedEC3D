@@ -13,8 +13,8 @@ import { ProductCard } from "@/components/ProductCard";
 import { categoryPath, isIndexable, organizationLd, siteUrl, websiteLd } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "WEGO SHIIIP · Online Store & Interactive 3D Supermarket" },
-  description: "Everyday finds for families and their pets. Shop the WEGO SHIIIP catalog in seconds, or walk our interactive 3D store in your browser. Prices in EUR and USD.",
+  title: { absolute: "WEGO SHIIIP · Online Pet Store · Happy Family, Happy Animals" },
+  description: "WEGO SHIIIP is an online pet store: products for dogs, cats and the families who love them. Shop the catalog, or walk our 3D store in your browser. Prices in EUR and USD.",
   alternates: { canonical: "/" },
 };
 
@@ -25,7 +25,7 @@ const SOCIAL = (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((s) =>
 export const revalidate = 60;
 
 const FEATURES: { title: string; body: string; icon: LucideIcon; dark?: boolean }[] = [
-  { title: "Walk the aisles", icon: Footprints, dark: true, body: "Step into our 3D supermarket on a computer or phone and look at products on the shelf before you buy. Nothing to download." },
+  { title: "Walk the aisles", icon: Footprints, dark: true, body: "Step into our 3D pet store on a computer or phone and look at products on the shelf before you buy. Nothing to download." },
   { title: "Real products", icon: PackageCheck, body: "Every item on the shelves is a real product with live stock, shipped to the EU and the United States." },
   { title: "Shop your way", icon: ShoppingCart, body: "Walk the store or browse the catalog: same prices, same cart. Check out as a guest or with an account." },
 ];
@@ -86,14 +86,14 @@ export default async function HomePage() {
             Happy Family, Happy Animals
           </p>
           <h1 className="vsw-hero-in max-w-xl font-display text-[2rem] leading-[1.05] text-cream sm:text-5xl [--d:240ms]">
-            {home.heroTitle || "Everyday finds for families and their pets."}
+            {home.heroTitle || "Pet products for happy families and happy animals."}
           </h1>
           <p className="vsw-hero-in max-w-lg text-base leading-relaxed text-cream/75 sm:text-lg [--d:360ms]">
-            {home.heroSubtitle || "Shop the catalog in seconds, or walk our 3D store right in your browser. Same products, same prices, same cart."}
+            {home.heroSubtitle || "Toys, beds, feeding, grooming and walking gear for dogs and cats. Shop the catalog in seconds, or walk our 3D store in your browser: same products, same prices, same cart."}
           </p>
           <div className="vsw-hero-in grid w-full grid-cols-2 gap-3 [--d:480ms] sm:flex sm:w-auto">
             <Link href={featured.length ? "#in-stock" : "/catalog"} className="btn-yellow min-h-12 whitespace-nowrap px-4 py-3.5 text-center text-[15px] sm:px-6 sm:text-base">
-              Shop products
+              Shop pet products
             </Link>
             <EnterStoreButton className="inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-full border border-cream/35 px-4 py-3.5 text-center text-[15px] font-semibold sm:px-6 sm:text-base transition hover:border-cream/70 hover:bg-cream/10">
               Enter the 3D store

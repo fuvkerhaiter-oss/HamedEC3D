@@ -17,7 +17,7 @@ export const PRODUCTION_ORIGIN = "https://www.wegoshiiip.com";
 export const LOGO_PATH = "/brand/wego-shiiip-logo.png";
 /** Site-wide share image (app/opengraph-image.jpg). Pages that set their own openGraph must repeat it, since
  *  Next replaces (not merges) the openGraph object. */
-export const DEFAULT_OG_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "WEGO SHIIIP logo in front of an aisle of the interactive 3D supermarket" };
+export const DEFAULT_OG_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "WEGO SHIIIP logo in front of an aisle of the interactive 3D pet store" };
 
 /**
  * Canonical origin, no trailing slash. NEXT_PUBLIC_SITE_URL wins (set it to the final https domain);

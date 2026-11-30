@@ -62,7 +62,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-12 pt-16 sm:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <Logo dark />
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">An immersive 3D supermarket in your browser. Real products, delivered across Europe and the United States.</p>
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">An online pet store for families and their animals. Shop the catalog or walk our 3D store; delivered across Europe and the United States.</p>
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">Shop</p>

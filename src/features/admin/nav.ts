@@ -23,7 +23,7 @@ export const ADMIN_NAV: NavItem[] = [
 
   { href: "/admin/products", label: "Products", hint: "Add, edit and publish what you sell", icon: "products", permission: "products.view", group: "Products" },
   { href: "/admin/products/images", label: "Product photos", hint: "Upload and manage product pictures", icon: "photo", permission: "products.view", group: "Products" },
-  { href: "/admin/categories", label: "Categories", hint: "Groups like Food, Toys, Snacks", icon: "categories", permission: "categories.manage", group: "Products" },
+  { href: "/admin/categories", label: "Categories", hint: "Departments like Dogs, Cats, Toys, Grooming", icon: "categories", permission: "categories.manage", group: "Products" },
   { href: "/admin/inventory", label: "Stock (Inventory)", hint: "How many of each item you have", icon: "stock", permission: "inventory.view", group: "Products" },
   { href: "/admin/store", label: "3D store shelves", hint: "What shoppers see on the 3D shelves", icon: "shelves", permission: "store.manage", group: "Products" },
   { href: "/admin/reviews", label: "Reviews", hint: "Approve or hide customer reviews", icon: "star", permission: "reviews.moderate", group: "Products" },

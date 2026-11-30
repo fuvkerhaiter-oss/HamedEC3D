@@ -34,7 +34,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "how-to-shop-the-3d-store",
     title: "How to shop in the WEGO SHIIIP 3D store",
-    description: "Controls, tips and what to do if your device can't run it: a short guide to the interactive 3D supermarket at WEGO SHIIIP, on computer and phone.",
+    description: "Controls, tips and what to do if your device can't run it: a short guide to the interactive 3D pet store at WEGO SHIIIP, on computer and phone.",
     published: "2026-11-22",
     updated: "2026-11-22",
     links: [
@@ -43,7 +43,7 @@ export const GUIDES: Guide[] = [
       { href: "/contact", label: "Help & contact" },
     ],
     blocks: [
-      { type: "p", text: "WEGO SHIIIP has two ways to shop the same products: the catalog, a classic list you can search and filter, and the 3D store, a supermarket you walk through in your web browser. Prices, stock and your cart are shared between them, so you can switch at any time." },
+      { type: "p", text: "WEGO SHIIIP has two ways to shop the same products: the catalog, a classic list you can search and filter, and the 3D store, a pet store you walk through in your web browser. Prices, stock and your cart are shared between them, so you can switch at any time." },
       { type: "h2", text: "What you need" },
       { type: "list", items: [
         "A recent browser with WebGL 2 (current Chrome, Edge, Firefox or Safari on computers, iPhones and Android phones).",

@@ -18,8 +18,8 @@ test("home page links to the store and the catalog", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
   // The headline says what the store sells; shopping the catalog comes first, the 3D store is optional.
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("pets");
-  await expect(page.getByRole("main").getByRole("link", { name: "Shop products" }).first()).toHaveAttribute("href", /^(#in-stock|\/catalog)$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/\bpet/i);
+  await expect(page.getByRole("main").getByRole("link", { name: "Shop pet products" }).first()).toHaveAttribute("href", /^(#in-stock|\/catalog)$/);
   const enter = page.getByRole("main").getByRole("link", { name: "Enter the store" });
   await expect(enter.first()).toBeVisible();
   for (const link of await enter.all()) await expect(link).toHaveAttribute("href", "/store");

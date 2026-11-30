@@ -7,8 +7,8 @@ import { StoreClient } from "@/features/store3d/StoreClient";
 import { categoryPath, isIndexable, productPath } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: "Interactive 3D Supermarket · Shop in Your Browser",
-  description: "Walk the aisles of the WEGO SHIIIP 3D supermarket in your browser, on computer or phone. Inspect real products, add them to your cart and check out. No download needed.",
+  title: "Interactive 3D Pet Store · Shop in Your Browser",
+  description: "Walk the aisles of the WEGO SHIIIP 3D pet store in your browser, on computer or phone. Inspect real products, add them to your cart and check out. No download needed.",
   alternates: { canonical: "/store" },
 };
 // Cached page (ISR, like the homepage): served from the CDN without waking a server function or the database,
@@ -36,7 +36,7 @@ export default async function StorePage() {
           differs from what the store shows. Without JavaScript, the <noscript> note points to the catalog. */}
       <section className="sr-only" aria-labelledby="store-title">
         <h1 id="store-title">WEGO SHIIIP 3D store: walk the aisles and shop in your browser</h1>
-        <p>An interactive 3D supermarket. Walk with W A S D (or the left thumb stick on phones), aim at a product and press E (or tap the hand button) to see photos, prices and options, and add it to your cart. Every product is also in the <Link href="/catalog">catalog</Link>. <Link href="/guides/how-to-shop-the-3d-store">How to shop the 3D store</Link>.</p>
+        <p>An interactive 3D pet store. Walk with W A S D (or the left thumb stick on phones), aim at a product and press E (or tap the hand button) to see photos, prices and options, and add it to your cart. Every product is also in the <Link href="/catalog">catalog</Link>. <Link href="/guides/how-to-shop-the-3d-store">How to shop the 3D store</Link>.</p>
         <h2>Departments</h2>
         <ul>{categories.map((c) => <li key={c.id}><Link href={categoryPath(c.slug)}>{c.name}</Link></li>)}</ul>
         <h2>Products on the shelves</h2>

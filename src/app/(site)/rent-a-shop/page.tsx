@@ -15,7 +15,7 @@ import { countryOptions } from "@/lib/storefront/supporters";
 export const dynamic = "force-dynamic"; // live availability
 export const metadata: Metadata = {
   title: "Rent a shop in the 3D store",
-  description: "Open your brand's own shop inside the WEGO SHIIIP 3D supermarket. Glass-front shop units in the main hall, at an introductory monthly price.",
+  description: "Open your brand's own shop inside the WEGO SHIIIP 3D pet store. Glass-front shop units in the main hall, at an introductory monthly price.",
   alternates: { canonical: "/rent-a-shop" },
 };
 
@@ -75,7 +75,7 @@ export default async function RentAShopPage({ searchParams }: { searchParams: Pr
             Open your own shop inside the <span className="text-amber">3D store</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
-            Rent a glass-fronted shop unit inside WEGO SHIIIP, the 3D supermarket shoppers walk through in their browser. Your brand, your shop, right where people shop.
+            Rent a glass-fronted shop unit inside WEGO SHIIIP, the 3D pet store shoppers walk through in their browser. Your brand, your shop, right where people shop.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
             <a href="#plans" className="btn-yellow px-7 py-4 text-base">
