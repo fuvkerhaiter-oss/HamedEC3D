@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm, OrderLookupForm } from "@/features/support/SupportForms";
+import { BusinessDetails } from "@/components/BusinessDetails";
+import { getStorefrontSettings } from "@/lib/storefront/settings";
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Help & contact",
@@ -16,7 +20,8 @@ const FAQ = [
   { q: "The 3D store doesn't work on my device", a: "You can always shop the same products, prices and stock in the list view.", link: { href: "/catalog", label: "Open the catalog" } },
 ];
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { business } = await getStorefrontSettings();
   return (
     <main className="mx-auto w-full max-w-5xl px-5 py-12">
       <p className="eyebrow text-brand">Help center</p>
@@ -35,6 +40,9 @@ export default function ContactPage() {
           <div className="mt-5"><ContactForm /></div>
         </section>
       </div>
+
+      <BusinessDetails business={business} className="mt-6" />
+      <p className="mt-3 text-sm text-ink-soft">More about us: <Link href="/about" className="underline">About WEGO SHIIIP</Link>.</p>
 
       <section className="mt-12">
         <h2 className="font-display text-3xl">Frequently asked</h2>

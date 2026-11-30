@@ -37,6 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(GUIDES.length ? [{ url: `${site}/guides`, changeFrequency: "weekly" as const, priority: 0.5 }] : []),
     ...GUIDES.map((g) => ({ url: `${site}/guides/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.5, lastModified: g.updated })),
     { url: `${site}/contact`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${site}/about`, changeFrequency: "monthly", priority: 0.4 },
     ...pages.map((p) => ({ url: `${site}/pages/${p.slug}`, changeFrequency: "monthly" as const, priority: 0.3, ...(p.updatedAt ? { lastModified: p.updatedAt } : {}) })),
   ];
 }

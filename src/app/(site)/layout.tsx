@@ -79,6 +79,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <li>United States · USD</li>
               <li><Link href="/account" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Your account & orders</Link></li>
               <li><Link href="/contact" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Help, order tracking & contact</Link></li>
+              <li><Link href="/about" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">About us</Link></li>
               <li><Link href="/withdraw" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Withdraw from contract</Link></li>
             </ul>
             {pages.length > 0 && (
