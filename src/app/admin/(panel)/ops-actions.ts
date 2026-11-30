@@ -207,7 +207,7 @@ export const settingsAction = adminAction(
   "settings.manage",
   z.object({
     storeName: reqStr(120), supportEmail: optStr(254), baseCurrency: currency, lowStock: int(0, 100000), stockAllFaces: bool,
-    legalName: str(200), address: str(500), vatNumber: str(40), sellerEmail: str(254),
+    legalName: str(200), address: str(500), vatNumber: str(40), rea: str(40), sellerEmail: str(254),
   }),
   async (i, { sql, actor }) => {
     await setSetting(sql, actor, "store.name", i.storeName);
@@ -215,7 +215,7 @@ export const settingsAction = adminAction(
     await setSetting(sql, actor, "store.base_currency", i.baseCurrency);
     await setSetting(sql, actor, "store.default_low_stock_threshold", i.lowStock);
     await setSetting(sql, actor, "store.stock_all_faces", i.stockAllFaces);
-    await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, email: i.sellerEmail });
+    await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, rea: i.rea, email: i.sellerEmail });
     expirePublicData(STOREFRONT_TAG);
     revalidatePath("/");
     revalidatePath("/store");

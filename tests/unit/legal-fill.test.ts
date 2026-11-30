@@ -5,7 +5,7 @@ import { LEGAL_PAGES } from "../../src/lib/legal/templates";
 
 test("facts from Settings + env; multi-line address joined; bad URL ignored", () => {
   const f = legalFactsFromEnv({ legalName: " Wego Srl ", vatNumber: "IT123", address: "Via Roma 1\n20100 Milano\n" }, { SUPPORT_EMAIL: "help@shop.test", NEXT_PUBLIC_SITE_URL: "https://www.shop.test" });
-  assert.deepEqual(f, { legalName: "Wego Srl", vatNumber: "IT123", address: "Via Roma 1, 20100 Milano", supportEmail: "help@shop.test", domain: "www.shop.test" });
+  assert.deepEqual(f, { legalName: "Wego Srl", vatNumber: "IT123", rea: null, address: "Via Roma 1, 20100 Milano", supportEmail: "help@shop.test", domain: "www.shop.test" });
   assert.equal(legalFactsFromEnv({}, { NEXT_PUBLIC_SITE_URL: "not a url" }).domain, null);
 });
 

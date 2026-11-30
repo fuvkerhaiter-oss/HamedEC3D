@@ -14,6 +14,8 @@ export interface SellerIdentity {
   legalName?: unknown;
   address?: unknown;
   vatNumber?: unknown;
+  /** Italian company register number (REA), e.g. "MI-2101234". Required when the seller is Italian. */
+  rea?: unknown;
   email?: unknown;
 }
 
@@ -66,6 +68,24 @@ export function isValidItalianVat(value: string): boolean {
   return (10 - (total % 10)) % 10 === Number(d[10]);
 }
 
+/**
+ * Italian REA (Repertorio Economico Amministrativo) number: 2-letter province code + 4–7 digits ("MI-2101234",
+ * "RM 1234560"). Sequential or repeated digits are refused as dummies.
+ */
+export function isValidRea(value: string): boolean {
+  const v = value.trim().toUpperCase().replace(/^REA[\s:.-]*/, "");
+  const m = v.match(/^([A-Z]{2})[\s.-]*(\d{4,7})$/);
+  if (!m) return false;
+  const digits = m[2]!;
+  return !hasDummyDigits(digits) && !/^(\d)\1+$/.test(digits);
+}
+
+/** "20100 Milano", "Milano 20100", "Austin, TX 78701": a 4–6 digit postcode next to a place name. */
+export function hasPostcodeAndCity(address: string): boolean {
+  const a = address.replace(/\s+/g, " ");
+  return /(?<![\d-])\d{4,6}(?![\d-])[ ,]+(?:[A-Z]{2}[ ,]+)?\p{L}{2,}/u.test(a) || /\p{L}{2,}[ ,]+(?:[A-Z]{2}[ ,]+)?\d{4,6}(?![\d-])/u.test(a);
+}
+
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -90,7 +110,11 @@ export function sellerIdentityProblems(seller: SellerIdentity | null | undefined
   } else if (/^IT/i.test(vat) || (/^\d{11}$/.test(vat) && /\bital(y|ia)\b/i.test(address))) {
     if (!isValidItalianVat(vat)) out.push("seller VAT number is not a valid Italian Partita IVA (check digit does not match)");
   }
-  if (address.length >= 10 && !/\b\d{4,6}\b/.test(address)) out.push("seller address needs a postcode and city");
+  if (address.length >= 10 && !hasPostcodeAndCity(address)) out.push("seller address needs a postcode and city");
+  const rea = str(s.rea);
+  const italian = /^IT/i.test(vat) || /\bital(y|ia)\b/i.test(address);
+  if (rea && (placeholderSignal(rea) || !isValidRea(rea))) out.push("seller REA number does not look real (expected e.g. MI-2101234)");
+  else if (!rea && italian) out.push("seller REA number is missing (required for an Italian company)");
   if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || placeholderSignal(email))) out.push("seller email looks invalid");
   return out;
 }
@@ -113,6 +137,23 @@ export function legalPageProblems(pages: readonly LegalPageText[], required: rea
     if (sig) out.push(`${slug} page still contains ${sig}`);
   }
   return out;
+}
+
+/** Shown instead of identity numbers while the seller details are not complete and valid. */
+export const IDENTITY_PENDING_TEXT = "company details are being finalised";
+
+const IDENTITY_NUMBER =
+  /\b(VAT(?: number| no\.?| ID)?|P\.?\s?IVA|Partita IVA|tax (?:number|ID)|company register(?: \(REA\))?|REA(?: number| no\.?)?|codice fiscale)(\s*[:#]?\s*(?:no\.?|n\.)?\s*)([A-Z]{0,2}[\s-]?\d[\d\s.-]{3,}\d)/gi;
+
+/**
+ * Public legal pages while the seller identity is invalid: VAT / REA / tax numbers and any dummy digit run are
+ * replaced with an honest "being finalised" note, so the site never shows invented numbers (the live Terms had
+ * IT12345678901 / REA 1234567). Pure; the stored page text is not changed.
+ */
+export function redactUnverifiedIdentity(body: string): string {
+  return body
+    .replace(IDENTITY_NUMBER, (_m, label: string) => `${label}: ${IDENTITY_PENDING_TEXT}`)
+    .replace(new RegExp(DUMMY_DIGITS.source, "g"), `(${IDENTITY_PENDING_TEXT})`);
 }
 
 /** Combined launch check; the seller identity is also checked to appear in the terms page when both exist. */

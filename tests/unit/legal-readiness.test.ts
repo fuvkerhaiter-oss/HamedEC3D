@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { legalBlocker } from "../../src/lib/checkout/service";
 import { fillLegalPlaceholders } from "../../src/lib/legal/fill";
-import { hasDummyDigits, isValidItalianVat, legalPageProblems, legalReadiness, placeholderSignal, sellerIdentityProblems } from "../../src/lib/legal/readiness";
+import { hasDummyDigits, hasPostcodeAndCity, IDENTITY_PENDING_TEXT, isValidItalianVat, isValidRea, legalPageProblems, redactUnverifiedIdentity, legalReadiness, placeholderSignal, sellerIdentityProblems } from "../../src/lib/legal/readiness";
 import { LEGAL_PAGES } from "../../src/lib/legal/templates";
 
 const REQUIRED = ["terms", "privacy", "returns"];
-const seller = { legalName: "Wego Shiiip S.r.l.", address: "Via Roma 1, 20100 Milano MI, Italy", vatNumber: "IT 07310650846", email: "help@wegoshiiip.com" };
+const seller = { legalName: "Wego Shiiip S.r.l.", address: "Via Roma 1, 20100 Milano MI, Italy", vatNumber: "IT 07310650846", rea: "MI-2101234", email: "help@wegoshiiip.com" };
 const realBody = (name: string) =>
   `These terms are between you and ${name}, registered at Via Roma 1, 20100 Milano, VAT IT07310650846. `.repeat(10);
 
@@ -69,4 +69,37 @@ test("Italian Partita IVA check digit; sequential dummy numbers are refused (the
   assert.ok(problems.some((p) => p.includes("postcode")), problems.join("; "));
   assert.ok(sellerIdentityProblems({ ...seller, vatNumber: "IT07310650845" }).some((p) => p.includes("check digit")));
   assert.match(placeholderSignal("company register (REA) 1234567") ?? "", /dummy number/);
+});
+
+test("REA: Italian sellers need a real-looking REA; dummy, repeated and malformed numbers are refused", () => {
+  for (const v of ["MI-2101234", "RM 1098761", "REA TO-0987", "na 245678".toUpperCase()]) assert.ok(isValidRea(v), v);
+  for (const v of ["1234567", "MI-1234567", "MI-1111111", "XX", "MI-12", "[REA NUMBER]"]) assert.ok(!isValidRea(v), v);
+  assert.ok(sellerIdentityProblems({ ...seller, rea: "" }).some((p) => p.includes("REA number is missing")));
+  assert.ok(sellerIdentityProblems({ ...seller, rea: "1234567" }).some((p) => p.includes("REA")));
+  assert.ok(sellerIdentityProblems({ ...seller, rea: "TBD" }).some((p) => p.includes("REA")));
+  // Not Italian: REA optional (a US LLC has none).
+  assert.deepEqual(sellerIdentityProblems({ legalName: "Wego Shiiip LLC", address: "500 Main St, Austin, TX 78701, USA", vatNumber: "841234590", email: "help@wegoshiiip.com" }), []);
+});
+
+test("address: a postcode AND a city are required", () => {
+  for (const a of ["Via Roma 1, 20100 Milano MI, Italy", "500 Main St, Austin, TX 78701, USA", "Hauptstr. 5, 10115 Berlin"]) assert.ok(hasPostcodeAndCity(a), a);
+  for (const a of ["Via Pollari 82, Italy", "Via Roma 1", "20100", "Via Roma 1, 20100"]) assert.ok(!hasPostcodeAndCity(a), a);
+  for (const address of ["Via Pollari 82, Italy", "Via Roma 1, Italy"]) {
+    assert.ok(sellerIdentityProblems({ ...seller, address }).some((p) => p.includes("postcode and city")), address);
+  }
+});
+
+test("template text in legal pages blocks the gate (brackets, TEMPLATE banner, choose-one, dummy numbers)", () => {
+  for (const body of ["TEMPLATE — fill in before publishing.\n" + "x".repeat(500), "Sold by [LEGAL COMPANY NAME]. " + "x".repeat(500), "Return costs: CHOOSE ONE. " + "x".repeat(500), "Company register (REA) 1234567. " + "x".repeat(500)]) {
+    assert.ok(legalPageProblems([{ slug: "terms", body }], ["terms"]).length > 0, body.slice(0, 40));
+  }
+});
+
+test("redaction: the live fake identity numbers never reach the public page", () => {
+  const live = "This site is operated by WEGO SHIIIP, Via Pollari 82, Italy, VAT number IT12345678901, company register (REA) 1234567. P.IVA 07310650846.";
+  const out = redactUnverifiedIdentity(live);
+  for (const n of ["12345678901", "1234567", "07310650846"]) assert.ok(!out.includes(n), n);
+  assert.ok(out.includes(IDENTITY_PENDING_TEXT));
+  assert.ok(out.includes("Via Pollari 82"), "non-number text is kept");
+  assert.equal(redactUnverifiedIdentity("Returns within 14 days. Founded 2024."), "Returns within 14 days. Founded 2024.");
 });

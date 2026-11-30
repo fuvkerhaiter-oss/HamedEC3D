@@ -33,10 +33,11 @@ export default async function SettingsPage() {
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="stockAllFaces" defaultChecked={s["store.stock_all_faces"] === true} className="h-4 w-4" /> 3D store: stock every aisle (otherwise only the benchmark aisle + pinned faces)</label>
             <h3 className="pt-2 text-sm font-semibold">Seller details (printed on invoices)</h3>
-            <p className="text-xs text-ink-soft">Fill in your real company data. Invoices can&apos;t be issued until legal name and address are set.</p>
+            <p className="text-xs text-ink-soft">Fill in your real company data (have your accountant check it). Invoices can&apos;t be issued until legal name and address are set, and online ordering stays closed until these details pass the launch check (Admin → Launch readiness). Never enter example numbers: the public pages hide numbers that fail the check.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Legal name"><input name="legalName" defaultValue={seller.legalName} className="admin-input" /></Field>
-              <Field label="VAT number"><input name="vatNumber" defaultValue={seller.vatNumber} className="admin-input font-mono" /></Field>
+              <Field label="VAT number" hint="Italy: Partita IVA, IT + 11 digits (the check digit is verified)"><input name="vatNumber" defaultValue={seller.vatNumber} className="admin-input font-mono" /></Field>
+              <Field label="REA number" hint="Italian company register: province code + number. Required for an Italian company."><input name="rea" defaultValue={seller.rea} className="admin-input font-mono" /></Field>
               <Field label="Invoice email"><input name="sellerEmail" type="email" defaultValue={seller.email} className="admin-input" /></Field>
             </div>
             <Field label="Registered address"><textarea name="address" rows={3} defaultValue={seller.address} className="admin-input" /></Field>
