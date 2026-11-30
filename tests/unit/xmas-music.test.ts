@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   XMAS_MUSIC_SRC,
   XMAS_SPEAKER,
+  xmasMusicSrc,
   hallImpulse,
   inverseDistanceGain,
   volumeScale,
@@ -22,8 +23,23 @@ test("christmas music: one speaker per store corner, high up under the ceiling",
   assert.equal(new Set(pos.map((p) => p[0])).size, 2);
   assert.equal(new Set(pos.map((p) => p[2])).size, 2);
   // A same-site audio file (licence: see ASSET_INVENTORY.md). The withdrawn commercial recording must never come back.
-  assert.match(XMAS_MUSIC_SRC, /^\/audio\/[\w/.-]+\.mp3$/);
-  assert.ok(!XMAS_MUSIC_SRC.includes("christmas-instrumental"), "the unlicensed recording stays withdrawn");
+  if (XMAS_MUSIC_SRC) {
+    assert.match(XMAS_MUSIC_SRC, /^\/audio\/[\w/.-]+\.mp3$/);
+    assert.ok(!XMAS_MUSIC_SRC.includes("christmas-instrumental"), "the unlicensed recording stays withdrawn");
+  }
+});
+
+test("christmas music: OFF unless the licence register says confirmed (code-level guard)", () => {
+  const unknown = [{ file: "public/audio/xmas/christmas-song.mp3", confirmed: false, inUse: true }];
+  const ok = [{ file: "public/audio/xmas/christmas-song.mp3", confirmed: true, inUse: true }, { file: "public/audio/xmas/licensed.mp3", confirmed: true, inUse: true }];
+  assert.equal(xmasMusicSrc(undefined, unknown), null);
+  assert.equal(xmasMusicSrc(undefined, []), null);
+  assert.equal(xmasMusicSrc(undefined, ok), "/audio/xmas/christmas-song.mp3");
+  assert.equal(xmasMusicSrc("/audio/xmas/licensed.mp3", ok), "/audio/xmas/licensed.mp3");
+  assert.equal(xmasMusicSrc("/audio/xmas/other.mp3", ok), null, "a custom track needs its own confirmed row");
+  assert.equal(xmasMusicSrc("https://evil.test/a.mp3", unknown), null);
+  // Today's register: the Christmas track's licence is UNKNOWN → off.
+  assert.equal(XMAS_MUSIC_SRC, null);
 });
 
 test("christmas music: level stays even when walking around the store", () => {

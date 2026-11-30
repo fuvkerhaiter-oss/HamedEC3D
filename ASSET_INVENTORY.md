@@ -107,6 +107,7 @@ visible credit (add it to the site footer or an /about credits section once the 
 | `public/models/props/chain.opt.glb` | Meshy AI export by the owner | owner | Meshy plan terms (commercial use depends on the plan) | — | owner to confirm plan |
 | `public/models/xmas/*.opt.glb` | Sketchfab (tree, sleigh, Santa, snowman, wreath, lights, decoration set) | ? | ? | — | UNKNOWN — seasonal, can be switched off with `NEXT_PUBLIC_CHRISTMAS=off` |
 | `public/audio/store-music.mp3` | "Funny Song / Comedic Background Music / Silly Chicken" (original in `assets-src/root/`) | ? | ? | — | UNKNOWN — confirm it is royalty-free for commercial use |
+| `public/audio/xmas/christmas-song.mp3` | Christmas track (source not recorded) | ? | ? | — | UNKNOWN — withdrawn to `licensing-hold/` (not served); Christmas music stays OFF in code until this says confirmed (`src/lib/launch/asset-licences.ts`). To use it: record the licence, move the file back, set `confirmed: true` there |
 | Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font) | Google Fonts | various | SIL OFL 1.1 | fonts.google.com | confirmed (OFL) |
 
 ### Withdrawn (2026-11-28, IP risk) — kept on disk in `licensing-hold/` (gitignored, never served)

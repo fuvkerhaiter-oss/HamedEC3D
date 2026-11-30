@@ -8,9 +8,19 @@
  * path and record the licence in ASSET_INVENTORY.md.
  */
 import type { Box } from "../env/types";
+import { ASSET_LICENCES, licenceConfirmed, type AssetLicence } from "@/lib/launch/asset-licences";
 
-/** The Christmas track (fetched only when the shopper enters the store). */
-export const XMAS_MUSIC_SRC = process.env.NEXT_PUBLIC_XMAS_MUSIC_SRC?.startsWith("/audio/") ? process.env.NEXT_PUBLIC_XMAS_MUSIC_SRC : "/audio/xmas/christmas-song.mp3";
+/**
+ * The Christmas track, or null = Christmas music OFF. Code-level licence guard: a track plays only when its row in the
+ * licence register (ASSET_INVENTORY.md, mirrored in lib/launch/asset-licences.ts) says "confirmed". Until then the
+ * regular store track plays at Christmas too. Fetched only when the shopper enters the store.
+ */
+export function xmasMusicSrc(custom: string | undefined = process.env.NEXT_PUBLIC_XMAS_MUSIC_SRC, register: readonly AssetLicence[] = ASSET_LICENCES): string | null {
+  const src = custom?.startsWith("/audio/") && !custom.includes("..") ? custom : "/audio/xmas/christmas-song.mp3";
+  return licenceConfirmed(`public${src}`, register) ? src : null;
+}
+
+export const XMAS_MUSIC_SRC = xmasMusicSrc();
 
 /**
  * 8D spatial speaker sound: HRTF binaural panning from the 4 corner speakers plus a gentle 8D spatial sweep
