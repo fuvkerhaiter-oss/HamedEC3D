@@ -22,7 +22,10 @@ for (const viewport of [{ name: "desktop", width: 1280, height: 800 }, { name: "
       test(`${path} has no serious axe violations`, async ({ page }) => {
         const res = await page.goto(path);
         test.skip(res?.status() === 404, `${path} not present in this data set`);
-        await page.waitForLoadState("networkidle");
+        // "load" + the main heading, not "networkidle": desktop pages preload the 3D store in the background.
+        await page.waitForLoadState("load");
+        await page.locator("h1").first().waitFor();
+        await page.waitForTimeout(500);
         expect(await seriousViolations(page)).toEqual([]);
       });
     }

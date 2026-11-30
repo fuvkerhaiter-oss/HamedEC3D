@@ -109,6 +109,11 @@ test.describe("3D store on a phone (touch emulation)", () => {
     await expect(page.locator(".vsw-load")).toHaveAttribute("aria-hidden", "true", { timeout: 60_000 });
 
     await enter.tap();
+    // First visit: pick an avatar (it can be changed later from the pause menu).
+    const picker = page.getByRole("dialog", { name: "Choose your avatar" });
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button", { name: /^Start shopping as / }).tap();
+    await expect(picker).toBeHidden();
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Level the camera" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Open cart, \d+ item/ })).toBeVisible();
