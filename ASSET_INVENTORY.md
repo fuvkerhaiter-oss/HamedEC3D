@@ -122,9 +122,11 @@ Note: these files are still in **git history**. If the repository is ever made p
 
 ## Rebuild
 
+Intermediate (un-optimised) GLBs live in `assets-src/intermediate/` (not served); only the `*.opt.glb` files below `public/models/` are loaded by the site (`src/features/store3d/assets/registry.ts`).
+
 ```
-python tools/assets/build_env.py "assets-src/3D models/super_market_for_free.glb" public/models/env/supermarket.glb src/features/store3d/env/supermarket.layout.json
-python tools/assets/build_trolley.py "assets-src/3D models/cart_basket.glb" public/models/props/trolley.glb
+python tools/assets/build_env.py "assets-src/3D models/super_market_for_free.glb" assets-src/intermediate/supermarket.glb src/features/store3d/env/supermarket.layout.json
+python tools/assets/build_trolley.py "assets-src/3D models/cart_basket.glb" assets-src/intermediate/trolley.glb
 ```
 
 ## Audio

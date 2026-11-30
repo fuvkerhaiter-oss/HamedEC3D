@@ -10,6 +10,7 @@ mapping and licence status).
 | `christmas/` | Seasonal model originals | `public/models/xmas/*.opt.glb` |
 | `source/`, `textures/` | Christmas presents FBX + PBR textures, a reference screenshot | — |
 | `root/` | Files that used to sit loose in the repo root: logo/banner/hero artwork (PNG/WebP), the store-music MP3 original, the Meshy iron-chain FBX + textures, the cinematic tour MP4 | `public/audio/store-music.mp3`, `public/models/props/chain.opt.glb`, marketing |
+| `intermediate/` | Un-optimised GLBs produced by `tools/assets/build_*.py` (supermarket 12.6 MB, trolley 9.5 MB), moved out of `public/` on 2026-11-30: never loaded by the site | `*.opt.glb` via `tools/assets/optimize-glb.mjs` |
 | `xmas-slides-original/` | The 3 full-size Christmas TV slide PNGs (7.6 MB) replaced on the site by WebP copies on 2026-11-29 | `public/images/xmas/*.webp` |
 
 Rules:

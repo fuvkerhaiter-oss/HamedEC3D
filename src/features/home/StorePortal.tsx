@@ -13,13 +13,6 @@ import { useStoreUi } from "@/features/store3d/ui-store";
 import { playWhoosh } from "@/lib/fx/whoosh";
 import enterSign from "@/assets/hero/enter-store-sign.webp";
 
-/** Desktop-class device on a decent connection, no reduced-motion preference. */
-function shouldPreloadStore(): boolean {
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (c?.saveData || /(^|-)2g|3g/.test(c?.effectiveType ?? "")) return false;
-  return window.matchMedia("(pointer: fine) and (min-width: 1024px)").matches && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 const StoreExperience = dynamic(() => import("@/features/store3d/StoreExperience"), { ssr: false });
 const ENTER_EVENT = "mm:enter-store";
 
@@ -73,19 +66,8 @@ export function StorePortal({ image, catalog }: { image: StaticImageData; catalo
   const preview = !load || stage === "preview";
   const pending = clickedEarly && !ready;
 
-  // Background preload once the page is idle, ONLY on large screens with a mouse (desktop). Phones, tablets,
-  // data-saver, slow connections and reduced-motion users load the 3D store when they tap it: the homepage
-  // must not download ~5 MB of models for visitors who came to browse products.
-  useEffect(() => {
-    if (!canRunStore() || !shouldPreloadStore()) return;
-    const start = () => setLoad(true);
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(start, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(start, 1200);
-    return () => clearTimeout(id);
-  }, []);
+  // No background preload: the 3D store (models + three.js) downloads only after "Enter the 3D store" (perf budget:
+  // desktop home ≤ 3 MB, tests/e2e/perf.spec.ts). The hero shows the still image until then.
 
   /** Lift the hero frame out of the page's stacking/masking so the store can cover the whole screen. */
   const detach = useCallback(() => {
