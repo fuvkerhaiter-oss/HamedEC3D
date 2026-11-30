@@ -1,6 +1,6 @@
 # Asset Inventory
 
-Source folder: `3D models/` (originals — never modified or deleted). Optimized copies used by the app: `public/models/`.
+Source folder: `assets-src/3D models/` (originals — never modified or deleted). Optimized copies used by the app: `public/models/`.
 Build scripts: `tools/assets/` (Python 3 + numpy + Pillow). Registry: `src/features/store3d/assets/registry.ts`.
 Audited 2026-11-20 (structure, bounds, materials, textures, triangle counts, orthographic + first-person renders).
 
@@ -13,12 +13,12 @@ Audited 2026-11-20 (structure, bounds, materials, textures, triangle counts, ort
 | `public/models/props/chain.opt.glb` | 9.6 MB FBX + 13 MB PNGs | 0.3 MB | 11k → 2.2k (`--simplify=0.2 --error=0.01 --webp=85`) |
 Previous copies (`supermarket.glb`, `trolley.glb`) are kept until deletion is approved.
 
-**Iron chain** (`3D models/Meshy_AI_Iron_Chain_0927192851_texture.fbx` + base/normal/metallic/roughness PNGs, 2048²; Meshy AI export from the owner): `node tools/assets/fbx-to-glb.mjs <fbx> <tmp.glb> --base=… --normal=… --metallic=… --roughness=… --tex=1024` (FBX → GLB, long axis → +X, 1 m long, textures 1024², metal+rough packed) then `optimize-glb.mjs`. Used as a tiled, instanced segment for the chained-off portal of the new wing.
+**Iron chain** (`assets-src/3D models/Meshy_AI_Iron_Chain_0927192851_texture.fbx` + base/normal/metallic/roughness PNGs, 2048²; Meshy AI export from the owner): `node tools/assets/fbx-to-glb.mjs <fbx> <tmp.glb> --base=… --normal=… --metallic=… --roughness=… --tex=1024` (FBX → GLB, long axis → +X, 1 m long, textures 1024², metal+rough packed) then `optimize-glb.mjs`. Used as a tiled, instanced segment for the chained-off portal of the new wing.
 
 **Runtime change to supermarket.opt.glb** (file untouched): at load, `env/reshape.ts` drops the old far wall (triangles entirely at x ≥ 14.1) and moves the two fridge banks that stood against it onto the side walls of the new hall (see `env/extension.ts`).
 
 ## Christmas decoration (2026-11-27)
-Sources in `christmas/` (owner-supplied, untouched, git-ignored like `3D models/`). Optimized copies in `public/models/xmas/` (meshopt + WebP ≤ 1024 px; `optimize-glb.mjs` gained `--tex=<px>` and now reads interleaved buffers). Rendered by `src/features/store3d/xmas/ChristmasDecor.tsx`.
+Sources in `assets-src/christmas/` (owner-supplied, untouched, git-ignored like `assets-src/3D models/`). Optimized copies in `public/models/xmas/` (meshopt + WebP ≤ 1024 px; `optimize-glb.mjs` gained `--tex=<px>` and now reads interleaved buffers). Rendered by `src/features/store3d/xmas/ChristmasDecor.tsx`.
 | File | Source | Before | After | Tris |
 |---|---|---|---|---|
 | `tree.opt.glb` | `xmas_tree_-_cartoonish__stylized..glb` (toon outlines, snowy base + presents) | 50.0 MB | 2.2 MB | 421k → 89k (`--simplify=0.05 --error=0.03 --tex=1024`); backdrop card `material_0` hidden at runtime |
@@ -106,7 +106,7 @@ visible credit (add it to the site footer or an /about credits section once the 
 | (LPG_Lite.glb, mini_market.glb — not served) | Sketchfab | ? | ? | — | not in use |
 | `public/models/props/chain.opt.glb` | Meshy AI export by the owner | owner | Meshy plan terms (commercial use depends on the plan) | — | owner to confirm plan |
 | `public/models/xmas/*.opt.glb` | Sketchfab (tree, sleigh, Santa, snowman, wreath, lights, decoration set) | ? | ? | — | UNKNOWN — seasonal, can be switched off with `NEXT_PUBLIC_CHRISTMAS=off` |
-| `public/audio/store-music.mp3` | "Funny Song / Comedic Background Music / Silly Chicken" (file at repo root) | ? | ? | — | UNKNOWN — confirm it is royalty-free for commercial use |
+| `public/audio/store-music.mp3` | "Funny Song / Comedic Background Music / Silly Chicken" (original in `assets-src/root/`) | ? | ? | — | UNKNOWN — confirm it is royalty-free for commercial use |
 | Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font) | Google Fonts | various | SIL OFL 1.1 | fonts.google.com | confirmed (OFL) |
 
 ### Withdrawn (2026-11-28, IP risk) — kept on disk in `licensing-hold/` (gitignored, never served)
@@ -122,8 +122,8 @@ Note: these files are still in **git history**. If the repository is ever made p
 ## Rebuild
 
 ```
-python tools/assets/build_env.py "3D models/super_market_for_free.glb" public/models/env/supermarket.glb src/features/store3d/env/supermarket.layout.json
-python tools/assets/build_trolley.py "3D models/cart_basket.glb" public/models/props/trolley.glb
+python tools/assets/build_env.py "assets-src/3D models/super_market_for_free.glb" public/models/env/supermarket.glb src/features/store3d/env/supermarket.layout.json
+python tools/assets/build_trolley.py "assets-src/3D models/cart_basket.glb" public/models/props/trolley.glb
 ```
 
 ## Audio

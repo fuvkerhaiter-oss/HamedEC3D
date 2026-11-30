@@ -6,7 +6,7 @@
  *
  * Seasonal: on from 15 Nov to 7 Jan (local date), or forced with NEXT_PUBLIC_CHRISTMAS=on|off.
  * Pure data + math (no three.js), shared by the renderer, the collision setup (extension.ts) and unit tests.
- * Models: public/models/xmas/*.opt.glb (sources in christmas/, see ASSET_INVENTORY.md).
+ * Models: public/models/xmas/*.opt.glb (sources in assets-src/christmas/, see ASSET_INVENTORY.md).
  */
 import type { Box } from "./types";
 

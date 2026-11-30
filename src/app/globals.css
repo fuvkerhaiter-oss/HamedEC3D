@@ -1,5 +1,5 @@
 /* Only scan our source code for class names. Without this, Tailwind also scans the large
-   binary 3D files ("3D models/", public/models/) and crashes trying to allocate ~32 GB. */
+   binary 3D files ("assets-src/", public/models/) and crashes trying to allocate ~32 GB. */
 @import "tailwindcss" source(none);
 @source "../";
 

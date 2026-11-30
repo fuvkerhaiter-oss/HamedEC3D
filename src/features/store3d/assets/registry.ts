@@ -1,7 +1,7 @@
 /**
  * Central registry of imported 3D assets. Every model used in the store is listed here with the
  * transform that maps it into scene meters (Y-up). Optimized copies live in public/models/;
- * originals stay untouched in "3D models/". See ASSET_INVENTORY.md.
+ * originals stay untouched in "assets-src/3D models/". See ASSET_INVENTORY.md.
  */
 import type { Vec3 } from "../env/types";
 
@@ -9,7 +9,7 @@ export interface AssetEntry {
   id: string;
   url: string;
   purpose: string;
-  source: string; // original file in "3D models/"
+  source: string; // original file in "assets-src/3D models/"
   scale: number;
   rotation: Vec3; // radians, applied after scale
   position: Vec3;
