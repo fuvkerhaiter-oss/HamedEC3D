@@ -38,7 +38,32 @@ export function placeholderSignal(text: string): string | null {
     const m = text.match(re);
     if (m) return `${label} ("${m[0].slice(0, 40)}")`;
   }
+  const dummy = text.match(DUMMY_DIGITS);
+  if (dummy) return `a dummy number ("${dummy[0]}")`;
   return null;
+}
+
+/** Six or more consecutive ascending/descending digits ("1234567", "9876543"): never a real VAT/REA/register number. */
+const DUMMY_DIGITS = /(?<!\d)\d*(?:012345|123456|234567|345678|456789|987654|876543|765432|654321|543210)\d*(?!\d)/;
+
+export function hasDummyDigits(value: string): boolean {
+  return DUMMY_DIGITS.test(value);
+}
+
+/**
+ * Italian Partita IVA: 11 digits (optional "IT" prefix) whose last digit is the official check digit
+ * (odd positions summed; even positions doubled, minus 9 when over 9; check = (10 − total mod 10) mod 10).
+ */
+export function isValidItalianVat(value: string): boolean {
+  const d = value.replace(/[\s.-]/g, "").replace(/^IT/i, "");
+  if (!/^\d{11}$/.test(d)) return false;
+  let total = 0;
+  for (let i = 0; i < 10; i++) {
+    const n = Number(d[i]);
+    if (i % 2 === 0) total += n;
+    else total += n * 2 > 9 ? n * 2 - 9 : n * 2;
+  }
+  return (10 - (total % 10)) % 10 === Number(d[10]);
 }
 
 function str(v: unknown): string {
@@ -60,7 +85,12 @@ export function sellerIdentityProblems(seller: SellerIdentity | null | undefined
   if (!vat) out.push("seller VAT / tax number is missing");
   else if (placeholderSignal(str(s.vatNumber)) || !/^[A-Z0-9]{6,20}$/i.test(vat) || !/\d{4,}/.test(vat) || /^(\d)\1+$/.test(vat.replace(/^[A-Z]{2}/i, ""))) {
     out.push("seller VAT / tax number does not look like a real number");
+  } else if (hasDummyDigits(vat)) {
+    out.push("seller VAT / tax number looks like a dummy (sequential digits)");
+  } else if (/^IT/i.test(vat) || (/^\d{11}$/.test(vat) && /\bital(y|ia)\b/i.test(address))) {
+    if (!isValidItalianVat(vat)) out.push("seller VAT number is not a valid Italian Partita IVA (check digit does not match)");
   }
+  if (address.length >= 10 && !/\b\d{4,6}\b/.test(address)) out.push("seller address needs a postcode and city");
   if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || placeholderSignal(email))) out.push("seller email looks invalid");
   return out;
 }
