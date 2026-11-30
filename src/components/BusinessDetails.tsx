@@ -1,6 +1,6 @@
 import { Building2, Mail } from "lucide-react";
 import type { PublicBusiness } from "@/lib/storefront/settings";
-import { IDENTITY_PENDING_TEXT } from "@/lib/legal/readiness";
+import { IDENTITY_PENDING_SENTENCE } from "@/lib/legal/readiness";
 
 /**
  * Who runs the shop and how to reach them: only what the owner entered in Admin → Settings. The legal identity is
@@ -22,7 +22,7 @@ export function BusinessDetails({ business, className = "" }: { business: Public
                 <span className="block font-mono text-xs text-ink-soft">VAT {business.vatNumber}{business.rea ? ` · REA ${business.rea}` : ""}</span>
               </>
             ) : (
-              <span className="text-ink-soft"><span className="capitalize">{IDENTITY_PENDING_TEXT}</span>. They will appear here before online ordering opens.</span>
+              <span className="text-ink-soft">{IDENTITY_PENDING_SENTENCE}. They will appear here before online ordering opens.</span>
             )}
           </dd>
         </div>

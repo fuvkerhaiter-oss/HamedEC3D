@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublishedPage, getStorefrontSettings } from "@/lib/storefront/settings";
-import { IDENTITY_PENDING_TEXT, redactUnverifiedIdentity } from "@/lib/legal/readiness";
+import { IDENTITY_PENDING_SENTENCE, redactUnverifiedIdentity } from "@/lib/legal/readiness";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { metaDescription } from "@/lib/seo/site";
 import { parseCmsBody } from "@/lib/storefront/cms-body";
@@ -32,7 +32,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
       <h1 className="mt-3 font-display text-5xl leading-none">{page.title}</h1>
       {redacted && (
         <p role="note" className="mt-6 rounded-2xl bg-amber/20 px-4 py-3 text-sm text-ink ring-1 ring-amber/50">
-          <b className="capitalize">{IDENTITY_PENDING_TEXT}.</b> Our registration numbers will appear here once they are confirmed. Online ordering opens after that.
+          <b>{IDENTITY_PENDING_SENTENCE}.</b> Our registration numbers will appear here once they are confirmed. Online ordering opens after that.
         </p>
       )}
       <div className="mt-8 space-y-4 leading-relaxed text-ink-soft">

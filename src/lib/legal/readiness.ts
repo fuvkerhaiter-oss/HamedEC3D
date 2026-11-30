@@ -141,6 +141,7 @@ export function legalPageProblems(pages: readonly LegalPageText[], required: rea
 
 /** Shown instead of identity numbers while the seller details are not complete and valid. */
 export const IDENTITY_PENDING_TEXT = "company details are being finalised";
+export const IDENTITY_PENDING_SENTENCE = "Company details are being finalised";
 
 const IDENTITY_NUMBER =
   /\b(VAT(?: number| no\.?| ID)?|P\.?\s?IVA|Partita IVA|tax (?:number|ID)|company register(?: \(REA\))?|REA(?: number| no\.?)?|codice fiscale)(\s*[:#]?\s*(?:no\.?|n\.)?\s*)([A-Z]{0,2}[\s-]?\d[\d\s.-]{3,}\d)/gi;
