@@ -13,7 +13,6 @@ export function useUnsavedWarning(dirty: boolean) {
     const handler = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       // Legacy browsers need a truthy returnValue.
-      // eslint-disable-next-line no-param-reassign
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);

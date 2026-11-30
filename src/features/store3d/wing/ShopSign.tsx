@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useImageTexture } from "./image-texture";
-import { signFont, DEFAULT_SIGN_FONT } from "@/lib/rentals/sign-fonts";
+import { signFont } from "@/lib/rentals/sign-fonts";
 
 const CREAM = "#fff3d1";
 const INK = "#14110d";
