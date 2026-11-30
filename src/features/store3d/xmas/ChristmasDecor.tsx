@@ -308,9 +308,9 @@ function OrnamentStrings() {
 // ───────────────────────────── banner + snow ─────────────────────────────
 
 const XMAS_TV_SLIDES = [
-  "/images/xmas/merry-christmas-market.png",
-  "/images/xmas/corgi-updates.png",
-  "/images/xmas/corgi-promotion.png",
+  "/images/xmas/merry-christmas-market.webp",
+  "/images/xmas/corgi-updates.webp",
+  "/images/xmas/corgi-promotion.webp",
 ] as const;
 
 const TV_W = 4.6;

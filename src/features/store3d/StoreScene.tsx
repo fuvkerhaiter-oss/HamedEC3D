@@ -47,6 +47,8 @@ export function StoreScene({ env, layout, catalog, lowPower = false }: { env: En
   // Progressive loading: seasonal decoration (~3 MB of models) starts downloading only once the core store is on
   // screen, so it never competes with the building, shelves and trolley for bandwidth.
   const coreReady = useStoreUi((s) => s.ready);
+  // On the homepage the store is only a background preview: the seasonal models wait until the shopper enters.
+  const previewOnly = useStoreUi((s) => s.stage === "preview");
 
   return (
     <>
@@ -55,7 +57,7 @@ export function StoreScene({ env, layout, catalog, lowPower = false }: { env: En
       <NewWing env={env} lowPower={lowPower} supporters={catalog.supporters} />
       <MainPlaza />
       <RentalShops shops={catalog.shops} />
-      {CHRISTMAS_ON && coreReady && <ChristmasDecor env={env} lowPower={lowPower} />}
+      {CHRISTMAS_ON && coreReady && !previewOnly && <ChristmasDecor env={env} lowPower={lowPower} />}
       {CHRISTMAS_ON && <XmasSpeakers env={env} lowPower={lowPower} />}
       <ShelfBlockers env={env} />
       {catalog.products.map((p) => {
