@@ -129,7 +129,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <p className="mb-3 text-sm text-ink-soft">
             Columns: <code className="text-xs">product_slug, product_name, category_slug, status, description, brand, tags, variant_sku, variant_name, price_eur, price_usd, stock, weight_grams, barcode</code>.
             Rows are matched by slug and SKU. Every row is validated first; if any row is invalid nothing is written. Stock changes are logged as inventory movements.
-            Tip: export first to get a correctly formatted file.
+            New products are always created as <b>drafts</b>; a row with <code className="text-xs">status=published</code> is published only if it passes the publish check (photo, description of 40+ characters, category, prices). Add photos afterwards in Product photos: name each file after the product slug or SKU.
+            {" "}<CsvLink href="/api/admin/export/product-template" className="underline">Download the empty template</CsvLink> · guide: docs/ADDING_PRODUCTS.md.
           </p>
           <ActionForm action={importCsvAction} submitLabel="Import">
             <div className="flex flex-wrap items-center gap-4">

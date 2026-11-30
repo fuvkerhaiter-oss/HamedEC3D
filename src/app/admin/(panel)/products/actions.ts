@@ -131,6 +131,8 @@ export const importCsvAction = adminAction(
     const drafts = report.keptDraft.length
       ? ` ${report.keptDraft.length} product(s) kept as draft until they pass the publish checks: ${report.keptDraft.slice(0, 5).map((d) => `${d.slug} (${d.problems.join(", ")})`).join(" · ")}${report.keptDraft.length > 5 ? " …" : ""}.`
       : "";
-    return { ok: true, message: `${i.dryRun ? "Dry run OK — would create" : "Imported:"} ${report.created} new, ${report.updated} updated row(s).${drafts}` };
+    const shown = report.preview.slice(0, 12).map((r) => `Row ${r.row}: ${r.slug} / ${r.sku} → ${r.action}`).join(" · ");
+    const more = report.preview.length > 12 ? ` (+${report.preview.length - 12} more)` : "";
+    return { ok: true, message: `${i.dryRun ? "Dry run OK (nothing saved) — would create" : "Imported:"} ${report.created} new, ${report.updated} updated row(s).${drafts} ${shown}${more}` };
   },
 );

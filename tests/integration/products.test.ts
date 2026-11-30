@@ -104,6 +104,7 @@ test("CSV import validates everything first and writes nothing on error", async 
   const good = "product_slug,product_name,category_slug,status,variant_sku,variant_name,price_eur,price_usd,stock\nnew-a,New A,pantry,published,NEW-A-1,1 pc,3.50,3.99,5\n";
   const dry = await importProductsCsv(t.sql, admin, good, true);
   assert.deepEqual([dry.created, dry.errors.length], [1, 0]);
+  assert.deepEqual(dry.preview, [{ row: 2, slug: "new-a", sku: "NEW-A-1", action: "create" }], "dry run previews each row");
   assert.equal((await t.sql`select 1 from public.products where slug = 'new-a'`).length, 0, "dry run writes nothing");
   const real = await importProductsCsv(t.sql, admin, good, false);
   assert.equal(real.created, 1);

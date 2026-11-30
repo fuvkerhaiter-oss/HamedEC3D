@@ -6,7 +6,7 @@ import type { Permission } from "@/lib/admin/permissions";
 import { listInventory } from "@/lib/admin/services/catalog-admin";
 import { dailySeries, salesByCountry, topProducts } from "@/lib/admin/services/finance";
 import { maskEmail } from "@/lib/admin/services/people";
-import { exportProductsCsv } from "@/lib/admin/services/products";
+import { exportProductsCsv, PRODUCT_CSV_HEADERS } from "@/lib/admin/services/products";
 import { toDecimalString, type CurrencyCode } from "@/lib/money";
 import { listVisits } from "@/lib/visitors/service";
 
@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 const PERM: Record<string, Permission> = {
   products: "products.import",
+  "product-template": "products.import",
   orders: "orders.export",
   inventory: "inventory.view",
   customers: "customers.view",
@@ -39,6 +40,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   let csv: string;
 
   if (kind === "products") csv = await exportProductsCsv(sql);
+  else if (kind === "product-template") csv = toCsv(PRODUCT_CSV_HEADERS, []);
   else if (kind === "orders") {
     const pii = session.permissions.has("customers.pii");
     const rows = await sql<{ order_number: number; created_at: Date; status: string; email: string; currency: string; subtotal: number; discount_total: number; shipping_total: number; tax_total: number; total: number; ship_country: string; discount_code: string | null; is_test: boolean; items: number }[]>`

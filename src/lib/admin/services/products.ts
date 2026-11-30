@@ -370,6 +370,8 @@ export interface ImportReport {
   dryRun: boolean;
   /** Rows asked for "published" that were kept as drafts because they fail the publish checks (e.g. no photo yet). */
   keptDraft: { slug: string; problems: string[] }[];
+  /** What each row does (dry run: would do): created or updated product/variant. */
+  preview: { row: number; slug: string; sku: string; action: "create" | "update" }[];
 }
 
 /**
@@ -379,7 +381,7 @@ export interface ImportReport {
  */
 export async function importProductsCsv(db: Db, actor: Actor, text: string, dryRun: boolean): Promise<ImportReport> {
   const rows = csvObjects(text);
-  const report: ImportReport = { created: 0, updated: 0, errors: [], dryRun, keptDraft: [] };
+  const report: ImportReport = { created: 0, updated: 0, errors: [], dryRun, keptDraft: [], preview: [] };
   if (rows.length === 0) {
     report.errors.push({ row: 0, message: "No data rows" });
     return report;
@@ -435,8 +437,9 @@ export async function importProductsCsv(db: Db, actor: Actor, text: string, dryR
 
   const run = async (tx: Tx) => {
     const touched = new Map<string, ProductStatus>();
-    for (const p of parsed) {
+    for (const [idx, p] of parsed.entries()) {
       let [prod] = await tx<{ id: string }[]>`select id from public.products where slug = ${p.slug} and deleted_at is null`;
+      report.preview.push({ row: idx + 2, slug: p.slug, sku: p.sku, action: prod ? "update" : "create" });
       if (!prod) {
         [prod] = await tx<{ id: string }[]>`insert into public.products (slug, name, description, category_id, brand, tags, status)
           values (${p.slug}, ${p.name}, ${p.description}, ${p.categoryId}, ${p.brand}, ${p.tags}, 'draft') returning id`;
