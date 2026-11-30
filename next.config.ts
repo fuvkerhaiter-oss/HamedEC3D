@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
       { source: "/audio/:path*", headers: publicAsset },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/order", headers: noReferrer },
+      { source: "/notify", headers: noReferrer }, // tokens in the URL
       { source: "/account/:path*", headers: noReferrer },
       { source: "/admin", headers: privateHeaders },
       { source: "/admin/:path*", headers: privateHeaders },

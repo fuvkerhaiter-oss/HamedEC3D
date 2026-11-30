@@ -9,6 +9,7 @@ import { maskEmail } from "@/lib/admin/services/people";
 import { exportProductsCsv, PRODUCT_CSV_HEADERS } from "@/lib/admin/services/products";
 import { toDecimalString, type CurrencyCode } from "@/lib/money";
 import { listVisits } from "@/lib/visitors/service";
+import { listSignups } from "@/lib/launch/signups";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ const PERM: Record<string, Permission> = {
   "top-products": "analytics.view",
   countries: "analytics.view",
   visitors: "admins.manage",
+  "launch-signups": "admins.manage",
 };
 
 const dec = (amount: number | null, currency: string | null) => (amount === null || !currency ? "" : toDecimalString({ amount, currency: currency as CurrencyCode }));
@@ -41,6 +43,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
 
   if (kind === "products") csv = await exportProductsCsv(sql);
   else if (kind === "product-template") csv = toCsv(PRODUCT_CSV_HEADERS, []);
+  else if (kind === "launch-signups") {
+    // Super admin only (admins.manage); full addresses, because this is the list the owner may email.
+    const rows = await listSignups(sql, 50_000);
+    const d = (x: Date | null) => (x ? x.toISOString() : "");
+    csv = toCsv(["email", "market", "source", "product", "consent_at", "confirmed_at", "unsubscribed_at", "notified_at"], rows.map((r) => [r.email, r.market, r.source, r.product ?? "", d(r.consentAt), d(r.confirmedAt), d(r.unsubscribedAt), d(r.notifiedAt)]));
+  }
   else if (kind === "orders") {
     const pii = session.permissions.has("customers.pii");
     const rows = await sql<{ order_number: number; created_at: Date; status: string; email: string; currency: string; subtotal: number; discount_total: number; shipping_total: number; tax_total: number; total: number; ship_country: string; discount_code: string | null; is_test: boolean; items: number }[]>`

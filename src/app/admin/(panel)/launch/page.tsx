@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckCircle2, CircleAlert, CircleX } from "lucide-react";
-import { Badge, Card, Notice, PageHeader } from "@/features/admin/ui";
+import { ActionForm } from "@/features/admin/ActionForm";
+import { Badge, Card, CsvLink, Notice, PageHeader } from "@/features/admin/ui";
+import { maskEmail } from "@/lib/admin/services/people";
+import { listSignups, signupCounts } from "@/lib/launch/signups";
+import { sendLaunchEmailAction } from "./actions";
 import { requirePage } from "@/lib/admin/guard";
 import { getSql } from "@/lib/db/client";
 import { logError } from "@/lib/log";
@@ -26,8 +30,12 @@ export default async function LaunchPage() {
   if (session.user.role !== "SUPER_ADMIN") redirect("/admin/forbidden?p=admins.manage");
 
   let checks: LaunchCheck[] | null = null;
+  let signups: { counts: Awaited<ReturnType<typeof signupCounts>>; rows: Awaited<ReturnType<typeof listSignups>> } | null = null;
   try {
-    checks = buildLaunchChecks(await gatherLaunchFacts(getSql()));
+    const sql = getSql();
+    const [facts, counts, rows] = await Promise.all([gatherLaunchFacts(sql), signupCounts(sql), listSignups(sql, 50)]);
+    checks = buildLaunchChecks(facts);
+    signups = { counts, rows };
   } catch (e) {
     logError("admin launch readiness failed", e);
   }
@@ -56,7 +64,33 @@ export default async function LaunchPage() {
         </Notice>
       </div>
       <Card title="Gates checkout" className="mb-4"><CheckList checks={gating} gating /></Card>
-      <Card title="Launch hygiene"><CheckList checks={others} /></Card>
+      <Card title="Launch hygiene" className="mb-4"><CheckList checks={others} /></Card>
+      {signups && (
+        <Card title="“Notify me when ordering opens” sign-ups" actions={<CsvLink href="/api/admin/export/launch-signups">Export CSV</CsvLink>}>
+          <p data-testid="signup-counts" className="text-sm text-ink-soft">
+            {signups.counts.total} total · {signups.counts.confirmed} confirmed · {signups.counts.pending} waiting for confirmation · {signups.counts.unsubscribed} unsubscribed · {signups.counts.toNotify} still to email
+          </p>
+          {signups.rows.length > 0 && (
+            <ul className="mt-3 divide-y divide-line text-sm">
+              {signups.rows.map((r, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2 py-1.5">
+                  <span className="font-mono">{maskEmail(r.email)}</span>
+                  <Badge>{r.market}</Badge>
+                  <Badge tone={r.unsubscribedAt ? "gray" : r.confirmedAt ? "green" : "amber"}>{r.unsubscribedAt ? "unsubscribed" : r.confirmedAt ? "confirmed" : "not confirmed"}</Badge>
+                  {r.notifiedAt && <Badge tone="blue">emailed</Badge>}
+                  <span className="text-ink-soft">{r.source}{r.product ? ` · ${r.product}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="mb-2 text-sm">Sends one email to every <b>confirmed</b>, still-subscribed address that hasn&apos;t had it yet. Only works while online ordering is open. Nothing is ever sent automatically.</p>
+            <ActionForm action={sendLaunchEmailAction} submitLabel="Send launch email" variant="primary">
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm" className="h-4 w-4" /> Yes, ordering is open: email the {signups.counts.toNotify} waiting address(es) now</label>
+            </ActionForm>
+          </div>
+        </Card>
+      )}
     </>
   );
 }
