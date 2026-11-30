@@ -9,6 +9,11 @@ import { getProductReviews } from "@/lib/catalog/reviews";
 import { getCatalog } from "@/lib/catalog/source";
 import type { Product } from "@/lib/catalog/types";
 import { formatMoney, type Money } from "@/lib/money";
+import { loadShippingZones } from "@/lib/admin/services/shipping";
+import { getSql, isDbConfigured } from "@/lib/db/client";
+import { logFallback } from "@/lib/log";
+import { deliveryRange, type DeliveryRange } from "@/lib/shipping/summary";
+import { listPublishedPages } from "@/lib/storefront/settings";
 import { DEFAULT_OG_IMAGE, categoryPath, productDescription, productLd, productPath, productTitle, siteUrl } from "@/lib/seo/site";
 
 export const revalidate = 60;
@@ -48,7 +53,19 @@ const price = (prices: Money[], currency: Money["currency"], locale: string) => 
 };
 
 /** Server-rendered facts (crawlable, readable without JavaScript or WebGL): options, SKU, both markets' prices, stock. */
-function Specifications({ product }: { product: Product }) {
+/** Delivery time per market from the real shipping settings; null when no days are entered (no claim shown). */
+async function loadDelivery(): Promise<{ EU: DeliveryRange | null; US: DeliveryRange | null }> {
+  if (!isDbConfigured()) return { EU: null, US: null };
+  try {
+    const zones = await loadShippingZones(getSql());
+    return { EU: deliveryRange(zones, "EUR"), US: deliveryRange(zones, "USD") };
+  } catch (e) {
+    logFallback("product page: shipping settings unavailable", e);
+    return { EU: null, US: null };
+  }
+}
+
+function Specifications({ product, policies }: { product: Product; policies: Set<string> }) {
   const attrKeys = [...new Set(product.variants.flatMap((v) => Object.keys(v.attributes)))];
   return (
     <section aria-labelledby="specs" className="mt-14">
@@ -80,8 +97,9 @@ function Specifications({ product }: { product: Product }) {
         </table>
       </div>
       <p className="mt-3 text-xs text-ink-soft">
-        Shipping costs and delivery times for your address are shown at checkout before you pay. See our{" "}
-        <Link href="/pages/shipping" className="underline">shipping</Link> and <Link href="/pages/returns" className="underline">returns</Link> policies.
+        Shipping costs and delivery times for your address are shown at checkout before you pay.
+        {policies.has("shipping") && <> <Link href="/pages/shipping" className="underline">Shipping policy</Link>.</>}
+        {policies.has("returns") && <> <Link href="/pages/returns" className="underline">Returns policy</Link>.</>}
       </p>
     </section>
   );
@@ -96,7 +114,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = products.find((p) => p.slug === slug);
   if (!product) notFound();
   const cat = categories.find((c) => c.id === product.categoryId);
-  const reviews = product.isMock ? null : await getProductReviews(product.id);
+  const [reviews, delivery, pages] = await Promise.all([product.isMock ? null : getProductReviews(product.id), loadDelivery(), listPublishedPages()]);
+  const policies = new Set(pages.map((p) => p.slug));
   const related = products.filter((p) => p.id !== product.id && p.categoryId === product.categoryId && p.status === "published").slice(0, 4);
   const site = siteUrl();
   const crumbs: Crumb[] = [
@@ -109,9 +128,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <div className="mx-auto max-w-6xl px-5 py-10">
       <Breadcrumbs items={crumbs} className="mb-6" />
       {!product.isMock && <JsonLd data={productLd(site, product, { category: cat, reviews: reviews ?? undefined })} />}
-      <ProductDetail product={product} categoryName={cat?.name} />
+      <ProductDetail product={product} categoryName={cat?.name} delivery={delivery} returnsPolicy={policies.has("returns")} />
 
-      <Specifications product={product} />
+      <Specifications product={product} policies={policies} />
 
       {reviews && reviews.count > 0 && (
         <section aria-labelledby="reviews" className="mt-14">
