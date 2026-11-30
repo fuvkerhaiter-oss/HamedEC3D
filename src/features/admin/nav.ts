@@ -37,6 +37,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/rentals/tenants", label: "Shop tenants", hint: "Renters' shops, products, traffic and fees", icon: "customers", permission: "orders.view", group: "Every day" },
   { href: "/admin/dropshipping", label: "Dropshipping", hint: "Automatic supplier orders, kill switch, orders that need you", icon: "truck", permission: "suppliers.view", group: "Every day" },
 
+  { href: "/admin/launch", label: "Launch readiness", hint: "What is left before the shop can sell", icon: "settings", permission: "admins.manage", group: "Setup" },
   { href: "/admin/content", label: "Website text", hint: "Homepage banner and pages like Terms", icon: "text", permission: "content.manage", group: "Setup" },
   { href: "/admin/settings", label: "Shop settings", hint: "Shop name, taxes, invoice details", icon: "settings", permission: "settings.manage", group: "Setup" },
   { href: "/admin/supporters", label: "Supporters wall", hint: "Names on the 3D “supported us from the beginning” board", icon: "star", permission: "admins.manage", group: "Setup" },
