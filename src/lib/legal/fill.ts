@@ -7,6 +7,8 @@ export interface LegalFacts {
   legalName?: string | null;
   vatNumber?: string | null;
   rea?: string | null;
+  rcs?: string | null;
+  siret?: string | null;
   address?: string | null;
   supportEmail?: string | null;
   domain?: string | null;
@@ -22,6 +24,8 @@ export function legalFactsFromEnv(seller: Record<string, unknown>, env: Partial<
     legalName: s("legalName"),
     vatNumber: s("vatNumber"),
     rea: s("rea"),
+    rcs: s("rcs"),
+    siret: s("siret"),
     address: s("address")?.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(", ") ?? null,
     supportEmail: (env.SUPPORT_EMAIL ?? "").trim() || s("email"),
     domain,
@@ -33,6 +37,8 @@ export function fillLegalPlaceholders(body: string, f: LegalFacts): string {
     ["[LEGAL COMPANY NAME]", f.legalName],
     ["[VAT NUMBER]", f.vatNumber],
     ["[REA NUMBER]", f.rea],
+    ["[RCS NUMBER]", f.rcs],
+    ["[SIRET]", f.siret],
     ["[REGISTERED ADDRESS]", f.address],
     ["[SUPPORT EMAIL]", f.supportEmail],
     ["[PRIVACY EMAIL]", f.supportEmail],

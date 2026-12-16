@@ -16,6 +16,12 @@ export interface SellerIdentity {
   vatNumber?: unknown;
   /** Italian company register number (REA), e.g. "MI-2101234". Required when the seller is Italian. */
   rea?: unknown;
+  /** France: "104 924 493 R.C.S. Melun". */
+  rcs?: unknown;
+  /** France: 14-digit SIRET of the establishment. */
+  siret?: unknown;
+  /** France: true = "TVA non applicable, art. 293 B du CGI" (no VAT number). */
+  vatExempt?: unknown;
   email?: unknown;
 }
 
@@ -86,6 +92,55 @@ export function hasPostcodeAndCity(address: string): boolean {
   return /(?<![\d-])\d{4,6}(?![\d-])[ ,]+(?:[A-Z]{2}[ ,]+)?\p{L}{2,}/u.test(a) || /\p{L}{2,}[ ,]+(?:[A-Z]{2}[ ,]+)?\d{4,6}(?![\d-])/u.test(a);
 }
 
+/** Luhn checksum, used by French SIREN (9 digits) and SIRET (14 digits). */
+export function luhnValid(digits: string): boolean {
+  if (!/^\d+$/.test(digits)) return false;
+  let sum = 0;
+  for (let i = 0; i < digits.length; i++) {
+    let n = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) n = n * 2 > 9 ? n * 2 - 9 : n * 2;
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
+export function isValidSiren(value: string): boolean {
+  const d = value.replace(/\D/g, "");
+  return d.length === 9 && luhnValid(d) && !hasDummyDigits(d);
+}
+
+/** French intra-EU VAT number: FR + 2-digit key + SIREN, key = (12 + 3 × (SIREN mod 97)) mod 97. */
+export function isValidFrenchVat(value: string): boolean {
+  const m = value.replace(/[\s.-]/g, "").toUpperCase().match(/^FR(\d{2})(\d{9})$/);
+  if (!m || !isValidSiren(m[2]!)) return false;
+  return (12 + 3 * (Number(m[2]) % 97)) % 97 === Number(m[1]);
+}
+
+/**
+ * French seller (e.g. an entrepreneur individuel registered at a Greffe): RCS number + city (SIREN with a valid
+ * checksum), SIRET (14 digits, starts with the SIREN), and either a valid FR VAT number or the VAT exemption
+ * ("TVA non applicable, art. 293 B du CGI"). A sole trader's name must show "EI" / "entrepreneur individuel".
+ */
+function frenchSellerProblems(s: SellerIdentity, name: string, vat: string): string[] {
+  const out: string[] = [];
+  const rcs = str(s.rcs);
+  const siren = rcs.replace(/\D/g, "");
+  if (!rcs) out.push("seller RCS number is missing (e.g. \"123 456 789 R.C.S. Paris\")");
+  else if (placeholderSignal(rcs) || !isValidSiren(siren)) out.push("seller RCS / SIREN number is not valid (9 digits, checksum)");
+  else if (!/R\.?\s?C\.?\s?S\.?\s+\p{L}{2,}/iu.test(rcs)) out.push("seller RCS number needs the registry city (e.g. \"R.C.S. Melun\")");
+  const siret = str(s.siret).replace(/\D/g, "");
+  if (!siret) out.push("seller SIRET is missing (14 digits, on the INSEE avis de situation)");
+  else if (siret.length !== 14 || !luhnValid(siret) || (siren.length === 9 && !siret.startsWith(siren))) out.push("seller SIRET is not valid (14 digits, must start with the SIREN)");
+  if (s.vatExempt === true) {
+    if (vat) out.push("choose either a VAT number or the VAT exemption, not both");
+  } else if (!vat) out.push("seller VAT number is missing (or tick \"VAT exempt, art. 293 B du CGI\")");
+  else if (!isValidFrenchVat(vat)) out.push("seller VAT number is not a valid French VAT number (FR + key + SIREN)");
+  else if (siren.length === 9 && !vat.endsWith(siren)) out.push("seller VAT number does not match the SIREN");
+  const company = /\b(SAS|SASU|SARL|EURL|SA|SNC|SCI)\b/.test(name);
+  if (name && !company && !/\bEI\b|entrepreneur individuel/i.test(name)) out.push("a sole trader's legal name must include \"EI\" (e.g. \"Jean Dupont EI\")");
+  return out;
+}
+
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -102,7 +157,10 @@ export function sellerIdentityProblems(seller: SellerIdentity | null | undefined
   else if (placeholderSignal(name)) out.push("seller legal name looks like a placeholder");
   if (address.length < 10) out.push("seller registered address is missing or too short");
   else if (placeholderSignal(address)) out.push("seller address looks like a placeholder");
-  if (!vat) out.push("seller VAT / tax number is missing");
+  const french = /\bfrance\b/i.test(address) || /^FR/i.test(vat) || Boolean(str(s.rcs));
+  if (french) {
+    out.push(...frenchSellerProblems(s, name, vat));
+  } else if (!vat) out.push("seller VAT / tax number is missing");
   else if (placeholderSignal(str(s.vatNumber)) || !/^[A-Z0-9]{6,20}$/i.test(vat) || !/\d{4,}/.test(vat) || /^(\d)\1+$/.test(vat.replace(/^[A-Z]{2}/i, ""))) {
     out.push("seller VAT / tax number does not look like a real number");
   } else if (hasDummyDigits(vat)) {

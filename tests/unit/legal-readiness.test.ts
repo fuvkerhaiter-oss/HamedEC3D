@@ -103,3 +103,23 @@ test("redaction: the live fake identity numbers never reach the public page", ()
   assert.ok(out.includes("Via Pollari 82"), "non-number text is kept");
   assert.equal(redactUnverifiedIdentity("Returns within 14 days. Founded 2024."), "Returns within 14 days. Founded 2024.");
 });
+
+test("France: entrepreneur individuel with RCS + SIRET + VAT exemption passes; missing or broken numbers fail", async () => {
+  const { isValidSiren, isValidFrenchVat, luhnValid } = await import("../../src/lib/legal/readiness");
+  // A public SIREN (552 081 317 R.C.S. Paris) used only to exercise the checksums.
+  assert.ok(isValidSiren("552 081 317"));
+  assert.ok(!isValidSiren("552 081 318") && !isValidSiren("123456789"));
+  const key = (12 + 3 * (552081317 % 97)) % 97;
+  assert.ok(isValidFrenchVat(`FR${String(key).padStart(2, "0")}552081317`));
+  assert.ok(!isValidFrenchVat(`FR${String((key + 1) % 97).padStart(2, "0")}552081317`));
+  const siret = (() => { for (let n = 0; n < 100000; n++) { const s = `552081317${String(n).padStart(5, "0")}`; if (luhnValid(s)) return s; } return ""; })();
+  const fr = { legalName: "Jean Exemple EI", address: "2 Rue Exemple, 75001 Paris, France", rcs: "552 081 317 R.C.S. Paris", siret, vatExempt: true, email: "help@wegoshiiip.com" };
+  assert.deepEqual(sellerIdentityProblems(fr), []);
+  assert.ok(sellerIdentityProblems({ ...fr, legalName: "Jean Exemple" }).some((p) => p.includes("EI")));
+  assert.ok(sellerIdentityProblems({ ...fr, rcs: "" }).some((p) => p.includes("RCS")));
+  assert.ok(sellerIdentityProblems({ ...fr, rcs: "552 081 317" }).some((p) => p.includes("registry city")));
+  assert.ok(sellerIdentityProblems({ ...fr, siret: "12345678901234" }).some((p) => p.includes("SIRET")));
+  assert.ok(sellerIdentityProblems({ ...fr, vatExempt: false }).some((p) => p.includes("VAT number is missing")));
+  assert.deepEqual(sellerIdentityProblems({ ...fr, vatExempt: false, vatNumber: `FR${String(key).padStart(2, "0")}552081317` }), []);
+  assert.ok(!sellerIdentityProblems(fr).some((p) => p.includes("REA")), "no Italian REA for a French seller");
+});

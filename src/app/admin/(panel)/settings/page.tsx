@@ -38,6 +38,9 @@ export default async function SettingsPage() {
               <Field label="Legal name"><input name="legalName" defaultValue={seller.legalName} className="admin-input" /></Field>
               <Field label="VAT number" hint="Italy: Partita IVA, IT + 11 digits (the check digit is verified)"><input name="vatNumber" defaultValue={seller.vatNumber} className="admin-input font-mono" /></Field>
               <Field label="REA number" hint="Italian company register: province code + number. Required for an Italian company."><input name="rea" defaultValue={seller.rea} className="admin-input font-mono" /></Field>
+              <Field label="RCS number (France)" hint="As on the Kbis, e.g. 123 456 789 R.C.S. Paris"><input name="rcs" defaultValue={seller.rcs} className="admin-input font-mono" /></Field>
+              <Field label="SIRET (France)" hint="14 digits, on the INSEE avis de situation"><input name="siret" defaultValue={seller.siret} className="admin-input font-mono" /></Field>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="vatExempt" defaultChecked={(seller as Record<string, unknown>).vatExempt === true} className="h-4 w-4" /> VAT exempt (France: TVA non applicable, art. 293 B du CGI)</label>
               <Field label="Invoice email"><input name="sellerEmail" type="email" defaultValue={seller.email} className="admin-input" /></Field>
             </div>
             <Field label="Registered address"><textarea name="address" rows={3} defaultValue={seller.address} className="admin-input" /></Field>

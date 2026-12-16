@@ -1,0 +1,35 @@
+# Conditions de location des boutiques (professionnels)
+
+En vigueur au [DATE DE PUBLICATION]. Ces conditions s'appliquent aux professionnels (« la Marque ») qui louent une boutique dans le magasin 3D de wegoshiiip.com, exploité par Aymen Bensalem EI, 2 Rue de la Garenne, 77157 Everly, France, 104 924 493 R.C.S. Melun, SIRET [SIRET] (« l'Exploitant »). Elles ne s'adressent pas aux consommateurs.
+
+# 1. Service
+
+L'Exploitant met à disposition un emplacement de boutique dans le magasin 3D : enseigne, logo, vitrine, écrans et fiches produits qui renvoient vers le site de vente de la Marque. La Marque vend ses produits elle-même, sous sa responsabilité et selon ses propres conditions ; l'Exploitant n'est pas partie à ces ventes.
+
+# 2. Inscription et vérification
+
+La Marque fournit son identité légale, son adresse, son numéro d'immatriculation, ses coordonnées et un moyen de paiement. Conformément au règlement (UE) 2022/2065 sur les services numériques, l'Exploitant vérifie ces informations avant l'ouverture de la boutique et peut refuser ou suspendre une boutique tant qu'elles sont incomplètes ou inexactes. Le nom de la Marque est affiché sur sa boutique.
+
+# 3. Prix, durée et résiliation
+
+L'abonnement est mensuel, au prix affiché sur la page « Louer une boutique » lors de la souscription, payé d'avance par carte via Stripe et renouvelé chaque mois. La Marque peut résilier à tout moment depuis son espace ou par email ; la résiliation prend effet à la fin du mois en cours, sans remboursement du mois entamé. Une modification de prix est annoncée au moins 30 jours à l'avance ; la Marque peut alors résilier sans frais. Les locations offertes (gratuites) peuvent prendre fin à la date indiquée lors de leur attribution.
+
+# 4. Obligations de la Marque
+
+La Marque garantit qu'elle détient les droits sur ses noms, logos, images et textes, que ses produits sont licites, sûrs et conformes à la réglementation (notamment produits pour animaux et sécurité des produits), et que ses informations sont exactes. Elle respecte le droit de la consommation envers ses propres clients. Elle garantit l'Exploitant contre toute réclamation liée à ses contenus ou produits.
+
+# 5. Modération
+
+L'Exploitant peut refuser un nom d'enseigne, masquer un produit ou suspendre une boutique en cas de contenu illicite, de signalement fondé ou de manquement à ces conditions. Il en informe la Marque, avec les motifs, sauf urgence ou obligation légale. La Marque peut contester cette décision par email à [EMAIL DE CONTACT].
+
+# 6. Responsabilité
+
+L'Exploitant fournit le service avec diligence mais ne garantit ni un volume de visites ni de ventes. Sa responsabilité est limitée au montant payé par la Marque au cours des 3 derniers mois, sauf faute lourde ou dolosive.
+
+# 7. Données
+
+Chaque partie respecte le RGPD. Les statistiques fournies à la Marque (visites, clics) sont agrégées et ne contiennent pas de données personnelles des visiteurs.
+
+# 8. Droit applicable
+
+Droit français. Tout litige entre professionnels relève du tribunal de commerce de Melun, après une tentative de règlement amiable.

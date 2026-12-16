@@ -1,0 +1,53 @@
+# Conditions générales de vente
+
+En vigueur au [DATE DE PUBLICATION].
+
+# 1. Vendeur
+
+Les produits proposés sur wegoshiiip.com sont vendus par Aymen Bensalem EI, 2 Rue de la Garenne, 77157 Everly, France, immatriculé au R.C.S. de Melun sous le numéro 104 924 493, SIRET [SIRET], [NUMÉRO DE TVA ou « TVA non applicable, art. 293 B du CGI »], email [EMAIL DE CONTACT] (le « Vendeur »).
+
+Les produits présentés dans les boutiques partenaires du magasin 3D ne sont pas vendus par le Vendeur : leur achat se fait chez la marque concernée, selon ses propres conditions. La page de chaque boutique indique la marque qui vend.
+
+# 2. Champ d'application
+
+Les présentes conditions s'appliquent à toute commande passée sur le site par un consommateur ou un professionnel, dans l'Union européenne et aux États-Unis. Le client les accepte en validant sa commande. La version applicable est celle en ligne au moment de la commande.
+
+# 3. Produits
+
+Les caractéristiques essentielles des produits (photos, description, options, disponibilité) figurent sur leur fiche. Les photos sont aussi fidèles que possible. Les offres sont valables dans la limite des stocks indiqués.
+
+# 4. Prix
+
+Les prix sont indiqués en euros (EUR) pour l'Union européenne, toutes taxes comprises, et en dollars américains (USD) pour les États-Unis, hors taxe de vente (sales tax), calculée au paiement selon l'adresse de livraison. Les frais de livraison sont affichés avant la validation de la commande. Le prix facturé est celui affiché au moment de la validation.
+
+# 5. Commande
+
+Le client ajoute les produits au panier, indique son adresse, choisit le mode de livraison, vérifie le récapitulatif puis valide par le bouton de paiement. La commande est définitive après confirmation du paiement ; un email de confirmation est envoyé. Le Vendeur peut refuser une commande en cas de litige antérieur ou de paiement non confirmé.
+
+# 6. Paiement
+
+Le paiement s'effectue par carte bancaire via Stripe Payments Europe Ltd. Les données bancaires ne transitent jamais par le Vendeur. La commande est préparée après confirmation du paiement par Stripe.
+
+# 7. Livraison
+
+Les zones, modes, délais et frais de livraison sont indiqués avant le paiement. Les délais courent à compter de la confirmation du paiement. En cas de retard de plus de 30 jours après la date annoncée, le client peut résoudre le contrat dans les conditions de l'article L.216-6 du Code de la consommation. Les risques sont transférés au consommateur à la réception. Le client vérifie le colis à la réception et signale tout dommage au transporteur et au Vendeur dans les meilleurs délais.
+
+# 8. Droit de rétractation (consommateurs de l'Union européenne)
+
+Le consommateur dispose de 14 jours à compter de la réception du produit pour se rétracter, sans motif (articles L.221-18 et suivants du Code de la consommation). Il notifie sa décision via le formulaire en ligne « Se rétracter » (wegoshiiip.com/withdraw), par email à [EMAIL DE CONTACT] ou au moyen du formulaire type figurant dans la politique de retours. Il renvoie les produits au plus tard 14 jours après cette notification, à l'adresse communiquée par le Vendeur ; les frais de retour sont à la charge [du client / du Vendeur]. Le Vendeur rembourse toutes les sommes versées, frais de livraison standard compris, dans les 14 jours suivant la rétractation, au moyen de paiement utilisé ; il peut différer le remboursement jusqu'à réception des produits ou de la preuve de leur expédition. Sont exclus les produits descellés après livraison qui ne peuvent être renvoyés pour des raisons d'hygiène.
+
+# 9. Garanties légales
+
+Le Vendeur répond des défauts de conformité (articles L.217-3 et suivants du Code de la consommation) pendant 2 ans à compter de la délivrance, et des vices cachés (articles 1641 et suivants du Code civil). En cas de défaut de conformité, le consommateur peut obtenir la réparation ou le remplacement du produit, ou à défaut une réduction du prix ou la résolution du contrat. Pour toute demande : [EMAIL DE CONTACT].
+
+# 10. Responsabilité
+
+Les produits pour animaux s'utilisent conformément à leur notice et sous la surveillance du propriétaire de l'animal. Le Vendeur n'est pas responsable d'un usage non conforme.
+
+# 11. Données personnelles
+
+Les données nécessaires à la commande sont traitées conformément à la politique de confidentialité.
+
+# 12. Réclamations, médiation et droit applicable
+
+Toute réclamation est adressée à [EMAIL DE CONTACT]. En cas de litige non résolu, le consommateur peut saisir gratuitement le médiateur de la consommation : [NOM ET SITE DU MÉDIATEUR]. Les présentes conditions sont soumises au droit français, sans priver le consommateur de la protection des règles impératives de son pays de résidence. À défaut d'accord amiable, les tribunaux compétents sont ceux prévus par la loi.

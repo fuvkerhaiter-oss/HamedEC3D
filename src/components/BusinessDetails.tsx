@@ -19,7 +19,7 @@ export function BusinessDetails({ business, className = "" }: { business: Public
               <>
                 <span className="font-semibold text-ink">{business.legalName}</span>
                 <span className="block whitespace-pre-line text-ink-soft">{business.address}</span>
-                <span className="block font-mono text-xs text-ink-soft">VAT {business.vatNumber}{business.rea ? ` · REA ${business.rea}` : ""}</span>
+                <span className="block font-mono text-xs text-ink-soft">{business.vatExempt ? "TVA non applicable, art. 293 B du CGI" : `VAT ${business.vatNumber}`}{business.rea ? ` · REA ${business.rea}` : ""}{business.rcs ? ` · ${business.rcs}` : ""}{business.siret ? ` · SIRET ${business.siret}` : ""}</span>
               </>
             ) : (
               <span className="text-ink-soft">{IDENTITY_PENDING_SENTENCE}. They will appear here before online ordering opens.</span>

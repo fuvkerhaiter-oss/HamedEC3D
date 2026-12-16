@@ -27,10 +27,13 @@ export interface PublicBusiness {
   address: string;
   vatNumber: string;
   rea: string;
+  rcs: string;
+  siret: string;
+  vatExempt: boolean;
   supportEmail: string;
 }
 
-export const EMPTY_BUSINESS: PublicBusiness = { verified: false, legalName: "", address: "", vatNumber: "", rea: "", supportEmail: "" };
+export const EMPTY_BUSINESS: PublicBusiness = { verified: false, legalName: "", address: "", vatNumber: "", rea: "", rcs: "", siret: "", vatExempt: false, supportEmail: "" };
 
 export function publicBusiness(seller: unknown, supportEmail: unknown, env: Partial<NodeJS.ProcessEnv> = process.env): PublicBusiness {
   const s = (seller && typeof seller === "object" ? seller : {}) as Record<string, unknown>;
@@ -42,6 +45,9 @@ export function publicBusiness(seller: unknown, supportEmail: unknown, env: Part
     address: verified ? str(s.address, 500).trim() : "",
     vatNumber: verified ? str(s.vatNumber, 40).trim() : "",
     rea: verified ? str(s.rea, 40).trim() : "",
+    rcs: verified ? str(s.rcs, 80).trim() : "",
+    siret: verified ? str(s.siret, 20).trim() : "",
+    vatExempt: verified && s.vatExempt === true,
     supportEmail: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : "",
   };
 }

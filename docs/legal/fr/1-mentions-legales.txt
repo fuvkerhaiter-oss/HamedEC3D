@@ -1,0 +1,32 @@
+# Éditeur du site
+
+Le site wegoshiiip.com (« WEGO SHIIIP ») est édité par :
+
+Aymen Bensalem EI (entrepreneur individuel), nom commercial Musicarium
+Adresse : 2 Rue de la Garenne, 77157 Everly, France
+Immatriculation : 104 924 493 R.C.S. Melun
+SIRET : [SIRET]
+TVA : [NUMÉRO DE TVA INTRACOMMUNAUTAIRE ou « TVA non applicable, art. 293 B du CGI »]
+Email : [EMAIL DE CONTACT]
+Téléphone : [TÉLÉPHONE]
+
+Directeur de la publication : Aymen Bensalem
+
+# Hébergement
+
+Site : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis — vercel.com
+Base de données et fichiers : Supabase Inc., San Francisco, CA, États-Unis — supabase.com
+
+# Médiation de la consommation
+
+Conformément aux articles L.611-1 et suivants du Code de la consommation, le consommateur peut recourir gratuitement au médiateur suivant, après une réclamation écrite préalable restée sans réponse satisfaisante : [NOM DU MÉDIATEUR], [ADRESSE / SITE INTERNET DU MÉDIATEUR].
+
+Plateforme européenne de règlement en ligne des litiges : https://ec.europa.eu/consumers/odr
+
+# Propriété intellectuelle
+
+Les textes, logos, visuels et le magasin 3D du site sont protégés. Toute reproduction sans autorisation écrite est interdite. Les marques et contenus des boutiques partenaires appartiennent à leurs titulaires respectifs.
+
+# Signaler un contenu
+
+Pour signaler un contenu ou un produit illicite (boutiques partenaires comprises) : [EMAIL DE CONTACT], en indiquant l'adresse de la page et la raison du signalement. Nous répondons dans les meilleurs délais.

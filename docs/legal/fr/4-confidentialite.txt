@@ -1,0 +1,33 @@
+# Politique de confidentialité
+
+Responsable du traitement : Aymen Bensalem EI, 2 Rue de la Garenne, 77157 Everly, France — [EMAIL DE CONTACT].
+
+# Données traitées et finalités
+
+Commandes : nom, email, adresse de livraison, téléphone éventuel, produits achetés, montant. Finalité : exécuter la commande, la livraison, le service client et les retours. Base légale : exécution du contrat. Conservation : 10 ans pour les pièces comptables, 3 ans après le dernier contact pour la relation client.
+
+Compte client et connexion : email, historique de commandes. Base légale : contrat. Conservation : jusqu'à la suppression du compte, puis 3 ans.
+
+Paiement : traité par Stripe ; nous ne recevons jamais vos données de carte. Base légale : contrat.
+
+Messages au service client : nom, email, contenu. Base légale : intérêt légitime à vous répondre. Conservation : 3 ans.
+
+« Prévenez-moi à l'ouverture des commandes » : email, date et texte du consentement. Base légale : consentement, retirable à tout moment par le lien de désabonnement. Un seul email est envoyé.
+
+Boutiques partenaires (location d'espaces) : identité et coordonnées du professionnel, informations de facturation, vérification d'identité de la marque. Base légale : contrat et obligation légale (règlement européen sur les services numériques). Conservation : durée du contrat puis 5 ans.
+
+Magasin 3D en ligne (si les salons multijoueur et la voix sont activés) : la connexion pair-à-pair peut révéler votre adresse IP aux autres participants. La voix est désactivée par défaut et ne s'active qu'avec votre accord.
+
+Mesure d'audience : [Plausible Analytics, sans cookie, données agrégées hébergées dans l'UE — supprimer si non utilisé]. Journal des visites : adresse IP raccourcie, page, appareil, conservés [DURÉE].
+
+# Cookies
+
+Le site n'utilise que des cookies et stockages nécessaires (panier, session, préférences de région et de son). Ils ne demandent pas de consentement. Aucun cookie publicitaire.
+
+# Destinataires et transferts
+
+Prestataires : Vercel Inc. (hébergement, États-Unis), Supabase Inc. (base de données, États-Unis), Stripe Payments Europe Ltd (paiement, Irlande), Resend (emails, États-Unis), transporteurs et fournisseurs pour la livraison. Les transferts hors de l'Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne et, le cas échéant, le Data Privacy Framework.
+
+# Vos droits
+
+Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité, ainsi que du droit de retirer votre consentement. Écrivez à [EMAIL DE CONTACT]. Vous pouvez introduire une réclamation auprès de la CNIL (www.cnil.fr).
