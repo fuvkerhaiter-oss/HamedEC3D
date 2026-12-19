@@ -9,7 +9,7 @@ import { toDecimalString } from "@/lib/money";
 import type { LeaseStatus } from "@/lib/rentals/availability";
 import { LAUNCH_PROMO, promoActive, quoteAll, rentalPlan } from "@/lib/rentals/pricing";
 import { toPublicShops } from "@/lib/rentals/public";
-import { COMPLIMENTARY_MAX_MONTHS, getShopStates, isComplimentary, listLeases, rentalStats, shopLabel, type LeaseRow } from "@/lib/rentals/service";
+import { COMPLIMENTARY_MAX_MONTHS, getShopStates, inTrial, isAutoRenewing, isComplimentary, listLeases, rentalStats, shopLabel, type LeaseRow } from "@/lib/rentals/service";
 import { leaseActivateAction, leaseCancelAction, leaseDisplayAction, leaseGrantFreeAction, leaseMoveAction, leaseNoteAction } from "./actions";
 
 export const metadata = { title: "Shop rentals" };
@@ -38,6 +38,7 @@ function leasePhase(l: LeaseRow, now: Date): string | null {
   if (l.status !== "active" || !l.starts_at || !l.ends_at) return null;
   if (l.ends_at <= now) return "Ended";
   if (l.starts_at > now) return `Starts ${fmtDate(l.starts_at, false)}`;
+  if (isAutoRenewing(l) && l.renews_at) return `${inTrial(l, now) ? "First payment" : "Renews"} ${fmtDate(l.renews_at, false)}`;
   const days = Math.ceil((l.ends_at.getTime() - now.getTime()) / 86_400_000);
   return `${days} day${days === 1 ? "" : "s"} left`;
 }
@@ -81,7 +82,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                 <Badge tone={s.state === "available" ? "green" : s.state === "held" ? "amber" : "ink"}>{s.state === "available" ? "Free" : s.state === "held" ? "Someone is paying" : "Rented"}</Badge>
               </div>
               <p className="mt-1 text-xs text-ink-soft">{s.where} · {s.widthM} × {s.depthM} m</p>
-              {s.state !== "available" && <p className="mt-2 text-xs">{s.state === "rented" ? `${s.brand ?? "Sign not approved yet"} · until ${fmtDate(s.until, false)}` : `Held until ${fmtDate(s.until)}`}</p>}
+              {s.state !== "available" && <p className="mt-2 text-xs">{s.state === "rented" ? `${s.brand ?? "Sign not approved yet"} · ${s.until ? `until ${fmtDate(s.until, false)}` : "renews automatically"}` : `Held until ${fmtDate(s.until)}`}</p>}
             </div>
           ))}
         </div>
@@ -159,7 +160,8 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                 <span className="font-mono text-xs text-ink-soft">{l.reference}</span>
                 <b>{shopLabel(l.shop_id)}</b>
                 <span className="font-medium">{l.brand_name}</span>
-                <Badge tone={st.tone}>{st.label}</Badge>
+                <Badge tone={inTrial(l, now) ? "blue" : st.tone}>{inTrial(l, now) ? "Free trial" : st.label}</Badge>
+                {l.cancel_at_period_end && l.status === "active" && <Badge tone="amber">Cancelled by tenant</Badge>}
                 {phase && <Badge tone={phase === "Ended" ? "gray" : "blue"}>{phase}</Badge>}
                 {l.status === "active" && !l.display_approved && <Badge tone="amber">Sign not approved</Badge>}
                 {l.renews_lease_id && <Badge>Extension</Badge>}
@@ -177,6 +179,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                     <dt className="text-ink-soft">Plan</dt><dd>{rentalPlan(l.plan).name} ({l.months} mo) · {fmtMoney(l.amount, l.currency)}{l.promo_name ? ` · ${l.promo_name}, regular ${fmtMoney(l.regular_amount, l.currency)}` : ""}</dd>
                     <dt className="text-ink-soft">Dates</dt><dd>{l.starts_at ? `${fmtDate(l.starts_at, false)} → ${fmtDate(l.ends_at, false)}` : "Not started"}</dd>
                     <dt className="text-ink-soft">Booked</dt><dd>{fmtDate(l.created_at)}{l.paid_at ? ` · paid ${fmtDate(l.paid_at)}` : ""}</dd>
+                    {l.provider_subscription_id && <><dt className="text-ink-soft">Subscription</dt><dd className="font-mono text-xs">{l.provider_subscription_id}</dd></>}
                     {l.provider_payment_id && <><dt className="text-ink-soft">Payment</dt><dd className="font-mono text-xs">{l.provider} · {l.provider_payment_id}</dd></>}
                     {l.refunded_amount > 0 && <><dt className="text-ink-soft">Refunded</dt><dd>{fmtMoney(l.refunded_amount, l.currency)}</dd></>}
                     {l.cancel_reason && <><dt className="text-ink-soft">Reason</dt><dd>{l.cancel_reason}</dd></>}

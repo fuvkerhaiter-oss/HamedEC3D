@@ -21,6 +21,8 @@ export interface LeaseLite {
   /** Shown on the 3D fascia once an admin approved it. */
   displayName: string | null;
   displayApproved: boolean;
+  /** Renews automatically: `endsAt` is not when the shop becomes free. */
+  renews?: boolean;
 }
 
 export type ShopState =
@@ -34,6 +36,8 @@ export type ShopState =
       leaseId: string;
       /** Brand name for the 3D sign; null until approved. */
       brand: string | null;
+      /** True while it renews automatically (no known end). */
+      renews: boolean;
     };
 
 export function isShopId(v: string): boolean {
@@ -55,7 +59,7 @@ export function shopState(shopId: string, leases: readonly LeaseLite[], now: Dat
   if (current) {
     const until = ahead.reduce((t, l) => (l.endsAt && l.endsAt > t ? l.endsAt : t), current.endsAt!);
     const brand = current.displayApproved && current.displayName ? current.displayName : null;
-    return { shopId, state: "rented", until, leaseId: current.id, brand };
+    return { shopId, state: "rented", until, leaseId: current.id, brand, renews: ahead.some((l) => l.renews) };
   }
   const hold = leases
     .filter((l) => l.shopId === shopId && l.status === "pending_payment" && l.holdExpiresAt > now)

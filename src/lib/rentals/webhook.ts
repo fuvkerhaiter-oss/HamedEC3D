@@ -7,6 +7,7 @@ import type { Db } from "../db/client";
 import { notify } from "../admin/services/notifications";
 import type { PaymentEvent, PaymentProvider } from "../payments/types";
 import type { WebhookResult } from "../payments/webhook";
+import { handleTrialEvent } from "./trials";
 import { activateLease, LEASE_REF_PREFIX, type LeaseRow } from "./service";
 
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
@@ -22,6 +23,7 @@ export function leaseIdFromEvent(event: Pick<PaymentEvent, "orderId">): string |
 export async function handleRentalPaymentEvent(db: Db, provider: PaymentProvider, event: PaymentEvent): Promise<WebhookResult | null> {
   let id = leaseIdFromEvent(event);
   if (!id && event.orderId?.startsWith(LEASE_REF_PREFIX)) return { status: "ignored", reason: "Malformed rental reference" };
+  if (event.type === "hold.authorized" || event.type.startsWith("subscription.")) return handleTrialEvent(db, provider, event, id);
   if (!id && event.providerPaymentId) {
     const [m] = await db<{ id: string }[]>`select id from public.shop_leases where provider = ${provider.id} and provider_payment_id = ${event.providerPaymentId}`;
     id = m?.id ?? null;

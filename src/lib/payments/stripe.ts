@@ -5,9 +5,11 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isCurrencyCode, money, type Money } from "../money";
-import { WebhookVerificationError, type OrderBreakdown, type PaymentEvent, type PaymentProvider, type ProviderRefundStatus, type VerifiedPayment } from "./types";
+import { WebhookVerificationError, type OrderBreakdown, type PaymentEvent, type PaymentProvider, type ProviderRefundStatus, type SubscriptionState, type TrialBilling, type VerifiedPayment } from "./types";
 
 const API = "https://api.stripe.com/v1";
+/** Subscription calls pin the API version: field places (invoice → payment, item → period) differ between versions. */
+const BILLING_VERSION = "2025-06-30.basil";
 const TOLERANCE_SECONDS = 300;
 /** Stripe allows 30 min – 24 h. 23 h keeps it inside the 24 h idempotency-key window, so a retry never gets an expired session. */
 export const SESSION_TTL_SECONDS = 23 * 3600;
@@ -38,10 +40,11 @@ export function createStripeProvider(cfg: StripeConfig): PaymentProvider {
   const doFetch = cfg.fetch ?? fetch;
   const now = cfg.now ?? (() => Math.floor(Date.now() / 1000));
 
-  async function call(method: "GET" | "POST", path: string, form?: URLSearchParams, idempotencyKey?: string): Promise<StripeObject> {
+  async function call(method: "GET" | "POST" | "DELETE", path: string, form?: URLSearchParams, idempotencyKey?: string, version?: string): Promise<StripeObject> {
     const headers: Record<string, string> = { Authorization: `Bearer ${cfg.secretKey}` };
     if (form) headers["Content-Type"] = "application/x-www-form-urlencoded";
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    if (version) headers["Stripe-Version"] = version;
     const res = await doFetch(`${API}${path}`, { method, headers, body: form?.toString() });
     const json = (await res.json()) as StripeObject;
     if (!res.ok) {
@@ -51,9 +54,103 @@ export function createStripeProvider(cfg: StripeConfig): PaymentProvider {
     return json;
   }
 
+  const billing = (method: "GET" | "POST" | "DELETE", path: string, form?: Record<string, string>, key?: string) =>
+    call(method, path, form && new URLSearchParams(form), key, BILLING_VERSION);
+  const sub = (id: string) => `/subscriptions/${encodeURIComponent(id)}`;
+
+  const trials: TrialBilling = {
+    async createHoldSession(input) {
+      const cur = input.hold.currency.toLowerCase();
+      const session = await billing("POST", "/checkout/sessions", {
+        mode: "payment",
+        submit_type: "book", // the button must not say "Pay": nothing is charged
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+        customer_email: input.customerEmail,
+        customer_creation: "always",
+        client_reference_id: input.orderId,
+        "payment_method_types[0]": "card",
+        "metadata[order_id]": input.orderId,
+        "metadata[kind]": HOLD_KIND,
+        "payment_intent_data[metadata][order_id]": input.orderId,
+        "payment_intent_data[capture_method]": "manual", // authorise only: the money never leaves the card
+        "payment_intent_data[setup_future_usage]": "off_session", // save the card for the rent after the trial
+        "payment_intent_data[description]": input.label.slice(0, 500),
+        "line_items[0][quantity]": "1",
+        "line_items[0][price_data][currency]": cur,
+        "line_items[0][price_data][unit_amount]": String(input.hold.amount),
+        "line_items[0][price_data][product_data][name]": "Card check: temporary hold, not a payment",
+        "custom_text[submit][message]": input.notice.slice(0, 1200),
+        expires_at: String(now() + Math.min(SESSION_TTL_SECONDS, Math.max(1800, input.expiresInSeconds ?? SESSION_TTL_SECONDS))),
+      }, input.idempotencyKey);
+      return { providerSessionId: String(session.id), redirectUrl: String(session.url) };
+    },
+    async getHold(paymentId) {
+      const pi = await billing("GET", `/payment_intents/${encodeURIComponent(paymentId)}`);
+      return {
+        status: pi.status === "requires_capture" ? "authorized" : pi.status === "canceled" ? "released" : "other",
+        amount: toMoney(pi.amount, pi.currency),
+        customerId: typeof pi.customer === "string" ? pi.customer : null,
+        paymentMethodId: typeof pi.payment_method === "string" ? pi.payment_method : null,
+      };
+    },
+    async releaseHold(paymentId) {
+      const path = `/payment_intents/${encodeURIComponent(paymentId)}`;
+      try {
+        await billing("POST", `${path}/cancel`, {}, `hold-release:${paymentId}`);
+      } catch (e) {
+        if ((await billing("GET", path)).status !== "canceled") throw e; // already released = fine
+      }
+    },
+    async startSubscription(input) {
+      const product = await billing("POST", "/products", { name: input.label.slice(0, 250), "metadata[order_id]": input.orderId }, `${input.idempotencyKey}:product`);
+      return mapSubscription(await billing("POST", "/subscriptions", {
+        customer: input.customerId,
+        default_payment_method: input.paymentMethodId,
+        off_session: "true",
+        trial_end: String(Math.floor(input.trialEnd.getTime() / 1000)),
+        "items[0][price_data][currency]": input.amount.currency.toLowerCase(),
+        "items[0][price_data][unit_amount]": String(input.amount.amount),
+        "items[0][price_data][recurring][interval]": input.interval,
+        "items[0][price_data][product]": String(product.id),
+        "metadata[order_id]": input.orderId,
+      }, `${input.idempotencyKey}:subscription`));
+    },
+    async getSubscription(id) {
+      return mapSubscription(await billing("GET", sub(id)));
+    },
+    async getInvoice(id) {
+      const inv = await billing("GET", `/invoices/${encodeURIComponent(id)}?expand[]=payments`);
+      const pay = ((inv.payments as { data?: { payment?: { payment_intent?: unknown } }[] } | undefined)?.data ?? []).map((p) => p.payment?.payment_intent).find((p) => typeof p === "string");
+      return { paid: inv.status === "paid", amount: toMoney(inv.amount_paid, inv.currency), paymentId: (pay as string | undefined) ?? null };
+    },
+    async setCancelAtPeriodEnd(id, cancel) {
+      return mapSubscription(await billing("POST", sub(id), { cancel_at_period_end: String(cancel) }));
+    },
+    async cancelSubscription(id) {
+      try {
+        await billing("DELETE", sub(id));
+      } catch (e) {
+        if (mapSubscription(await billing("GET", sub(id))).status !== "ended") throw e; // already ended = fine
+      }
+    },
+    async billingPortalUrl(customerId, returnUrl) {
+      // Our own configuration (card + receipts; cancelling happens on our rental page), created on first use.
+      const list = (await billing("GET", "/billing_portal/configurations?active=true&limit=100")).data as StripeObject[] | undefined;
+      const ours = list?.find((c) => (c.metadata as Record<string, string> | undefined)?.app === PORTAL_TAG)
+        ?? (await billing("POST", "/billing_portal/configurations", {
+          "features[payment_method_update][enabled]": "true",
+          "features[invoice_history][enabled]": "true",
+          "metadata[app]": PORTAL_TAG,
+        }, "portal-configuration:v1"));
+      return String((await billing("POST", "/billing_portal/sessions", { customer: customerId, return_url: returnUrl, configuration: String(ours.id) })).url);
+    },
+  };
+
   return {
     id: "stripe",
     isSandbox: cfg.secretKey.includes("_test_"),
+    trials,
 
     async createSession(input) {
       const cur = input.amount.currency.toLowerCase();
@@ -143,6 +240,24 @@ export function createStripeProvider(cfg: StripeConfig): PaymentProvider {
   };
 }
 
+/** Marks a Checkout session that only checks the card (metadata.kind). */
+const HOLD_KIND = "rental_trial";
+/** Finds our customer portal configuration again (metadata.app). */
+const PORTAL_TAG = "wego-shop-rentals";
+
+/** Stripe subscription → our state. Reads the period from the item (API ≥ 2025-03-31) or the subscription (older). */
+export function mapSubscription(o: StripeObject): SubscriptionState {
+  const item = (o.items as { data?: StripeObject[] } | undefined)?.data?.[0];
+  const end = item?.current_period_end ?? o.current_period_end;
+  const s = String(o.status);
+  return {
+    id: String(o.id),
+    status: s === "trialing" || s === "active" ? s : s === "past_due" || s === "incomplete" ? "past_due" : "ended",
+    cancelAtPeriodEnd: o.cancel_at_period_end === true || typeof o.cancel_at === "number",
+    currentPeriodEnd: new Date((typeof end === "number" ? end : 0) * 1000),
+  };
+}
+
 /** What Stripe will charge for a breakdown: Σ unit×qty + added tax + shipping − discount. */
 export function breakdownTotal(b: OrderBreakdown): number {
   const items = b.lines.reduce((s, l) => s + l.unitAmount * l.quantity, 0);
@@ -215,6 +330,9 @@ export function mapStripeEvent(event: { id: string; type: string; created: numbe
 
   switch (event.type) {
     case "checkout.session.completed":
+      if (meta.kind === HOLD_KIND) {
+        return { eventId: event.id, type: "hold.authorized", orderId, providerPaymentId: String(o.payment_intent), amount: toMoney(o.amount_total, o.currency), occurredAt, providerSessionId: String(o.id) };
+      }
       // Card payments are paid here; delayed methods (e.g. SEPA debit) arrive as async_payment_succeeded.
       if (o.payment_status !== "paid") return null;
     // falls through
@@ -255,6 +373,21 @@ export function mapStripeEvent(event: { id: string; type: string; created: numbe
         amount: toMoney(o.amount, o.currency), occurredAt,
         dispute: { id: String(o.id), status: String(o.status ?? ""), reason: String(o.reason ?? "") },
       };
+    case "invoice.paid":
+    case "invoice.payment_failed": {
+      // The subscription moved from invoice.subscription to invoice.parent in newer API versions.
+      const d = ((o.parent as StripeObject | null)?.subscription_details ?? o.subscription_details ?? {}) as StripeObject;
+      const subscriptionId = d.subscription ?? o.subscription;
+      const paid = event.type === "invoice.paid";
+      if (typeof subscriptionId !== "string" || (paid && o.amount_paid === 0)) return null; // 0 = the invoice that opens a trial
+      return {
+        eventId: event.id, type: paid ? "subscription.paid" : "subscription.payment_failed", orderId: ((d.metadata ?? {}) as Record<string, string>).order_id ?? null,
+        providerPaymentId: "", amount: toMoney(paid ? o.amount_paid : o.amount_due, o.currency), occurredAt, subscriptionId, invoiceId: String(o.id),
+      };
+    }
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      return { eventId: event.id, type: "subscription.changed", orderId, providerPaymentId: "", amount: toMoney(0, o.currency), occurredAt, subscriptionId: String(o.id) };
     default:
       return null;
   }

@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/admin/guard";
 import { emailStatus, listEmails, listPages } from "@/lib/admin/services/content";
 import { getSql } from "@/lib/db/client";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
-import { addLegalPagesAction, homeContentAction, savePageAction } from "../ops-actions";
+import { addLegalPagesAction, homeContentAction, loadFrenchLegalAction, savePageAction } from "../ops-actions";
 import { countPlaceholders } from "@/lib/legal/fill";
 import { LEGAL_PAGES } from "@/lib/legal/templates";
 import { REQUIRED_LEGAL_PAGES } from "@/lib/checkout/service";
@@ -28,7 +28,7 @@ export default async function ContentPage() {
           <ActionForm action={homeContentAction} submitLabel="Publish homepage content">
             <Field label="Announcement bar" hint="Shown above the site header when set"><input name="announcement" defaultValue={h.announcement} maxLength={200} className="admin-input" /></Field>
             <Field label="Hero eyebrow"><input name="heroEyebrow" defaultValue={h.heroEyebrow} maxLength={80} placeholder="(default)" className="admin-input" /></Field>
-            <Field label="Hero title"><input name="heroTitle" defaultValue={h.heroTitle} maxLength={120} placeholder="(default: WEGO SHIIIP)" className="admin-input" /></Field>
+            <Field label="Hero title"><input name="heroTitle" defaultValue={h.heroTitle} maxLength={120} placeholder="(default)" className="admin-input" /></Field>
             <Field label="Hero subtitle"><textarea name="heroSubtitle" defaultValue={h.heroSubtitle} maxLength={400} rows={3} placeholder="(default)" className="admin-input" /></Field>
           </ActionForm>
         </Card>
@@ -41,6 +41,12 @@ export default async function ContentPage() {
               <p className="text-sm">Adds ready-written drafts for {missingLegal.map((l) => l.title).join(", ")}. Your seller details from Settings (legal name, VAT, address) and SUPPORT_EMAIL are filled in automatically. Nothing goes live until you open a page, fill the remaining [brackets], have it reviewed, and press Publish.</p>
             </ActionForm>
           )}
+          <details className="mt-3 rounded-xl border border-dashed border-line">
+            <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">French legal texts (Aymen Bensalem EI)</summary>
+            <ActionForm action={loadFrenchLegalAction} submitLabel="Load French drafts" className="border-t border-line p-4">
+              <p className="text-sm">Fill in Settings → Seller details first: SIRET, VAT and email are copied from there. This replaces the current <b>draft</b> text of Legal notice, Terms, Returns, Privacy and the shop rental terms. Published pages stay as they are until you press Publish.</p>
+            </ActionForm>
+          </details>
           <p className="mt-3 text-xs text-ink-soft">Legal pages are templates: you or your lawyer must check and approve them before publishing.</p>
           {pages.length === 0 ? <div className="mt-4"><EmptyState title="No pages yet" /></div> : (
             <ul className="mt-4 divide-y divide-line">

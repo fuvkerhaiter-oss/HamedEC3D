@@ -9,6 +9,8 @@ export interface LegalFacts {
   rea?: string | null;
   rcs?: string | null;
   siret?: string | null;
+  /** French VAT line: the FR VAT number, or the exemption sentence. */
+  tva?: string | null;
   address?: string | null;
   supportEmail?: string | null;
   domain?: string | null;
@@ -26,6 +28,7 @@ export function legalFactsFromEnv(seller: Record<string, unknown>, env: Partial<
     rea: s("rea"),
     rcs: s("rcs"),
     siret: s("siret"),
+    tva: seller.vatExempt === true ? "TVA non applicable, art. 293 B du CGI" : s("vatNumber") ? `TVA ${s("vatNumber")}` : null,
     address: s("address")?.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(", ") ?? null,
     supportEmail: (env.SUPPORT_EMAIL ?? "").trim() || s("email"),
     domain,
@@ -39,6 +42,8 @@ export function fillLegalPlaceholders(body: string, f: LegalFacts): string {
     ["[REA NUMBER]", f.rea],
     ["[RCS NUMBER]", f.rcs],
     ["[SIRET]", f.siret],
+    ["[TVA]", f.tva],
+    ["[EMAIL DE CONTACT]", f.supportEmail],
     ["[REGISTERED ADDRESS]", f.address],
     ["[SUPPORT EMAIL]", f.supportEmail],
     ["[PRIVACY EMAIL]", f.supportEmail],

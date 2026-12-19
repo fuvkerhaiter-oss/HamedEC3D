@@ -263,6 +263,25 @@ function useBadgeTexture(initial: string | null, base: string, font: string): TH
 
 // ───────────────────────────── pieces ─────────────────────────────
 
+let haloTex: THREE.CanvasTexture | null = null;
+/** Alpha mask for the wall glow: a pill that fades out before the plane's edges (one texture for every sign). */
+function haloTexture(): THREE.CanvasTexture {
+  if (haloTex) return haloTex;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, c.width, c.height);
+  // Only the blurred shadow lands on the canvas (the shape itself is drawn off to the left).
+  g.shadowColor = "#fff";
+  g.shadowBlur = 34;
+  g.shadowOffsetX = 1000;
+  g.fillRect(-1000 + 56, 36, c.width - 112, c.height - 72);
+  haloTex = new THREE.CanvasTexture(c);
+  return haloTex;
+}
+
 function useMaterials(base: string) {
   const m = useMemo(
     () => ({
@@ -274,7 +293,7 @@ function useMaterials(base: string) {
       star: new THREE.MeshBasicMaterial({ color: "#ffe066", toneMapped: false, side: THREE.DoubleSide }),
       stripe: new THREE.MeshStandardMaterial({ color: base, roughness: 0.55, side: THREE.DoubleSide }),
       stripeLight: new THREE.MeshStandardMaterial({ color: CREAM, roughness: 0.6, side: THREE.DoubleSide }),
-      halo: new THREE.MeshBasicMaterial({ color: base, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false }),
+      halo: new THREE.MeshBasicMaterial({ color: base, alphaMap: haloTexture(), transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }),
     }),
     [base],
   );

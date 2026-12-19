@@ -22,13 +22,13 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const orderId = String(form.get("order") ?? "");
   const session = String(form.get("session") ?? "");
-  const outcome = form.get("outcome") === "fail" ? "payment.failed" : "payment.succeeded";
   const db = getSql();
   const leaseId = orderId.startsWith("lease_") && /^[0-9a-f-]{36}$/i.test(orderId.slice(6)) ? orderId.slice(6) : null;
   const [o] = leaseId
-    ? await db<{ total: number; currency: CurrencyCode }[]>`select amount as total, currency from public.shop_leases where id = ${leaseId}`
-    : await db<{ total: number; currency: CurrencyCode }[]>`select total, currency from public.orders where id = ${orderId}`;
+    ? await db<{ total: number; currency: CurrencyCode; hold: boolean }[]>`select coalesce(hold_amount, amount) as total, hold_amount is not null as hold, currency from public.shop_leases where id = ${leaseId}`
+    : await db<{ total: number; currency: CurrencyCode; hold: boolean }[]>`select total, false as hold, currency from public.orders where id = ${orderId}`;
   if (!o) return NextResponse.json({ error: "Unknown order" }, { status: 404 });
+  const outcome = form.get("outcome") === "fail" ? "payment.failed" : o.hold ? "hold.authorized" : "payment.succeeded";
   const { rawBody, headers } = sim.buildWebhook({ type: outcome, orderId, providerPaymentId: `sim_pi_${session}`, amount: { amount: Number(o.total), currency: o.currency } });
   await db.begin((tx) => handlePaymentWebhook(sim, rawBody, headers, pgWebhookStore(tx as unknown as Tx, { isTest: true })));
   after(() => flushEmailOutbox(db).catch((e) => logError("email flush failed", e)));

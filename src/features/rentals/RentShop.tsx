@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import type { RentalCurrency, RentalPlanId, RentalQuote } from "@/lib/rentals/pricing";
 import { RENTAL_CATEGORIES } from "@/lib/rentals/schema";
-import { fmtDay, fmtPrice, type PublicShop } from "./format";
+import { billingInterval, TRIAL_DAYS, trialHold } from "@/lib/rentals/trial";
+import { BRAND_DRAFT_KEY, fmtDay, fmtPrice, type PublicShop } from "./format";
 
 const BASE_PERKS = ["Your brand name on the shop sign", "Branding set up by our team", "Extend any time from your rental page"];
 
@@ -19,11 +20,14 @@ export function PlanCards({
   selected,
   onSelect,
   actionLabel = "Choose",
+  trials = false,
 }: {
   quotes: RentalQuote[];
   selected: RentalPlanId | null;
   onSelect: (p: RentalPlanId) => void;
   actionLabel?: string;
+  /** Show the free trial on the plans that have one (new bookings only). */
+  trials?: boolean;
 }) {
   return (
     <div className="grid gap-5 md:grid-cols-3">
@@ -31,6 +35,7 @@ export function PlanCards({
         const t = PLAN_TEXT[q.plan];
         const featured = q.plan === "yearly";
         const active = selected === q.plan;
+        const trial = trials && trialHold(q.plan) !== null;
         return (
           <button
             key={q.plan}
@@ -51,7 +56,9 @@ export function PlanCards({
                 <p className={`text-xs font-bold uppercase tracking-[0.16em] ${featured ? "text-amber" : "text-brand"}`}>{t.name}</p>
                 <p className={`mt-1 text-sm ${featured ? "text-white/70" : "text-ink-soft"}`}>{t.tagline}</p>
               </div>
-              {q.promo && (
+              {trial ? (
+                <span className="shrink-0 rounded-xl bg-amber px-2.5 py-1.5 text-xs font-extrabold leading-none text-ink">{TRIAL_DAYS} days free</span>
+              ) : q.promo && (
                 <span className="shrink-0 rounded-xl bg-amber px-2.5 py-1 text-[11px] font-extrabold uppercase leading-none tracking-wider text-ink">Intro price</span>
               )}
             </div>
@@ -68,12 +75,12 @@ export function PlanCards({
                     {q.savingVsMonthly > 0 && <> · save {q.savingVsMonthly}% vs monthly</>}
                   </>
                 ) : (
-                  <>Paid once for the month, no automatic renewal</>
+                  trial ? <>Renews every month until you cancel</> : <>Paid once for the month, no automatic renewal</>
                 )}
               </p>
               {q.promo && q.promoEndsAt && (
                 <p className={`mt-1 text-xs ${featured ? "text-white/60" : "text-ink-soft"}`}>
-                  Standard price for bookings paid after {fmtDay(q.promoEndsAt)}: {fmtPrice(q.regularAmount, q.currency)}
+                  Standard price for bookings made after {fmtDay(q.promoEndsAt)}: {fmtPrice(q.regularAmount, q.currency)}
                 </p>
               )}
             </div>
@@ -92,7 +99,7 @@ export function PlanCards({
                 active ? "bg-amber text-ink" : featured ? "bg-white text-ink group-hover:bg-amber" : "bg-ink text-white group-hover:bg-brand"
               }`}
             >
-              {active ? "Selected ✓" : `${actionLabel} ${t.name.toLowerCase()}`}
+              {active ? "Selected ✓" : trial ? `Try ${t.name.toLowerCase()} free` : `${actionLabel} ${t.name.toLowerCase()}`}
             </span>
           </button>
         );
@@ -133,7 +140,7 @@ function ShopPicker({ shops, selected, onSelect }: { shops: PublicShop[]; select
               {s.widthM} m wide · {s.depthM} m deep
             </p>
             <p className="mt-3 text-xs font-medium text-ink-soft">
-              {s.state === "rented" ? `${s.brand ? `${s.brand} · ` : ""}free again after ${fmtDay(s.until)}` : s.state === "held" ? "Someone is paying right now. Check back in 30 minutes." : "Glass double doors, lit room, two gondola runs"}
+              {s.state === "rented" ? `${s.brand ? `${s.brand} · ` : ""}${s.until ? `free again after ${fmtDay(s.until)}` : "taken"}` : s.state === "held" ? "Someone is paying right now. Check back in 30 minutes." : "Glass double doors, lit room, two gondola runs"}
             </p>
           </button>
         );
@@ -150,6 +157,7 @@ export function RentShop({
   initialShop,
   paymentsReady,
   countries,
+  trialEndsAt,
 }: {
   shops: PublicShop[];
   quotes: Record<RentalCurrency, RentalQuote[]>;
@@ -157,6 +165,8 @@ export function RentShop({
   paymentsReady: boolean;
   /** Built on the server: country names from Intl differ between Node and browsers (hydration). */
   countries: { code: string; name: string }[];
+  /** End of a trial started now (server clock, so server and browser render the same date). Null = trials are off. */
+  trialEndsAt: string | null;
 }) {
   const market = useCart((s) => s.market);
   const currency: RentalCurrency = market === "EU" ? "EUR" : "USD";
@@ -165,11 +175,22 @@ export function RentShop({
     initialShop && shops.some((s) => s.id === initialShop && s.state === "available") ? initialShop : firstFree,
   );
   const [plan, setPlan] = useState<RentalPlanId>("yearly");
+  const [payNow, setPayNow] = useState(false);
+  const brandInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    try {
+      const draft = sessionStorage.getItem(BRAND_DRAFT_KEY);
+      if (draft && brandInput.current && !brandInput.current.value) brandInput.current.value = draft.slice(0, 60);
+    } catch { /* storage blocked */ }
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const q = quotes[currency].find((x) => x.plan === plan)!;
   const shop = shops.find((s) => s.id === shopId) ?? null;
   const anyFree = !!firstFree;
+  const hold = trialEndsAt ? trialHold(plan) : null;
+  const trial = hold !== null && !payNow;
+  const price = fmtPrice(q.amount, currency);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -189,6 +210,7 @@ export function RentShop({
       country: fd.get("country"),
       companyName: fd.get("companyName"),
       vatId: fd.get("vatId"),
+      trial,
       acceptTerms: fd.get("acceptTerms") === "on",
     };
     setBusy(true);
@@ -214,11 +236,12 @@ export function RentShop({
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow text-brand">Simple pricing</p>
           <h2 className="mt-2 font-display text-4xl leading-tight sm:text-5xl">Pick your plan</h2>
-          <p className="mt-3 text-ink-soft">One payment for the whole term. No set-up fee and no automatic renewal.</p>
+          <p className="mt-3 text-ink-soft">{trialEndsAt ? `Monthly and yearly start with ${TRIAL_DAYS} days free. No set-up fee, and you can cancel online.` : "One payment for the whole term. No set-up fee and no automatic renewal."}</p>
         </div>
         <div className="mt-10">
           <PlanCards
             quotes={quotes[currency]}
+            trials={!!trialEndsAt}
             selected={plan}
             onSelect={(p) => {
               setPlan(p);
@@ -228,7 +251,7 @@ export function RentShop({
         </div>
         <p className="mt-5 text-center text-xs text-ink-soft">
           Prices in {currency === "EUR" ? "euros" : "US dollars"} · switch region at the top of the page.
-          {q.promoEndsAt && <> Introductory prices apply to bookings paid by {fmtDay(q.promoEndsAt)}; after that each plan costs its standard price.</>}
+          {q.promoEndsAt && <> Introductory prices apply to bookings made by {fmtDay(q.promoEndsAt)}; after that each plan costs its standard price.</>}
         </p>
       </section>
 
@@ -256,7 +279,7 @@ export function RentShop({
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-semibold">
                   Brand name <span className="text-red-600">*</span>
-                  <input name="brandName" required minLength={2} maxLength={60} className={`${field} mt-1.5`} placeholder="Shown on your shop sign" />
+                  <input ref={brandInput} name="brandName" required minLength={2} maxLength={60} className={`${field} mt-1.5`} placeholder="Shown on your shop sign" />
                 </label>
                 <label className="block text-sm font-semibold">
                   Category <span className="text-red-600">*</span>
@@ -320,23 +343,44 @@ export function RentShop({
                       </select>
                     </dd>
                   </div>
-                  <div className="flex justify-between gap-3"><dt className="text-white/65">Starts</dt><dd className="font-semibold">As soon as you pay</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-white/65">Starts</dt><dd className="font-semibold">{trial ? "Right away" : "As soon as you pay"}</dd></div>
                   {q.promo && q.promoEndsAt && (
                     <div className="flex justify-between gap-3">
                       <dt className="text-white/65">Price</dt>
-                      <dd className="text-right font-semibold text-amber">Introductory, for bookings paid by {fmtDay(q.promoEndsAt)}</dd>
+                      <dd className="text-right font-semibold text-amber">Introductory, for bookings made by {fmtDay(q.promoEndsAt)}</dd>
                     </div>
                   )}
                 </dl>
+                {hold !== null && (
+                  <fieldset className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-white/10 p-1 text-sm font-semibold">
+                    <legend className="sr-only">How do you want to start?</legend>
+                    {[{ v: false, t: `${TRIAL_DAYS} days free` }, { v: true, t: "Pay now" }].map((o) => (
+                      <label key={o.t} className={`cursor-pointer rounded-xl px-3 py-2.5 text-center transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-amber ${payNow === o.v ? "bg-amber text-ink" : "text-white/85 hover:bg-white/10"}`}>
+                        <input type="radio" name="start" checked={payNow === o.v} onChange={() => setPayNow(o.v)} className="sr-only" />
+                        {o.t}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+
                 <div className="mt-5 flex items-end justify-between border-t border-white/15 pt-5">
-                  <span className="text-sm text-white/65">Total today</span>
-                  <span className="font-display text-4xl font-extrabold">{fmtPrice(q.amount, currency)}</span>
+                  <span className="text-sm text-white/75">You pay today</span>
+                  <span className="font-display text-4xl font-extrabold">{trial ? fmtPrice(0, currency) : price}</span>
                 </div>
-                {q.months > 1 && <p className="mt-1 text-right text-xs text-white/60">= {fmtPrice(q.perMonth, currency)} per month</p>}
+                {trial ? (
+                  <ul className="mt-4 space-y-2.5 text-sm leading-snug text-white/85">
+                    <li><b className="text-white">{fmtDay(trialEndsAt)}:</b> we charge {price}, then {price} every {billingInterval(plan)} until you cancel.</li>
+                    <li><b className="text-white">Cancel before that date</b> on your rental page and you pay nothing. We email you a reminder first.</li>
+                    <li><b className="text-white">Card check:</b> your bank sets aside {fmtPrice(hold!, currency)} for a moment, and we release it right away. A card that can&apos;t cover {fmtPrice(hold!, currency)} isn&apos;t accepted.</li>
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-right text-xs text-white/70">{q.months > 1 ? `= ${fmtPrice(q.perMonth, currency)} per month. ` : ""}One payment, no automatic renewal.</p>
+                )}
 
                 <label className="mt-6 flex gap-3 text-sm leading-snug text-white/85">
                   <input name="acceptTerms" type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0 accent-amber" />
                   <span>
+                    {trial && <>I agree that my card is charged {price} on {fmtDay(trialEndsAt)} and every {billingInterval(plan)} after that until I cancel. </>}
                     I accept the <a href="#terms" className="font-semibold underline">shop rental terms</a> and confirm I&apos;m booking for my business.
                   </span>
                 </label>
@@ -345,9 +389,9 @@ export function RentShop({
                 {!paymentsReady && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80">Online payment isn&apos;t switched on yet. You can still fill in the form; it will tell you if booking isn&apos;t possible.</p>}
 
                 <button type="submit" disabled={busy || !shopId} className="btn-yellow mt-6 w-full justify-center py-4 text-base disabled:opacity-60">
-                  {busy ? "Opening secure payment…" : `Rent ${shop?.label ?? "shop"} · ${fmtPrice(q.amount, currency)}`}
+                  {busy ? "Opening secure payment…" : trial ? `Start my ${TRIAL_DAYS}-day free trial` : `Rent ${shop?.label ?? "shop"} · ${price}`}
                 </button>
-                <p className="mt-3 text-center text-xs text-white/55">Secure payment by Stripe. The shop is held for you for 30 minutes while you pay.</p>
+                <p className="mt-3 text-center text-xs text-white/70">Secure payment by Stripe. The shop is held for you for 30 minutes while you {trial ? "check your card" : "pay"}.</p>
               </div>
             </aside>
           </form>

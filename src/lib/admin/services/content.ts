@@ -3,6 +3,7 @@ import type { Db } from "../../db/client";
 import { logActivity, type Actor } from "../audit";
 import { slugify } from "./products";
 import { LEGAL_PAGES } from "../../legal/templates";
+import { FRENCH_LEGAL_PAGES } from "../../legal/texts/fr";
 import { fillLegalPlaceholders, legalFactsFromEnv } from "../../legal/fill";
 
 export async function listPages(db: Db) {
@@ -49,6 +50,25 @@ export async function addLegalTemplates(db: Db, actor: Actor): Promise<string[]>
     }
   }
   return added;
+}
+
+/**
+ * Loads the French legal texts as DRAFTS (replacing the current draft text of those pages), filled with the seller
+ * details from Settings. Published text and titles stay live and unchanged until someone presses Publish.
+ */
+export async function loadFrenchLegalTexts(db: Db, actor: Actor): Promise<string[]> {
+  const [row] = await db<{ value: Record<string, unknown> }[]>`select value from public.store_settings where key = ${"store.seller"}`;
+  const facts = legalFactsFromEnv(row?.value ?? {});
+  for (const p of FRENCH_LEGAL_PAGES) {
+    const body = fillLegalPlaceholders(p.body, facts);
+    const [saved] = await db<{ id: string }[]>`insert into public.cms_pages (slug, title, draft_body, status, updated_by)
+      values (${p.slug}, ${p.title}, ${body}, ${"draft"}, ${actor.id})
+      on conflict (slug) do update set draft_body = excluded.draft_body, updated_by = excluded.updated_by,
+        title = case when cms_pages.published_body is null then excluded.title else cms_pages.title end
+      returning id`;
+    await logActivity(db, actor, { action: "page.save_draft", entity: "page", entityId: saved!.id, summary: `Loaded French draft of ${p.title}` });
+  }
+  return FRENCH_LEGAL_PAGES.map((p) => p.title);
 }
 
 export async function setPagePublished(db: Db, actor: Actor, id: string, publish: boolean) {

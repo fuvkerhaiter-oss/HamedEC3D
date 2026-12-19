@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       const user = await getAuthUser().catch(() => null);
       result = await startRentalCheckout(db, { kind: "new", booking: parsed.data, userId: user?.id ?? null }, { provider, siteUrl: siteUrl(req) });
       revalidatePath("/rent-a-shop"); // the shop now shows as "being booked"
+      revalidatePath("/");
     }
     return NextResponse.json({ redirectUrl: result.redirectUrl, reference: result.reference }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

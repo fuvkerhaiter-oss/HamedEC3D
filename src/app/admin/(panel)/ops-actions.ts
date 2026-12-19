@@ -7,7 +7,7 @@ import { bool, currency, int, money as moneyField, optInt, optMoneyAny, optStr, 
 import { ADMIN_ROLES } from "@/lib/admin/permissions";
 import { logActivity } from "@/lib/admin/audit";
 import { saveCoupon } from "@/lib/admin/services/coupons";
-import { addLegalTemplates, savePage, setPagePublished } from "@/lib/admin/services/content";
+import { addLegalTemplates, loadFrenchLegalTexts, savePage, setPagePublished } from "@/lib/admin/services/content";
 import { addExpense, addRate, deleteExpense } from "@/lib/admin/services/finance";
 import { markRead, markUnread } from "@/lib/admin/services/notifications";
 import { inviteAdmin, moderateReview, resetAdminPassword, updateAdmin } from "@/lib/admin/services/people";
@@ -191,6 +191,12 @@ export const addLegalPagesAction = adminAction("content.manage", z.object({}), a
   const added = await addLegalTemplates(sql, actor);
   revalidatePath("/admin/content");
   return { ok: true, message: added.length ? `Added ${added.length} draft page(s): ${added.join(", ")}. Open each one, fill the [brackets], then Publish.` : "All legal pages already exist — nothing changed." };
+});
+
+export const loadFrenchLegalAction = adminAction("content.manage", z.object({}), async (_i, { sql, actor }) => {
+  const loaded = await loadFrenchLegalTexts(sql, actor);
+  revalidatePath("/admin/content");
+  return { ok: true, message: `Loaded ${loaded.length} French draft(s): ${loaded.join(", ")}. Nothing is live yet: open each one, fill the [brackets], then Publish.` };
 });
 
 export const publishPageAction = adminAction("content.manage", z.object({ id: uuid, publish: bool }), async (i, { sql, actor }) => {

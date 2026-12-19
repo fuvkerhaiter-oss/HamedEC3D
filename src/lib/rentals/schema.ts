@@ -34,6 +34,8 @@ export const RentalBookingBody = z.object({
   country: z.string().trim().length(2).transform((s) => s.toUpperCase()).refine((s) => /^[A-Z]{2}$/.test(s), "Country"),
   companyName: opt(160),
   vatId: opt(40),
+  /** 7-day free trial with automatic payments (monthly and yearly plans, lib/rentals/trial.ts). */
+  trial: z.boolean().optional(),
   acceptTerms: accept,
 });
 

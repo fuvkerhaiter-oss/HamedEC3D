@@ -1,6 +1,9 @@
 import { CURRENCY_EXPONENT, type CurrencyCode } from "@/lib/money";
 import type { DoorStyle } from "@/lib/rentals/door-style";
 
+/** Tab-only storage key: brand name typed on the home page sign, used to fill in the booking form. */
+export const BRAND_DRAFT_KEY = "wego:brand-draft";
+
 /** "$20", "$12.50", "€150": whole amounts without ".00" (prices on the rental page). */
 export function fmtPrice(amount: number, currency: CurrencyCode): string {
   const exp = CURRENCY_EXPONENT[currency];

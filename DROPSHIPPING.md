@@ -82,7 +82,7 @@ The finer automation stages live on `fulfillment_jobs` and `supplier_orders`:
 
 - Stripe is kept (modular provider interface `lib/payments/types.ts`; the order engine depends only on that interface).
 - **Eligibility:** PROJECT_STATUS records the business as Italy-based (Stripe supports Italy). **Stripe does not list Tunisia** as a supported country for merchant accounts — if the legal entity/bank is Tunisian, do not open Stripe with another country's details. Options: register the business where Stripe operates (e.g. an EU or US entity with a local bank), or a provider that onboards Tunisian merchants (verify current terms directly; e.g. local acquirers/gateways such as those of Tunisian banks, or international PSPs that accept your entity). Swapping providers = a new `PaymentProvider` implementation + webhook; no order-engine change.
-- Webhook endpoint: `https://<domain>/api/webhooks/stripe`. Events: `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`. Secret → `STRIPE_WEBHOOK_SECRET`. Live mode additionally needs `STRIPE_ALLOW_LIVE=true`.
+- Webhook endpoint: `https://<domain>/api/webhooks/stripe`. Events: `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, and for shop trials `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. Secret → `STRIPE_WEBHOOK_SECRET`. Live mode additionally needs `STRIPE_ALLOW_LIVE=true`.
 
 ## 6. Scheduling
 

@@ -11,6 +11,7 @@ import { processDueFulfillmentJobs } from "@/lib/fulfillment/worker";
 import { syncSupplierOrders } from "@/lib/fulfillment/tracking-sync";
 import { getPaymentProvider } from "@/lib/payments/registry";
 import { queueRentalReminders } from "@/lib/rentals/service";
+import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
 import { purgeOldVisits } from "@/lib/visitors/service";
 
 export const dynamic = "force-dynamic";
@@ -44,13 +45,15 @@ export async function GET(req: Request) {
   const jobs = await step("fulfillment", () => processDueFulfillmentJobs(db, { limit: 10 }));
   const sync = await step("supplier-sync", () => syncSupplierOrders(db, { limit: 50 }));
   const rentalReminders = await step("rental-reminders", () => queueRentalReminders(db)); // rentals ending within 7 days
+  const trialReminders = await step("trial-reminders", () => queueTrialReminders(db)); // free trials ending within 3 days
+  const rentalsClosed = await step("close-unpaid-rentals", () => closeUnpaidRentals(db));
   const visitsPurged = await step("visit-retention", () => purgeOldVisits(db)); // visitor log retention (privacy policy)
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
   const emails = await step("email-outbox", () => flushEmailOutbox(db, 100));
   const financials = await step("payment-financials", () => syncMissingPaymentFinancials(db, (id) => getPaymentProvider(id))); // Stripe fees
 
   return NextResponse.json(
-    { expired, rentalReminders, visitsPurged, rateBuckets, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
+    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, rateBuckets, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
     { status: failed.length ? 500 : 200 },
   );
 }

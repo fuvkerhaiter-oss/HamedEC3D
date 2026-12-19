@@ -31,7 +31,7 @@ const NAV = [
 ];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [{ home }, pages, catalog] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null)]);
+  const [{ home, business }, pages, catalog] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null)]);
   // Crawlable links to every department that has products (the 3D store and filters are not crawlable paths).
   const departments = catalog ? catalog.categories.filter((c) => catalog.products.some((p) => p.categoryId === c.id)) : [];
   const footerShop = [...NAV.filter((n) => n.href !== "/contact"), ...departments.map((c) => ({ href: `/category/${c.slug}`, label: c.name })), ...(GUIDES.length ? [{ href: "/guides", label: "Guides" }] : [])];
@@ -91,7 +91,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <div className="bg-ink">
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-5 py-5 text-xs text-white/55 sm:flex-row">
-            <p>© {new Date().getFullYear()} WEGO SHIIIP · Italy</p>
+            <p>© {new Date().getFullYear()} WEGO SHIIIP{business.verified ? ` · Operated by ${business.legalName}` : ""}</p>
             <p className="font-semibold tracking-wide text-white/70">Happy Family, Happy Animals</p>
           </div>
         </div>

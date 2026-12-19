@@ -19,6 +19,7 @@ import { allShopStates, canActivate, leaseStart, RENTAL_HOLD_MINUTES, RENTAL_SES
 import { addMonths, LAUNCH_PROMO, quotePlan, rentalPlan, type RentalCurrency, type RentalPlanId } from "./pricing";
 import { COMPLIMENTARY_MAX_MONTHS, type RentalBooking } from "./schema";
 import { monthlyFeeFor } from "../tenants/service";
+import { billingInterval, TRIAL_DAYS, trialEnd, trialHold } from "./trial";
 
 export class RentalError extends Error {
   override name = "RentalError";
@@ -65,22 +66,34 @@ export interface LeaseRow {
   /** Platform fee included in `amount` (tenant monthly fee × months). */
   fee_amount: number;
   created_at: Date;
+  /** Free trial + automatic payments (lib/rentals/trials.ts); null/false for one-off rentals. */
+  hold_amount: number | null;
+  hold_payment_id: string | null;
+  trial_ends_at: Date | null;
+  renews_at: Date | null;
+  cancel_at_period_end: boolean;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
 }
+
+/** Charged automatically until the tenant cancels. */
+export const isAutoRenewing = (l: Pick<LeaseRow, "provider_subscription_id" | "cancel_at_period_end" | "status">) => l.status === "active" && !!l.provider_subscription_id && !l.cancel_at_period_end;
+export const inTrial = (l: Pick<LeaseRow, "status" | "trial_ends_at">, now = new Date()) => l.status === "active" && !!l.trial_ends_at && l.trial_ends_at > now;
 
 export const shopLabel = (shopId: string) => SHOP_UNITS.find((u) => u.id === shopId)?.label ?? shopId.toUpperCase();
 export const LEASE_REF_PREFIX = "lease_";
 
-export function toLite(r: Pick<LeaseRow, "id" | "shop_id" | "status" | "starts_at" | "ends_at" | "hold_expires_at" | "display_name" | "display_approved">): LeaseLite {
+export function toLite(r: Pick<LeaseRow, "id" | "shop_id" | "status" | "starts_at" | "ends_at" | "hold_expires_at" | "display_name" | "display_approved" | "provider_subscription_id" | "cancel_at_period_end">): LeaseLite {
   return {
     id: r.id, shopId: r.shop_id, status: r.status, startsAt: r.starts_at, endsAt: r.ends_at, holdExpiresAt: r.hold_expires_at,
-    displayName: r.display_name, displayApproved: r.display_approved,
+    displayName: r.display_name, displayApproved: r.display_approved, renews: isAutoRenewing(r),
   };
 }
 
 /** Rows that can still affect availability: paid time not over yet, or a live hold. */
 export async function liveLeases(db: Db, shopId?: string): Promise<LeaseLite[]> {
   const rows = await db<LeaseRow[]>`
-    select id, shop_id, status, starts_at, ends_at, hold_expires_at, display_name, display_approved from public.shop_leases
+    select id, shop_id, status, starts_at, ends_at, hold_expires_at, display_name, display_approved, provider_subscription_id, cancel_at_period_end from public.shop_leases
      where ((status = 'active' and ends_at > now()) or (status = 'pending_payment' and hold_expires_at > now()))
        ${shopId ? db`and shop_id = ${shopId}` : db``}`;
   return rows.map(toLite);
@@ -90,7 +103,7 @@ export async function getShopStates(db: Db, now = new Date()): Promise<ShopState
   return allShopStates(await liveLeases(db), now);
 }
 
-async function lockShop(tx: Db, shopId: string) {
+export async function lockShop(tx: Db, shopId: string) {
   await tx`select pg_advisory_xact_lock(hashtext(${`shop-lease:${shopId}`}))`;
 }
 
@@ -101,6 +114,18 @@ export async function getLease(db: Db, id: string): Promise<LeaseRow | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [l] = await db<LeaseRow[]>`select * from public.shop_leases where id = ${id}`;
   return l ?? null;
+}
+
+/** One free trial per customer: same account, email or VAT number. */
+export async function trialUsed(db: Db, who: { email: string; user_id?: string | null; vat_id?: string | null }, exceptLeaseId: string | null = null): Promise<boolean> {
+  const vat = who.vat_id?.replace(/[\s.-]/g, "").toUpperCase() || null;
+  const [r] = await db<{ used: boolean }[]>`
+    select exists (select 1 from public.shop_leases
+      where trial_ends_at is not null and id is distinct from ${exceptLeaseId}::uuid
+        and (lower(email) = ${who.email.toLowerCase()}
+             or (${who.user_id ?? null}::uuid is not null and user_id = ${who.user_id ?? null}::uuid)
+             or (${vat}::text is not null and upper(regexp_replace(coalesce(vat_id, ''), '[[:space:].-]', '', 'g')) = ${vat}::text))) as used`;
+  return r!.used;
 }
 
 /** Latest paid lease in a tenant's chain for this shop (what a renewal continues from). */
@@ -121,8 +146,15 @@ export async function startRentalCheckout(
   opts: { provider: PaymentProvider; siteUrl: string; now?: Date },
 ): Promise<{ redirectUrl: string; leaseId: string; reference: string }> {
   const now = opts.now ?? new Date();
+  const hold = input.kind === "new" && input.booking.trial ? trialHold(input.booking.plan) : null;
+  if (input.kind === "new" && input.booking.trial) {
+    if (!hold) throw new RentalError("The free trial is for the monthly and yearly plans.");
+    if (!opts.provider.trials) throw new RentalError("Free trials are not available right now. You can book without a trial.");
+    const b = input.booking;
+    if (await trialUsed(db, { email: b.email, user_id: input.userId, vat_id: b.vatId })) throw new RentalError("You already used your free trial. Choose \"Pay now\" to book this shop.");
+  }
   const lease = await inTx(db, async (tx) => {
-    let base: Omit<LeaseRow, "id" | "reference" | "plan" | "months" | "currency" | "amount" | "regular_amount" | "promo_name" | "status" | "created_at" | "hold_expires_at" | "paid_at" | "starts_at" | "ends_at" | "cancelled_at" | "cancel_reason" | "admin_note" | "provider" | "provider_session_id" | "provider_payment_id" | "is_test" | "refunded_amount" | "fee_amount">;
+    let base: Omit<LeaseRow, "id" | "reference" | "plan" | "months" | "currency" | "amount" | "regular_amount" | "promo_name" | "status" | "created_at" | "hold_expires_at" | "paid_at" | "starts_at" | "ends_at" | "cancelled_at" | "cancel_reason" | "admin_note" | "provider" | "provider_session_id" | "provider_payment_id" | "is_test" | "refunded_amount" | "fee_amount" | "hold_amount" | "hold_payment_id" | "trial_ends_at" | "renews_at" | "cancel_at_period_end" | "provider_customer_id" | "provider_subscription_id">;
     let plan: RentalPlanId;
     let currency: RentalCurrency;
     if (input.kind === "renew") {
@@ -134,6 +166,7 @@ export async function startRentalCheckout(
       if (prev.status !== "active" || !end || end.email.toLowerCase() !== prev.email.toLowerCase()) {
         throw new RentalError("This rental has ended, so it can't be extended. You can book a free shop instead.");
       }
+      if (isAutoRenewing(end)) throw new RentalError("This rental renews automatically, so there is nothing to extend.");
       base = {
         shop_id: prev.shop_id, brand_name: prev.brand_name, contact_name: prev.contact_name, email: prev.email, phone: prev.phone,
         website: prev.website, category: prev.category, description: prev.description, country: prev.country,
@@ -160,17 +193,17 @@ export async function startRentalCheckout(
     const q = quotePlan(plan, currency, now);
     // Fixed platform fee set per tenant by the super admin (lib/tenants), in the lease currency, for every month.
     const fee = (await monthlyFeeFor(tx, base.user_id)) * q.months;
-    const hold = new Date(now.getTime() + RENTAL_HOLD_MINUTES * 60_000);
+    const holdShopUntil = new Date(now.getTime() + RENTAL_HOLD_MINUTES * 60_000);
     for (let attempt = 0; ; attempt++) {
       try {
         const [row] = await tx<LeaseRow[]>`
           insert into public.shop_leases (reference, shop_id, plan, months, currency, amount, regular_amount, promo_name, status,
             brand_name, contact_name, email, phone, website, category, description, country, company_name, vat_id, user_id, fee_amount,
-            display_name, display_approved, renews_lease_id, is_test, terms_accepted_at, hold_expires_at)
+            display_name, display_approved, renews_lease_id, is_test, terms_accepted_at, hold_expires_at, hold_amount)
           values (${newReference()}, ${base.shop_id}, ${plan}, ${q.months}, ${currency}, ${q.amount + fee}, ${q.regularAmount + fee},
             ${q.promo ? LAUNCH_PROMO.name : null}, 'pending_payment', ${base.brand_name}, ${base.contact_name}, ${base.email}, ${base.phone},
             ${base.website}, ${base.category}, ${base.description}, ${base.country}, ${base.company_name}, ${base.vat_id}, ${base.user_id ?? null}, ${fee},
-            ${base.display_name}, ${base.display_approved}, ${base.renews_lease_id}, ${opts.provider.isSandbox}, ${now}, ${hold})
+            ${base.display_name}, ${base.display_approved}, ${base.renews_lease_id}, ${opts.provider.isSandbox}, ${now}, ${holdShopUntil}, ${hold})
           returning *`;
         return row!;
       } catch (e) {
@@ -181,17 +214,19 @@ export async function startRentalCheckout(
   });
 
   const label = `WEGO SHIIIP ${shopLabel(lease.shop_id)} rental · ${rentalPlan(lease.plan).name} (${lease.months} month${lease.months > 1 ? "s" : ""}) · ${lease.reference}`;
+  const page = {
+    orderId: `${LEASE_REF_PREFIX}${lease.id}`,
+    customerEmail: lease.email,
+    successUrl: `${leaseUrl(opts.siteUrl, lease.id)}&paid=1`,
+    cancelUrl: `${opts.siteUrl}/rent-a-shop?shop=${lease.shop_id}&cancelled=1`,
+    idempotencyKey: `lease:${lease.id}`,
+    label,
+    expiresInSeconds: RENTAL_SESSION_SECONDS,
+  };
   try {
-    const session = await opts.provider.createSession({
-      orderId: `${LEASE_REF_PREFIX}${lease.id}`,
-      amount: { amount: lease.amount, currency: lease.currency },
-      customerEmail: lease.email,
-      successUrl: `${leaseUrl(opts.siteUrl, lease.id)}&paid=1`,
-      cancelUrl: `${opts.siteUrl}/rent-a-shop?shop=${lease.shop_id}&cancelled=1`,
-      idempotencyKey: `lease:${lease.id}`,
-      label,
-      expiresInSeconds: RENTAL_SESSION_SECONDS,
-    });
+    const session = hold
+      ? await opts.provider.trials!.createHoldSession({ ...page, hold: { amount: hold, currency: lease.currency }, notice: trialNotice(lease, hold, now) })
+      : await opts.provider.createSession({ ...page, amount: { amount: lease.amount, currency: lease.currency } });
     await db`update public.shop_leases set provider = ${opts.provider.id}, provider_session_id = ${session.providerSessionId}, updated_at = now() where id = ${lease.id}`;
     return { redirectUrl: session.redirectUrl, leaseId: lease.id, reference: lease.reference };
   } catch (e) {
@@ -200,6 +235,12 @@ export async function startRentalCheckout(
              where id = ${lease.id} and status = 'pending_payment'`;
     throw e;
   }
+}
+
+/** Shown beside the pay button on the provider's page: what the amount is, and what is charged later. */
+function trialNotice(l: LeaseRow, hold: number, now: Date): string {
+  const m = (amount: number) => formatMoney({ amount, currency: l.currency });
+  return `You pay ${m(0)} today. The ${m(hold)} shown is a temporary hold that checks your card; it is released right away and never charged. Your ${TRIAL_DAYS}-day free trial starts now. On ${day(trialEnd(now))} we charge ${m(l.amount)}, then ${m(l.amount)} every ${billingInterval(l.plan)} until you cancel. Cancel before that date and you pay nothing.`;
 }
 
 /**
@@ -240,7 +281,7 @@ export async function activateLease(tx: Db, l: LeaseRow, providerPaymentId: stri
   return true;
 }
 
-const day = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—");
+export const day = (d: Date | null) => (d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "—");
 
 async function queueLeaseConfirmation(tx: Db, l: LeaseRow) {
   const site = publicSiteUrl();
@@ -322,13 +363,18 @@ export interface RentalStats {
 export async function rentalStats(db: Db): Promise<RentalStats> {
   const [counts] = await db<{ expiring: number; review: number; approval: number }[]>`
     select count(*) filter (where status = 'active' and ends_at > now() and ends_at < now() + interval '14 days'
+                              and (provider_subscription_id is null or cancel_at_period_end)
                               and not exists (select 1 from public.shop_leases n where n.renews_lease_id = l.id and n.status = 'active'))::int as expiring,
            count(*) filter (where status = 'payment_review')::int as review,
            count(*) filter (where status = 'active' and ends_at > now() and starts_at <= now() and not display_approved)::int as approval
       from public.shop_leases l`;
   const revenue = await db<{ currency: CurrencyCode; amount: number }[]>`
-    select currency, sum(amount - refunded_amount)::int as amount from public.shop_leases
-     where paid_at is not null and not is_test group by currency order by currency`;
+    select currency, sum(amount)::int as amount from (
+      select currency, case when provider_subscription_id is null then amount else 0 end - refunded_amount as amount
+        from public.shop_leases where paid_at is not null and not is_test
+      union all
+      select p.currency, p.amount from public.shop_lease_payments p join public.shop_leases l on l.id = p.lease_id where not l.is_test
+    ) x group by currency order by currency`;
   const states = await getShopStates(db);
   return {
     rented: states.filter((s) => s.state === "rented").length, total: states.length, revenue,
@@ -371,6 +417,11 @@ export async function cancelLease(
         localRefundId: l.id, orderId: `${LEASE_REF_PREFIX}${l.id}`,
       });
       if (r.status === "failed" || r.status === "canceled") throw new RentalError(`The provider refused the refund (${r.status}). Nothing was changed.`);
+    }
+    if (l.provider_subscription_id) {
+      const trials = (opts.getProvider ?? getPaymentProvider)(l.provider!)?.trials;
+      if (!trials) throw new RentalError("The payment provider is not configured, so the automatic payments can't be stopped. Nothing was changed.");
+      await trials.cancelSubscription(l.provider_subscription_id); // no further charges
     }
     const refunded = l.refunded_amount + refund;
     const status: LeaseStatus = l.amount > 0 && refunded >= l.amount ? "refunded" : "cancelled"; // a free lease is cancelled, not refunded
@@ -472,7 +523,7 @@ export async function grantComplimentaryLease(db: Db, g: ComplimentaryGrant, opt
 export async function queueRentalReminders(db: Db): Promise<number> {
   const due = await db<LeaseRow[]>`
     select l.* from public.shop_leases l
-     where l.status = 'active' and l.ends_at > now() and l.ends_at < now() + interval '7 days'
+     where l.status = 'active' and l.ends_at > now() and l.ends_at < now() + interval '7 days' and l.provider_subscription_id is null
        and not exists (select 1 from public.shop_leases n where n.renews_lease_id = l.id and n.status = 'active')`;
   const site = publicSiteUrl();
   const status = getEmailProvider() ? "queued" : "not_configured";

@@ -24,6 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
       // The 3D store's shop signs and the rental page's availability.
       revalidatePath("/store");
       revalidatePath("/rent-a-shop");
+      revalidatePath("/");
     }
     after(async () => {
       // After the response: run the fulfillment job this payment queued (cron is the backstop if this is cut short).

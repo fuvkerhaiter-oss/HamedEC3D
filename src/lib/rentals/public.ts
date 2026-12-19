@@ -24,7 +24,7 @@ export function toPublicShops(
       widthM: Math.round((u.roomX1 - u.roomX0) * 10) / 10,
       depthM: SHOP_ROOM.depth,
       state: s.state,
-      until: s.state === "available" ? null : s.until.toISOString(),
+      until: s.state === "available" || (s.state === "rented" && s.renews) ? null : s.until.toISOString(),
       brand: s.state === "rented" ? s.brand : null,
       storefront: s.state === "rented" ? (storefronts[u.id] ?? null) : null,
       door: s.state === "rented" ? (doors[u.id] ?? null) : null,

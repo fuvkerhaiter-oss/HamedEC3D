@@ -329,7 +329,7 @@ export function renderEmail(o: EmailShell): string {
         </td>
       </tr>
       <tr><td align="center" style="padding:18px 8px 0;font-family:${SANS};font-size:10px;line-height:1.7;letter-spacing:0.3px;color:rgba(255,255,255,0.55)">
-        © ${year} WEGO SHIIIP · Italy · <a href="${site}" style="color:rgba(255,255,255,0.75);text-decoration:none">wegoshiiip.com</a><br>
+        © ${year} WEGO SHIIIP · <a href="${site}" style="color:rgba(255,255,255,0.75);text-decoration:none">wegoshiiip.com</a><br>
         <span style="color:${EMAIL_COLORS.amber}">Happy Family, Happy Animals</span>
       </td></tr>
     </table>
