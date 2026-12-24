@@ -164,6 +164,8 @@ a, button, input, select, textarea, label, summary {
   }
 }
 
+/* Key help in the 3D store: stays readable for a good while, then clears the view. */
+@keyframes vsw-key-help { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fadein {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }

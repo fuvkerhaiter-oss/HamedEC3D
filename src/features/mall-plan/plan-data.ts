@@ -106,7 +106,7 @@ export const KIOSKS = DIRECTORIES.map((d) => ({ x: d.x, y: d.z }));
 export const SIGHTS = {
   dog: { x: STAGE.x, y: STAGE.z, r: STAGE.r },
   duck: { x: DUCKY.x, y: DUCKY.z, r: DUCKY.radius },
-  champions: { x: CHAMPIONS.at(0, 0.8).x, y: CHAMPIONS.at(0, 0.8).z },
+  champions: { x: CHAMPIONS.at(0, 1.5).x, y: CHAMPIONS.at(0, 1.5).z },
   fountain: { x: FOUNTAIN.x, y: FOUNTAIN.z, r: FOUNTAIN.r },
   gifts: { x: GIFTS.x, y: GIFTS.z, r: GIFTS.r },
   paw: { x: PAW_MONUMENT.x, y: PAW_MONUMENT.z },

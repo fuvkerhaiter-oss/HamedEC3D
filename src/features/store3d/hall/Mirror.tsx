@@ -16,10 +16,12 @@ import { useInteractable } from "../interactables";
 import { useNet } from "../multiplayer/net";
 import type { InteractionTarget } from "../ui-store";
 
-const { stand, width, z0, top } = MIRROR;
+const { stand, width, z0, top, turn, scale } = MIRROR;
 const R = width / 2;
 const SPRING = top - R;
-const FOOT = 0.16;
+const FOOT = 0.2;
+/** The two outer wings of the mirror: width, height, and how far they are folded in. */
+const WING = { w: 0.86, h: 2.75, fold: 0.55 };
 
 /** Round-topped frame outline, from bottom left over the top to bottom right. */
 const arch = (grow: number, z: number): THREE.Vector3[] => {
@@ -158,26 +160,40 @@ export function Mirror({ lowPower }: { lowPower: boolean }) {
       <mesh geometry={made.glass} position-z={z0}>
         <meshStandardMaterial map={made.picture} emissive="#ffffff" emissiveMap={made.picture} emissiveIntensity={0.35} roughness={0.12} metalness={0.25} />
       </mesh>
-      <mesh position={[0, top + 0.27, z0 + 0.075]}>
-        <planeGeometry args={[1.24, 0.31]} />
+      <mesh position={[0, top + 0.33, z0 + 0.075]}>
+        <planeGeometry args={[1.55, 0.3875]} />
         <meshStandardMaterial map={plaque} emissive="#ffffff" emissiveMap={plaque} emissiveIntensity={0.3} roughness={0.35} />
       </mesh>
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * (R + 0.12 + (WING.w / 2) * Math.cos(WING.fold)), FOOT + WING.h / 2, z0 + (WING.w / 2) * Math.sin(WING.fold)]} rotation-y={-k * WING.fold}>
+          <planeGeometry args={[WING.w - 0.08, WING.h - 0.08]} />
+          <meshStandardMaterial map={made.picture} emissive="#ffffff" emissiveMap={made.picture} emissiveIntensity={0.3} roughness={0.12} metalness={0.25} />
+        </mesh>
+      ))}
       <Baked>
+        {[-1, 1].map((k) => (
+          <group key={k} position={[k * (R + 0.12), FOOT, z0]} rotation-y={-k * WING.fold}>
+            <mesh position={[(k * WING.w) / 2, WING.h / 2, -0.035]} castShadow><boxGeometry args={[WING.w, WING.h, 0.05]} /><meshStandardMaterial {...lacquer} /></mesh>
+            {[0.02, WING.w - 0.02].map((x) => <mesh key={x} position={[k * x, WING.h / 2, 0]}><boxGeometry args={[0.055, WING.h, 0.07]} /><meshStandardMaterial {...brass} /></mesh>)}
+            {[0.02, WING.h].map((y) => <mesh key={y} position={[(k * WING.w) / 2, y, 0]}><boxGeometry args={[WING.w, 0.055, 0.07]} /><meshStandardMaterial {...brass} /></mesh>)}
+            <mesh position={[k * (WING.w - 0.02), WING.h + 0.08, 0]}><sphereGeometry args={[0.06, 16, 12]} /><meshStandardMaterial {...brass} /></mesh>
+          </group>
+        ))}
         <mesh geometry={made.glass} position-z={z0 - 0.05} scale={[1.06, 1.02, 1]} castShadow><meshStandardMaterial {...lacquer} side={THREE.DoubleSide} /></mesh>
         <mesh geometry={made.frame} castShadow><meshStandardMaterial {...brass} /></mesh>
         <mesh geometry={made.bead}><meshStandardMaterial {...brass} /></mesh>
         <mesh position={[0, FOOT / 2 + 0.02, z0]} castShadow receiveShadow><boxGeometry args={[width + 0.34, FOOT + 0.04, 0.34]} /><meshStandardMaterial {...lacquer} /></mesh>
         <mesh position={[0, FOOT + 0.05, z0]}><boxGeometry args={[width + 0.38, 0.025, 0.38]} /><meshStandardMaterial {...brass} /></mesh>
-        <mesh position={[0, top + 0.27, z0 + 0.03]} castShadow><boxGeometry args={[1.32, 0.39, 0.08]} /><meshStandardMaterial {...brass} /></mesh>
+        <mesh position={[0, top + 0.33, z0 + 0.03]} castShadow><boxGeometry args={[1.64, 0.475, 0.08]} /><meshStandardMaterial {...brass} /></mesh>
         <mesh position={[0, 0.03 + stand.h / 2, stand.z]} castShadow receiveShadow><cylinderGeometry args={[stand.r - 0.02, stand.r, stand.h, 48]} /><meshStandardMaterial {...lacquer} /></mesh>
         <mesh position={[0, 0.034 + stand.h, stand.z]} receiveShadow><cylinderGeometry args={[stand.r - 0.05, stand.r - 0.05, 0.01, 40]} /><meshStandardMaterial color="#f4ead6" roughness={0.3} /></mesh>
         {[0.045, 0.025 + stand.h].map((y) => <mesh key={y} position={[0, y, stand.z]} rotation-x={Math.PI / 2}><torusGeometry args={[stand.r - 0.01, 0.02, 10, 56]} /><meshStandardMaterial {...brass} /></mesh>)}
       </Baked>
-      <group position={[0, stand.h + 0.04, stand.z]} rotation-y={Math.PI + 0.16}>
+      <group position={[0, stand.h + 0.04, stand.z]} rotation-y={Math.PI + turn} scale={scale}>
         <Character look={look} life={life} q={lowPower ? 0.55 : 0.85} shadow={!lowPower} />
       </group>
-      <mesh ref={hit} position={[0, 1.6, 0.85]} visible={false}>
-        <boxGeometry args={[1.7, 3.1, 0.9]} />
+      <mesh ref={hit} position={[0, 1.9, 1]} visible={false}>
+        <boxGeometry args={[3, 3.8, 1.6]} />
       </mesh>
     </group>
   );

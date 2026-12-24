@@ -20,7 +20,9 @@ import { emoteMs } from "../multiplayer/emotes";
 import type { InteractionTarget } from "../ui-store";
 import { useProgram } from "../wardrobe/wearing";
 
-const { board, drums, drumR } = CHAMPIONS;
+const { board, drums, drumR, step, turn, scale } = CHAMPIONS;
+/** The drums stand on the upper step. */
+const FLOOR = step[1].y;
 /** What stands on the free places: costumes for first, second and third. */
 const PRIZES: Look[] = [
   cleanLook({ avatar: "woman", outfit: "legend", hat: "diamond", back: "wings", cut: 1 }),
@@ -35,10 +37,10 @@ const half = board.width / 2;
 /** Outline of the board: how high it is at a distance from its middle. */
 const topAt = (x: number) => board.spring + (board.top - board.spring) * Math.sqrt(Math.max(0, 1 - (x / half) ** 2));
 /** The sides come forward a little. */
-const bow = (x: number) => board.z + 0.13 * x * x;
+const bow = (x: number) => board.z + 0.05 * x * x;
 const PANEL_H = board.top - board.y0;
 /** Plaques on the drums, under the board in the same picture: arc length and height in metres. */
-const PLAQUE = { arc: 1.9, w: 1.9 * (drumR + 0.004), h: drums.map((d) => d.h - 0.1) };
+const PLAQUE = { arc: 1.8, h: drums.map((d) => d.h - 0.1) };
 const SHEET_H = PANEL_H + 0.06 + Math.max(...PLAQUE.h);
 
 const fontOf = (variable: string, fallback: string) => {
@@ -63,7 +65,7 @@ function drawSheet(c: HTMLCanvasElement, champions: readonly Champion[], program
   g.clearRect(0, 0, c.width, c.height);
 
   // Green lacquer with rays of gold behind the first place.
-  const bg = g.createRadialGradient(X(0), Y(3.1), 0.1 * s, X(0), Y(2.7), 2.4 * s);
+  const bg = g.createRadialGradient(X(0), Y(3.2), 0.1 * s, X(0), Y(2.8), 2.7 * s);
   bg.addColorStop(0, "#1f6a4b");
   bg.addColorStop(0.55, "#114330");
   bg.addColorStop(1, "#08251a");
@@ -86,55 +88,55 @@ function drawSheet(c: HTMLCanvasElement, champions: readonly Champion[], program
 
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
-  const gold = g.createLinearGradient(0, Y(4.3), 0, Y(3.9));
+  const gold = g.createLinearGradient(0, Y(4.6), 0, Y(4.3));
   gold.addColorStop(0, "#fff0bd");
   gold.addColorStop(1, "#eab23f");
   g.fillStyle = gold;
-  fit(g, "Best shoppers", title, 400, 0.27 * s, 2.05 * s);
-  g.fillText("Best shoppers", X(0), Y(3.98));
+  fit(g, "Best shoppers", title, 400, 0.31 * s, 2.15 * s);
+  g.fillText("Best shoppers", X(0), Y(4.36));
   g.fillStyle = "#cfe3d4";
-  g.font = `600 ${0.066 * s}px ${body}`;
-  g.fillText("WEGO SHIIIP rewards club", X(0), Y(3.87));
+  g.font = `600 ${0.075 * s}px ${body}`;
+  g.fillText("WEGO SHIIIP rewards club", X(0), Y(4.25));
 
   // Places 4 to 10 in two columns
   const rest = champions.slice(PODIUM);
   if (rest.length) {
     rest.forEach((r, i) => {
       const [col, row] = [Math.floor(i / 4), i % 4];
-      const [l, y] = [-1.22 + col * 1.32, 3.72 - row * 0.1];
+      const [l, y] = [-1.4 + col * 1.5, 4.14 - row * 0.093];
       g.textAlign = "left";
       g.fillStyle = "#f2c869";
-      g.font = `400 ${0.08 * s}px ${title}`;
+      g.font = `400 ${0.09 * s}px ${title}`;
       g.fillText(String(i + PODIUM + 1), X(l), Y(y));
       g.fillStyle = "#fffaf0";
-      fit(g, r.name, body, 600, 0.07 * s, 0.66 * s);
-      g.fillText(r.name, X(l + 0.14), Y(y));
+      fit(g, r.name, body, 700, 0.084 * s, 0.78 * s);
+      g.fillText(r.name, X(l + 0.15), Y(y));
       g.textAlign = "right";
       g.fillStyle = "#cfe3d4";
-      g.font = `600 ${0.058 * s}px ${body}`;
-      g.fillText(r.points.toLocaleString("en"), X(l + 1.08), Y(y));
+      g.font = `600 ${0.068 * s}px ${body}`;
+      g.fillText(r.points.toLocaleString("en"), X(l + 1.27), Y(y));
     });
   } else {
     g.fillStyle = "#fffaf0";
-    g.font = `600 ${0.085 * s}px ${body}`;
-    g.fillText("Shop, collect club points, stand up here.", X(0), Y(3.64));
+    g.font = `700 ${0.115 * s}px ${body}`;
+    g.fillText("Shop, collect club points, stand up here.", X(0), Y(4.09));
     g.fillStyle = "#cfe3d4";
-    g.font = `600 ${0.066 * s}px ${body}`;
-    g.fillText("The ten members with the most points are shown.", X(0), Y(3.53));
+    g.font = `600 ${0.09 * s}px ${body}`;
+    g.fillText("The ten members with the most points are shown.", X(0), Y(3.97));
   }
 
   // Name and points of the first three, over their heads
   drums.forEach((d, i) => {
     const who = champions[i];
-    const x = X(d.x * 0.985);
+    const x = X(d.x * 0.9);
     g.textAlign = "center";
     g.fillStyle = who ? "#ffe39a" : "#a9c7b4";
-    fit(g, who?.name ?? "Free place", title, 400, (i ? 0.13 : 0.16) * s, 0.8 * s);
-    g.fillText(who?.name ?? "Free place", x, Y(3.22));
+    fit(g, who?.name ?? "Free place", title, 400, (i ? 0.17 : 0.21) * s, 0.94 * s);
+    g.fillText(who?.name ?? "Free place", x, Y(3.63));
     g.fillStyle = "#e8efe6";
     const line = who ? `${who.levelName} · ${points(who.points)}` : `${findPiece("outfit", PRIZES[i]!.outfit)!.name}: ${points(pointsFor(findPiece("outfit", PRIZES[i]!.outfit)!, program))}`;
-    fit(g, line, body, 600, 0.062 * s, 0.8 * s);
-    g.fillText(line, x, Y(3.13));
+    fit(g, line, body, 600, 0.085 * s, 0.94 * s);
+    g.fillText(line, x, Y(3.515));
   });
 
   // Plaques of the drums
@@ -149,9 +151,9 @@ function drawSheet(c: HTMLCanvasElement, champions: readonly Champion[], program
     g.textAlign = "center";
     g.font = `400 ${Math.min(h * 0.92, w * 0.42)}px ${title}`;
     g.textBaseline = "middle";
-    g.fillText(String(i + 1), x0 + w * 0.16, y0 + h * 0.54);
+    g.fillText(String(i + 1), x0 + w * 0.19, y0 + h * 0.54);
     g.textAlign = "left";
-    const [left, wide, mid] = [x0 + w * 0.3, w * 0.66, y0 + h / 2];
+    const [left, wide, mid] = [x0 + w * 0.34, w * 0.61, y0 + h / 2];
     const name = who?.name ?? "Free place";
     fit(g, name, body, 800, Math.min(h * 0.38, 0.15 * s), wide);
     g.fillText(name, left, mid - Math.min(h * 0.17, 0.065 * s));
@@ -181,9 +183,9 @@ function letteredShape(): THREE.BufferGeometry {
     return [x, y, bow(x), (x + half) / board.width, (board.top - y) / SHEET_H];
   });
   drums.forEach((d, i) => strip(18, (u, v) => {
-    const a = (u - 0.5) * PLAQUE.arc;
+    const a = (u - 0.5) * PLAQUE.arc + turn; // turned to the doors, like the figures
     const h = PLAQUE.h[i]!;
-    return [d.x + Math.sin(a) * (drumR + 0.006), 0.03 + 0.05 + v * h, d.z + Math.cos(a) * (drumR + 0.006), (i + u) / 3, (PANEL_H + 0.06 + (1 - v) * h) / SHEET_H];
+    return [d.x + Math.sin(a) * (drumR + 0.006), FLOOR + 0.05 + v * h, d.z + Math.cos(a) * (drumR + 0.006), (i + u) / 3, (PANEL_H + 0.06 + (1 - v) * h) / SHEET_H];
   }));
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -198,7 +200,7 @@ function Lettering({ champions, lowPower }: { champions: readonly Champion[]; lo
   const shape = useMemo(() => letteredShape(), []);
   const texture = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = lowPower ? 768 : 1152;
+    c.width = lowPower ? 1024 : 1600;
     c.height = Math.round((c.width / board.width) * SHEET_H);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
@@ -277,6 +279,29 @@ function Lamps() {
   );
 }
 
+/** Gold crown on top of the board. */
+function Crown() {
+  const spikes = [-2, -1, 0, 1, 2];
+  const gold = { color: "#f3bd45", metalness: 0.9, roughness: 0.2, emissive: "#7a4d00", emissiveIntensity: 0.35 } as const;
+  return (
+    <group position={[0, board.top + 0.06, board.z + 0.05]}>
+      <mesh position={[0, 0.05, 0]} castShadow><cylinderGeometry args={[0.36, 0.32, 0.12, 36, 1, true]} /><meshStandardMaterial {...gold} side={THREE.DoubleSide} /></mesh>
+      {[0, 0.11].map((y) => <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[y ? 0.365 : 0.325, 0.022, 10, 40]} /><meshStandardMaterial {...gold} /></mesh>)}
+      {spikes.map((k) => {
+        const a = (k / 2) * 1.25;
+        const [x, z, h] = [Math.sin(a) * 0.36, Math.cos(a) * 0.36, k === 0 ? 0.4 : Math.abs(k) === 1 ? 0.32 : 0.27];
+        return (
+          <group key={k} position={[x, 0.11, z]} rotation-z={-a * 0.2}>
+            <mesh position={[0, h / 2, 0]} castShadow><coneGeometry args={[0.085, h, 4]} /><meshStandardMaterial {...gold} /></mesh>
+            <mesh position={[0, h + 0.03, 0]}><sphereGeometry args={[0.042, 14, 10]} /><meshStandardMaterial color={k === 0 ? "#d92b3a" : "#fff6e2"} roughness={0.2} /></mesh>
+          </group>
+        );
+      })}
+      {[-0.7, 0, 0.7].map((a, i) => <mesh key={a} position={[Math.sin(a) * 0.35, 0.055, Math.cos(a) * 0.35]}><sphereGeometry args={[0.03, 12, 8]} /><meshStandardMaterial color={["#2a8fd6", "#1fa06c", "#2a8fd6"][i]} roughness={0.15} /></mesh>)}
+    </group>
+  );
+}
+
 function Stand() {
   const made = useMemo(
     () => ({
@@ -313,17 +338,17 @@ function Stand() {
       <mesh geometry={back} castShadow><meshStandardMaterial {...lacquer} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={made.frame} castShadow><meshStandardMaterial {...brass} /></mesh>
       <mesh geometry={made.foot} castShadow><meshStandardMaterial {...brass} /></mesh>
-      {/* Marble step in the floor with a brass edge */}
-      <mesh position={[0, 0.015, 0]} receiveShadow><cylinderGeometry args={[1.98, 1.98, 0.03, 64, 1, false, -Math.PI / 2, Math.PI]} /><meshStandardMaterial color="#174b36" roughness={0.18} metalness={0.05} /></mesh>
-      <mesh position={[0, 0.03, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1.98, 0.014, 8, 64, Math.PI]} /><meshStandardMaterial {...brass} /></mesh>
-      {[-1, 1].map((k) => (
-        <group key={k} position={[k * (half - 0.02), 0, bow(half)]}>
-          <mesh position={[0, 0.24, 0]} castShadow><cylinderGeometry args={[0.045, 0.06, 0.45, 14]} /><meshStandardMaterial {...brass} /></mesh>
-          <mesh position={[0, 0.05, 0]}><cylinderGeometry args={[0.12, 0.14, 0.05, 20]} /><meshStandardMaterial {...brass} /></mesh>
+      {/* Two round marble steps out of the wall, edged in brass, light under the upper one */}
+      {step.map(({ r, y }, i) => (
+        <group key={y}>
+          <mesh position={[0, y / 2, 0]} castShadow receiveShadow><cylinderGeometry args={[r, r, y, 72, 1, false, -Math.PI / 2, Math.PI]} /><meshStandardMaterial color={i ? "#1d5a42" : "#efe6d4"} roughness={0.18} metalness={0.05} /></mesh>
+          <mesh position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[r, 0.016, 8, 72, Math.PI]} /><meshStandardMaterial {...brass} /></mesh>
         </group>
       ))}
+      <mesh position={[0, step[0].y + 0.012, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[step[1].r + 0.012, 0.01, 6, 72, Math.PI]} /><meshBasicMaterial color="#ffe2a0" /></mesh>
+      <Crown />
       {drums.map((d, i) => (
-        <group key={i} position={[d.x, 0.03, d.z]}>
+        <group key={i} position={[d.x, FLOOR, d.z]}>
           <mesh position={[0, d.h / 2, 0]} castShadow receiveShadow><cylinderGeometry args={[drumR, drumR, d.h, 48]} /><meshStandardMaterial {...lacquer} /></mesh>
           <mesh position={[0, d.h + 0.004, 0]} receiveShadow><cylinderGeometry args={[drumR - 0.03, drumR - 0.03, 0.01, 40]} /><meshStandardMaterial color="#f4ead6" roughness={0.3} /></mesh>
           {[0.03, d.h - 0.005].map((y) => <mesh key={y} position={[0, y, 0]} rotation-x={Math.PI / 2}><torusGeometry args={[drumR, 0.021, 10, 56]} /><meshStandardMaterial {...brass} /></mesh>)}
@@ -393,14 +418,14 @@ export function Champions({ lowPower }: { lowPower: boolean }) {
       {drums.map((d, i) => {
         const who = champions[i];
         return (
-          // Characters look along −z; here they look at the shopper. The outer two turn in a little.
-          <group key={i} position={[d.x, d.h + 0.04, d.z]} rotation-y={Math.PI - d.x * 0.28}>
+          // Characters look along −z; here they look at whoever comes in.
+          <group key={i} position={[d.x, FLOOR + d.h + 0.01, d.z]} rotation-y={Math.PI + turn - d.x * 0.06} scale={scale}>
             <Winner look={who?.look ?? PRIZES[i]!} dummy={!who} place={i} meet={meet} q={lowPower ? 0.5 : 0.75} shadow={!lowPower} />
           </group>
         );
       })}
-      <mesh ref={hit} position={[0, 1.7, 0.95]} visible={false}>
-        <boxGeometry args={[2.8, 3.2, 1]} />
+      <mesh ref={hit} position={[0, 2.1, 1.1]} visible={false}>
+        <boxGeometry args={[3.5, 4.2, 1.9]} />
       </mesh>
     </group>
   );

@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { STORE_CONFIG } from "./env/hall";
 import { prefersReducedMotion } from "./input/device";
+import { playFov } from "./picture";
 import { useStoreUi } from "./ui-store";
 
 const EYE_OFFSET = 0.75; // same as Player: camera = body centre + 0.75 m
-const PLAY_FOV = 70;
 const PREVIEW_FOV = 58;
 const PEAK_FOV = 92; // lens "punch" mid-flight: the speed feeling of the woosh
 export const FLY_MS = 1500;
@@ -40,6 +40,7 @@ export function CinematicCamera() {
     const eyeY = sy + EYE_OFFSET;
     calm.current ??= prefersReducedMotion(); // reduced motion: still preview, straight glide without punch/bank
     const still = calm.current;
+    const PLAY_FOV = playFov(state.size.width / Math.max(1, state.size.height));
 
     if (ui.stage === "preview") {
       const t = still ? 0 : state.clock.elapsedTime;

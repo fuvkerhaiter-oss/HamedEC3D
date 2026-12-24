@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { step, type Motion, type ShopperShape } from "../../src/features/store3d/collision";
-import { CHAMPIONS, championsColliders, CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, MIRROR, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
+import { CHAMPIONS, championsColliders, CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, MIRROR, mirrorColliders, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
 import { MALL } from "../../src/features/store3d/env/mall";
 import type { Box } from "../../src/features/store3d/env/types";
 import { balloonCat, balloonDog, inPaw, pawCloud } from "../../src/features/store3d/hall/balloons";
@@ -38,20 +38,27 @@ test("walking straight in ends at the golden dog; beside it the way to the mall 
   assert.ok(walkEast(22, HALL.zc).x > MALL.x0 + 1, "through the gate");
 });
 
-test("the champions' stage and the magic mirror greet whoever walks in, one on each side of an open way", () => {
+test("the champions' stage left and the magic mirror right greet whoever walks in; the middle and the till stay free", () => {
   const [x, , z] = STORE_CONFIG.spawn;
   for (const s of [CHAMPIONS, MIRROR]) {
-    // Turned to the doors, and inside the view of a laptop (51° to each side) and close enough to read.
-    assert.ok(Math.abs(s.x + Math.sin(s.yaw) * 5.9 - x) < 0.2 && Math.abs(s.z + Math.cos(s.yaw) * 5.9 - z) < 0.2, "looks at the doors");
-    const p = s.at(0, 1);
+    // Inside the first view of a laptop: 50° to each side (picture.ts).
+    const p = s.at(0, 1.3);
     const angle = (Math.abs(Math.atan2(p.z - z, p.x - x)) * 180) / Math.PI;
-    assert.ok(angle > 12 && angle < 40, `seen at ${angle.toFixed(0)}°`);
+    assert.ok(angle > 30 && angle < 47, `seen at ${angle.toFixed(0)}°`);
+    // The figures look towards the doors.
+    const look = s.yaw + s.turn;
+    assert.ok(Math.sin(look) * (x - p.x) + Math.cos(look) * (z - p.z) > 0.85 * Math.hypot(x - p.x, z - p.z), "turned to the doors");
   }
-  assert.ok((CHAMPIONS.z - HALL.zc) * (MIRROR.z - HALL.zc) < 0, "on either side");
-  // The round step of the mirror stands free of the column behind it.
-  assert.ok(MIRROR.stand.z - MIRROR.stand.r >= 0.5, "mirror and column");
+  assert.ok(CHAMPIONS.z < HALL.zc && MIRROR.z > HALL.zc, "left and right");
   const m = walkEast(x, z, 6);
   assert.ok(m.x > 6.5 && Math.abs(m.z - z) < 0.05, "straight on between them");
+  assert.ok(CHECKOUT_DESK.max[0] < CHAMPIONS.x - CHAMPIONS.step[0].r, "the till stands beside the stage");
+  // Room to stand before the till and before the stage, with the trolley.
+  for (const [px, pz] of [[(CHECKOUT_DESK.min[0] + CHECKOUT_DESK.max[0]) / 2, CHECKOUT_DESK.max[2] + 1.9], [CHAMPIONS.x, CHAMPIONS.z + 4.2]] as const) {
+    const at: Motion = { x: px, z: pz, vx: 0, vz: 0 };
+    step(at, 0, 0, 1 / 60, SHAPE, RECTS);
+    assert.ok(Math.hypot(at.x - px, at.z - pz) < 0.02, `free at ${px.toFixed(1)}, ${pz.toFixed(1)}`);
+  }
 });
 
 test("nobody leaves the hall except through the gate", () => {
@@ -65,7 +72,8 @@ test("things in the hall don't stand in each other and stay off the walls", () =
     ["till", CHECKOUT_DESK],
     ["claw", around(CLAW.x, CLAW.z, CLAW.half)],
     ["duck", around(DUCKY.x, DUCKY.z, DUCKY.radius)],
-    ...championsColliders().slice(0, 3).map((b, i): [string, Box] => [`drum ${i + 1}`, { min: [b.min[0] + 0.12, 0, b.min[2] + 0.12], max: [b.max[0] - 0.12, 2, b.max[2] - 0.12] }]),
+    ...championsColliders().map((b, i): [string, Box] => [`stage ${i + 1}`, { min: [b.min[0], 0, b.min[2] + 0.002], max: [b.max[0], 2, b.max[2] - 0.002] }]),
+    ...mirrorColliders().map((b, i): [string, Box] => [`mirror ${i + 1}`, { min: [b.min[0], 0, b.min[2] + 0.002], max: [b.max[0], 2, b.max[2] - 0.002] }]),
     ...COLUMNS.map((c, i): [string, Box] => [`column ${i}`, around(c.x, c.z, 0.6)]),
     ...HOUSE_SHELVES.map((f): [string, Box] => [f.id, shelfBox(f)]),
   ];

@@ -10,8 +10,8 @@
  *          │     │     │     │        ╰───────╯│        │                      │               │
  *   z 10.7 └─────┴─────┴ duck┴── W3 ──┴── W4 ──┴ wheel ─┴── supporters ────────┴── what's new ─┘
  *
- * The first two columns of the dome greet whoever walks in: left the champions' stage (the best shoppers of the club),
- * right the magic mirror with the shopper's own character.
+ * Whoever walks in is greeted from both sides, with the middle left open: on the left wall the champions' stage (the best shoppers of the club),
+ * on the right wall the magic mirror with the shopper's own character.
  *
  * Pure data + math (no three.js), shared by the renderer (mall/Hall), collisions, the maps, the bots and tests.
  */
@@ -53,7 +53,7 @@ export const COLUMNS: { x: number; z: number; a: number }[] = Array.from({ lengt
 
 export const STORE_CONFIG = {
   /** Just inside the doors, looking down the whole hall: dog, gate, avenue. */
-  spawn: [-0.9, 1.0, HALL.zc] as Vec3,
+  spawn: [-3.2, 1.0, HALL.zc] as Vec3,
   spawnYaw: -Math.PI / 2, // facing +X
 } as const;
 
@@ -87,8 +87,8 @@ export const HOUSE_SHELVES: ShelfFace[] = [niche("W1", 3, "S"), niche("W2", 4, "
 export const shelfPlace = (id: string): string =>
   ({ W1: "left of the golden dog, first niche", W2: "left of the golden dog, second niche", W3: "right of the golden dog, first niche", W4: "right of the golden dog, second niche" })[id] ?? id;
 
-/** Till of the house (E opens the cart and checkout). */
-export const CHECKOUT_DESK: Box = { min: [4.65, 0, -7.5], max: [7.85, 1.08, -6.6] };
+/** Till of the house, beside the doors (E opens the cart and checkout). */
+export const CHECKOUT_DESK: Box = { min: [bayX(1) - 1.6, 0, -7.5], max: [bayX(1) + 1.6, 1.08, -6.6] };
 
 // ───────────────────────────── attractions ─────────────────────────────
 
@@ -119,23 +119,29 @@ export function updatesDisplayCollider(): Box {
 
 /** Prize claw machine (faces the hall) and the rubber duck on its little stage. */
 export const CLAW = { x: bayX(5), z: -8.1, half: 0.9 } as const;
-export const DUCKY = { x: 5.9, z: 8.6, radius: 1.45 } as const;
+export const DUCKY = { x: bayX(1), z: 8.6, radius: 1.45 } as const;
 
-/** A spot in front of a column, turned to the doors: local x runs to the right of someone looking at it, z towards them. */
-const beforeColumn = (i: number) => {
-  const { x, z } = COLUMNS[i]!;
-  const yaw = Math.atan2(STORE_CONFIG.spawn[0] - x, STORE_CONFIG.spawn[2] - z);
-  return { x, z, yaw, at: (lx: number, lz: number) => ({ x: x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: z - lx * Math.sin(yaw) + lz * Math.cos(yaw) }) };
+/** A spot on a long wall: local x runs along it (to the right of someone looking at it), z comes out of the wall. */
+const onWall = (bay: number, side: "S" | "N") => {
+  const [x, z, d] = [bayX(bay), side === "S" ? HALL.z0 : HALL.z1, side === "S" ? 1 : -1];
+  return { x, z, yaw: side === "S" ? 0 : Math.PI, at: (lx: number, lz: number) => ({ x: x + d * lx, z: z + d * lz }) };
 };
-/** The champions' stage: three drums (first place in the middle) before a round-topped board. */
+/**
+ * The champions' stage, built into the left wall between two pilasters: three drums (first place in the middle) on a
+ * round step before a round-topped board. The figures look towards the doors (`turn`), where shoppers come from.
+ */
 export const CHAMPIONS = {
-  ...beforeColumn(4),
-  drumR: 0.43,
-  drums: [{ x: 0, z: 1.04, h: 0.6 }, { x: -0.92, z: 0.96, h: 0.4 }, { x: 0.92, z: 0.96, h: 0.26 }],
-  board: { width: 2.8, z: 0.52, y0: 0.42, spring: 3.72, top: 4.5 },
+  ...onWall(2, "S"),
+  turn: -0.36,
+  scale: 1.1,
+  step: [{ r: 2.3, y: 0.08 }, { r: 2.04, y: 0.16 }],
+  drumR: 0.48,
+  // Far enough apart that a champion's wings don't cover a neighbour's face.
+  drums: [{ x: 0, z: 1.3, h: 0.7 }, { x: -1.18, z: 1.14, h: 0.48 }, { x: 1.22, z: 1.22, h: 0.36 }],
+  board: { width: 3.24, z: 0.2, y0: 0.2, spring: 4.0, top: 4.86 },
 } as const;
-/** The magic mirror: shows the shopper's own character, opens the fitting room. */
-export const MIRROR = { ...beforeColumn(3), stand: { z: 1.02, r: 0.52, h: 0.2 }, width: 1.5, z0: 0.54, top: 2.95 } as const;
+/** The magic mirror on the right wall, opposite: the shopper's own character; opens the fitting room. */
+export const MIRROR = { ...onWall(2, "N"), turn: 0.42, scale: 1.18, stand: { z: 1.36, r: 0.66, h: 0.26 }, width: 1.7, z0: 0.34, top: 3.5 } as const;
 
 /** Big lit plan of the mall on the south wall by the gate (E opens the map). */
 export const WALL_PLAN = { x: 29.9, y: 3.0, z: HALL.z0, w: 5.6, h: 3.5 } as const;
@@ -177,8 +183,7 @@ function hallFixtures(): Box[] {
     around(CLAW.x, CLAW.z, CLAW.half, CLAW.half, 2.5),
     around(DUCKY.x, DUCKY.z, DUCKY.radius, DUCKY.radius, 2.5),
     ...championsColliders(),
-    ...[-0.5, 0.5].map((lx) => { const p = MIRROR.at(lx, MIRROR.z0); return around(p.x, p.z, 0.3, 0.3, 3); }),
-    (() => { const p = MIRROR.at(0, MIRROR.stand.z); return around(p.x, p.z, MIRROR.stand.r, MIRROR.stand.r, 2); })(),
+    ...mirrorColliders(),
     supportersStandCollider(),
     luckyWheelCollider(),
     updatesDisplayCollider(),
@@ -186,11 +191,15 @@ function hallFixtures(): Box[] {
   ];
 }
 
-export function championsColliders(): Box[] {
-  const { at, drums, drumR, board } = CHAMPIONS;
-  const spots = [...drums.map((d) => ({ ...at(d.x, d.z), r: drumR })), ...[-1.05, 0, 1.05].map((lx) => ({ ...at(lx, board.z), r: 0.34 }))];
-  return spots.map((p) => around(p.x, p.z, p.r, p.r, 3));
-}
+/** Boxes in the local measures of a spot on a wall: half width, from, to (metres out of the wall). */
+const blocks = (p: { at: (lx: number, lz: number) => { x: number; z: number } }, list: readonly (readonly [number, number, number])[]): Box[] =>
+  list.map(([hx, z0, z1]) => {
+    const [a, b] = [p.at(-hx, z0), p.at(hx, z1)];
+    return box([Math.min(a.x, b.x), 0, Math.min(a.z, b.z)], [Math.max(a.x, b.x), 3, Math.max(a.z, b.z)]);
+  });
+/** The round step, as three boxes. */
+export const championsColliders = (): Box[] => blocks(CHAMPIONS, [[2.1, 0, 0.9], [1.75, 0.9, 1.5], [1.15, 1.5, 2.05]]);
+export const mirrorColliders = (): Box[] => blocks(MIRROR, [[1.6, 0, 0.95], [MIRROR.stand.r, 0.95, MIRROR.stand.z + MIRROR.stand.r]]);
 
 /** Footprint of a niche. */
 export function shelfBox(f: ShelfFace): Box {

@@ -102,7 +102,8 @@ export function EmoteWheel() {
         type="button"
         onClick={() => (dancing ? triggerEmote(null) : setOpen((v) => !v))}
         aria-expanded={open}
-        className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg ring-1 backdrop-blur transition ${dancing || open ? "bg-amber text-ink ring-white/70" : "bg-ink/75 text-cream ring-cream/20 hover:bg-ink"}`}
+        // On a computer it stands in the corner: the middle belongs to the trolley and what is in it.
+        className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg ring-1 backdrop-blur transition ${touch ? "" : "self-end"} ${dancing || open ? "bg-amber text-ink ring-white/70" : "bg-ink/75 text-cream ring-cream/20 hover:bg-ink"}`}
       >
         <Music4 aria-hidden className="h-4 w-4" strokeWidth={2.4} />
         {dancing ? `${emoteDef(dancing).label} · stop` : <>Dance{!touch && <kbd className="rounded bg-white/20 px-1.5 font-mono text-xs">G</kbd>}</>}
