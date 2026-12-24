@@ -2,7 +2,7 @@
 
 /**
  * "Who supported us from the beginning": a big, white, free-standing sign (like a giant leaflet on a stand) in the
- * new hall beside the chained "Coming soon" wing. Always there, fixed in place (collider in ../env/extension.ts).
+ * entrance hall, on the way to the mall gate. Always there, fixed in place (collider in ../env/hall.ts).
  * The names table is a canvas texture holding only the visible rows (+1); smooth scrolling moves the texture
  * offset and the canvas is redrawn only when the list passes a whole row. Long lists scroll slowly by themselves
  * (looping, with a gap); standing in front of it the shopper scrolls with the mouse wheel (desktop) or the HUD
@@ -11,9 +11,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox, Text } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
 import { countryName, DEFAULT_SUPPORTERS_TITLE, type SupportersWall } from "@/lib/storefront/supporters";
-import { GATE_X, SUPPORTERS_STAND } from "../env/extension";
+import { Text } from "../Text";
+import { HALL, SUPPORTERS_STAND } from "../env/hall";
 import { useStoreUi } from "../ui-store";
 import { onSupportersNudge, useSupportersScroll } from "./supporters-scroll";
 
@@ -76,7 +77,7 @@ function drawRows(ctx: CanvasRenderingContext2D, wall: SupportersWall, base: num
     ctx.textAlign = "center";
     ctx.fillStyle = INK;
     ctx.font = `700 46px ${FONT}`;
-    ctx.fillText("First supporters coming soon", CANVAS_W / 2, CANVAS_H / 2 - 30);
+    ctx.fillText("The first names go here", CANVAS_W / 2, CANVAS_H / 2 - 30);
     ctx.fillStyle = SOFT;
     ctx.font = `400 32px ${FONT}`;
     ctx.fillText("Thank you for being here from day one.", CANVAS_W / 2, CANVAS_H / 2 + 28);
@@ -221,7 +222,7 @@ export function SupportersBoard({ wall: wallIn }: { wall?: SupportersWall }) {
   useFrame(({ camera }, dt) => {
     const s = scroll.current;
     const dist = Math.hypot(camera.position.x - SUPPORTERS_STAND.x, camera.position.z - SUPPORTERS_STAND.z);
-    const inHall = camera.position.x < GATE_X;
+    const inHall = camera.position.x < HALL.x1;
     const near = inHall && dist < (s.near ? NEAR_OFF : NEAR);
     if (near !== s.near) {
       s.near = near;

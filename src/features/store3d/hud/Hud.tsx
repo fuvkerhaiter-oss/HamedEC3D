@@ -5,8 +5,10 @@ import { useEffect, useSyncExternalStore } from "react";
 import { CartButton } from "@/components/CartButton";
 import { MarketSwitch } from "@/components/MarketSwitch";
 import { useCart } from "@/features/cart/cart-store";
-import { interactWithTarget, openCartFromStore } from "../actions";
+import { useClub } from "@/features/club/club-store";
+import { interactWithTarget, openCartFromStore, openClubFromStore } from "../actions";
 import { getMusicVolume, isMusicMuted, setMusicDucked, setMusicVolume, stopStoreMusic, subscribeMusicMuted, toggleMusicMuted } from "../music";
+import type { Sign } from "../layout";
 import type { StoreCatalog } from "../StoreScene";
 import { addToTrolley } from "../trolley/addToTrolley";
 import { useStoreUi } from "../ui-store";
@@ -15,12 +17,14 @@ import { ProductPanel } from "./ProductPanel";
 import { ShopRentPanel } from "./ShopRentPanel";
 import { TenantProductPanel } from "./TenantProductPanel";
 import { PauseMenu } from "./PauseMenu";
+import { MallMap } from "./MallMap";
+import { ClubPanel } from "./ClubPanel";
 import { AvatarPickerModal } from "../multiplayer/AvatarPickerModal";
 import { ProductPeek } from "./ProductPeek";
 import { TouchControls } from "./TouchControls";
 import { SupportersScrollButtons } from "./SupportersScrollButtons";
 
-export function Hud({ catalog }: { catalog: StoreCatalog }) {
+export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }) {
   const locked = useStoreUi((s) => s.locked);
   const ready = useStoreUi((s) => s.ready);
   const target = useStoreUi((s) => s.target);
@@ -35,6 +39,8 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
   const openShopId = useStoreUi((s) => s.openShopId);
   const openTenantProduct = useStoreUi((s) => s.openTenantProduct);
   const avatarPickerOpen = useStoreUi((s) => s.avatarPickerOpen);
+  const mapOpen = useStoreUi((s) => s.directoryOpen);
+  const clubOpen = useStoreUi((s) => s.clubOpen);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,6 +49,8 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
         if (interactWithTarget()) e.preventDefault();
       } else if (e.code === "KeyC") {
         openCartFromStore();
+      } else if (e.code === "KeyR") {
+        openClubFromStore();
       } else if (e.code === "KeyM") {
         toggleMusicMuted();
       }
@@ -50,6 +58,12 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // The club is loaded once the shopper walks in, so discoveries and the lucky wheel count from the first step.
+  const entered = locked && ready;
+  useEffect(() => {
+    if (entered && !useClub.getState().data) void useClub.getState().load();
+  }, [entered]);
 
   // Background music: full volume while walking, quieter in menus, fades out when leaving the store.
   useEffect(() => {
@@ -62,7 +76,7 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
     };
   }, []);
 
-  // Touch: closing the cart drops you straight back into the aisles (desktop needs a click for pointer lock).
+  // Touch: closing the cart drops you straight back into the store (desktop needs a click for pointer lock).
   useEffect(
     () =>
       useCart.subscribe((s, prev) => {
@@ -72,8 +86,8 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
     [],
   );
 
-  const showPause = ready && !locked && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
-  const showTouchControls = touchMode && ready && locked && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
+  const showPause = ready && !locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
+  const showTouchControls = touchMode && ready && locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
 
   return (
     <>
@@ -97,14 +111,14 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
             ) : (
               <kbd className="rounded-md bg-cream px-2 py-0.5 font-mono text-sm text-ink">E</kbd>
             )}
-            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
+            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "directory" ? "Open the mall map" : target.kind === "club" ? "Open your rewards" : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
           </div>
         </div>
       )}
 
       {locked && !touchMode && (
         <p className="pointer-events-none fixed bottom-4 left-4 z-10 text-xs text-ink/60">
-          WASD move · Shift run · E interact · C cart · M music · V mic · Esc pause
+          WASD move · Shift run · E interact · N map · R rewards · C cart · M music · V mic · Esc pause
         </p>
       )}
 
@@ -123,7 +137,7 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
         </div>
       )}
 
-      {!locked && !inspect && (
+      {!locked && !inspect && !mapOpen && (
         <div className="fixed z-30 flex items-center gap-3" style={{ right: "calc(env(safe-area-inset-right, 0px) + 1rem)", top: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}>
           <MusicToggle />
           <MarketSwitch dark />
@@ -133,6 +147,15 @@ export function Hud({ catalog }: { catalog: StoreCatalog }) {
 
       {showPause && <PauseMenu touchMode={touchMode} onEnter={requestLock} />}
       <AvatarPickerModal />
+      <MallMap signs={signs} shops={catalog.shops} />
+      {clubOpen && (
+        <ClubPanel
+          onClose={(resume) => {
+            useStoreUi.getState().openClub(false);
+            if (resume) requestLock();
+          }}
+        />
+      )}
 
       {openTenantProduct && (
         <TenantProductPanel

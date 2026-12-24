@@ -3,6 +3,7 @@
  * Supabase stubs + every migration in supabase/migrations (tracked), and seeds sample data on first creation.
  * Production uses the hosted Supabase Postgres via DATABASE_URL instead — never this.
  */
+import { execFile, type ChildProcess } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -54,6 +55,22 @@ export async function applyMigrations(url: string, opts: { seed: boolean }): Pro
   return applied;
 }
 
+/**
+ * Clean shutdown. embedded-postgres kills the process tree on Windows; a helper process PostgreSQL starts at that very
+ * moment survives and keeps our output pipes open, so the program that started the database never ends (seen in the
+ * integration suites). pg_ctl lets the server close its own helpers first.
+ */
+async function stopServer(pg: EmbeddedPostgres, dir: string): Promise<void> {
+  const server = pg as unknown as { process?: ChildProcess };
+  const pgCtl = path.join(ROOT, "node_modules", "@embedded-postgres", "windows-x64", "native", "bin", "pg_ctl.exe");
+  const running = server.process;
+  if (process.platform !== "win32" || !running || running.exitCode !== null || !existsSync(pgCtl)) return pg.stop();
+  const gone = new Promise<boolean>((resolve) => running.once("exit", () => resolve(true)));
+  const ok = await new Promise<boolean>((resolve) => execFile(pgCtl, ["stop", "-D", dir, "-m", "fast", "-w", "-t", "20"], { windowsHide: true }, (err) => resolve(!err)));
+  if (!ok || !(await Promise.race([gone, new Promise<boolean>((r) => setTimeout(() => r(false), 5000).unref())]))) return pg.stop();
+  server.process = undefined; // already gone: nothing left for the package's own exit handler to kill
+}
+
 export async function startLocalDb(opts: LocalDbOptions): Promise<LocalDb> {
   const dir = opts.dir ?? localDbDir(opts.name);
   if (opts.fresh && existsSync(dir)) rmSync(dir, { recursive: true, force: true });
@@ -71,5 +88,5 @@ export async function startLocalDb(opts: LocalDbOptions): Promise<LocalDb> {
   await pg.start();
   const url = `postgres://postgres:postgres@127.0.0.1:${opts.port}/postgres`;
   await applyMigrations(url, { seed: opts.seed ?? true });
-  return { url, stop: () => pg.stop() };
+  return { url, stop: () => stopServer(pg, dir) };
 }

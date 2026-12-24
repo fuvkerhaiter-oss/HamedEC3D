@@ -6,7 +6,7 @@ import { useCart } from "@/features/cart/cart-store";
 import { fmtDay, fmtPrice, shopWhere, type PublicShop } from "@/features/rentals/format";
 import { quoteAll } from "@/lib/rentals/pricing";
 import { TRIAL_DAYS } from "@/lib/rentals/trial";
-import { SHOP_ROOM, SHOP_UNITS } from "../env/shops";
+import { shopSize, SHOP_UNITS } from "../env/shops";
 
 /** In-store panel for a rental shop: what it is, the launch prices, and a link to book it. */
 export function ShopRentPanel({ shopId, shops, onClose }: { shopId: string; shops?: PublicShop[]; onClose: (resume: boolean) => void }) {
@@ -27,7 +27,7 @@ export function ShopRentPanel({ shopId, shops, onClose }: { shopId: string; shop
   }, [onClose]);
 
   if (!unit) return null;
-  const width = Math.round((unit.roomX1 - unit.roomX0) * 10) / 10;
+  const size = shopSize(unit);
   const store = rented ? (info?.storefront ?? null) : null;
 
   if (store) {
@@ -81,7 +81,7 @@ export function ShopRentPanel({ shopId, shops, onClose }: { shopId: string; shop
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">{rented ? "Rented" : held ? "Being booked" : "For rent"}</p>
           <h2 id="shop-title" className="mt-1 font-display text-4xl">{rented && info?.brand ? info.brand : unit.label}</h2>
           <p className="mt-1 text-sm text-white/70">
-            {unit.label} · {shopWhere(unit)} · {width} m wide × {SHOP_ROOM.depth} m deep
+            {unit.label} · {shopWhere(unit)} · {size.width} m wide × {size.depth} m deep
           </p>
         </div>
 

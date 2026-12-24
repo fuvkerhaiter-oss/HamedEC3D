@@ -9,6 +9,8 @@ import { MAX_LINE_QUANTITY } from "@/lib/cart/pricing";
 import { priceIn, stockStatus, type Product } from "@/lib/catalog/types";
 import { MARKETS } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
+import { ModelButton, ModelViewer } from "@/features/model-viewer/ModelButton";
+import { useStoreUi } from "../ui-store";
 import { PhotoSlideshow } from "./PhotoSlideshow";
 
 const STOCK = {
@@ -25,11 +27,16 @@ export function ProductPanel({
 }: {
   product: Product;
   onClose: (resume: boolean) => void;
-  /** Puts the item in the trolley (animated) and returns to the aisles. */
+  /** Puts the item in the trolley (animated) and returns to the shelves. */
   onAdd: (variantId: string, quantity: number) => void;
 }) {
   const [variantId, setVariantId] = useState(product.variants[0]?.id ?? "");
   const [qty, setQty] = useState(1);
+  const [in3d, setIn3d] = useState(false);
+  useEffect(() => {
+    useStoreUi.getState().setModelOpen(in3d); // the store behind stops drawing meanwhile
+    return () => useStoreUi.getState().setModelOpen(false);
+  }, [in3d]);
   const market = MARKETS[useCart((s) => s.market)];
   const setCartOpen = useCart((s) => s.setOpen);
   const dialog = useRef<HTMLDivElement>(null);
@@ -71,20 +78,23 @@ export function ProductPanel({
     <div ref={dialog} className="fixed inset-0 z-30 flex overflow-y-auto overscroll-contain bg-ink/50 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="product-title">
       <div className="m-auto grid w-full max-w-3xl overflow-hidden rounded-3xl bg-cream shadow-2xl md:grid-cols-2 short:grid-cols-[2fr_3fr]">
         <div className={`relative min-h-44 sm:min-h-72 short:min-h-0 ${product.imageUrl ? "bg-white" : "bg-sand"}`}>
-          {gallery.length > 1 ? (
+          {in3d && product.asset.glbUrl ? (
+            <div className="relative h-full min-h-72 short:min-h-0"><ModelViewer url={product.asset.glbUrl} name={product.name} /></div>
+          ) : gallery.length > 1 ? (
             <PhotoSlideshow key={product.id} images={gallery} sizes="(min-width: 768px) 50vw, 100vw" controls keyTarget={dialog} />
           ) : product.imageUrl ? (
             <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt={product.name} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-contain" />
           ) : (
             <div className="flex h-full min-h-44 flex-col items-center justify-center gap-2 p-6 text-center text-ink-soft sm:min-h-56">
               <span className="font-display text-6xl text-ink/30" aria-hidden>{product.name.slice(0, 1)}</span>
-              <span className="text-sm">Product photo coming soon</span>
+              <span className="text-sm">No photo yet</span>
             </div>
           )}
-          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+          <div className={`absolute left-3 flex flex-wrap gap-2 ${product.asset.glbUrl && !in3d ? "bottom-3" : "top-3 short:hidden"}`}>
             {product.isMock && <span className="rounded-full bg-ink/85 px-2.5 py-1 text-[10px] uppercase tracking-wider text-cream">Sample product</span>}
-            {!product.asset.glbUrl && <span className="rounded-full bg-cream/90 px-2.5 py-1 text-[10px] uppercase tracking-wider text-ink">Shelf shows placeholder shape</span>}
+            {!product.asset.glbUrl && !product.imageUrl && <span className="rounded-full bg-cream/90 px-2.5 py-1 text-[10px] uppercase tracking-wider text-ink">Shelf shows placeholder shape</span>}
           </div>
+          {product.asset.glbUrl && <ModelButton on={in3d} onClick={() => setIn3d((v) => !v)} className="absolute right-3 top-3" />}
         </div>
 
         <div className="flex flex-col gap-3 p-5 sm:gap-4 sm:p-7 short:gap-2 short:p-4">
@@ -134,7 +144,7 @@ export function ProductPanel({
             </button>
           </div>
           <div className="flex justify-between text-sm">
-            <button onClick={() => onClose(true)} className="py-1.5 underline">Back to the aisles</button>
+            <button onClick={() => onClose(true)} className="py-1.5 underline">Back to the shelves</button>
             <button onClick={() => { onClose(false); setCartOpen(true); }} className="py-1.5 underline">View cart</button>
           </div>
         </div>

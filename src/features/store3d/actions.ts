@@ -25,9 +25,17 @@ export function interactWithTarget(): boolean {
   if (ui.target.kind === "shop") ui.openShop(ui.target.shopId);
   else if (ui.target.kind === "tenantProduct") ui.openTenantProductPanel({ shopId: ui.target.shopId, productId: ui.target.productId });
   else if (ui.target.kind === "product") ui.openProduct(ui.target.productId);
+  else if (ui.target.kind === "directory") ui.openDirectory(true);
+  else if (ui.target.kind === "club") ui.openClub(true);
   else useCart.getState().setOpen(true);
   ui.releaseLock();
   return true;
+}
+
+export function openClubFromStore() {
+  const ui = useStoreUi.getState();
+  ui.openClub(true);
+  ui.releaseLock();
 }
 
 export function openCartFromStore() {

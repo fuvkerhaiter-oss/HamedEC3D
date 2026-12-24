@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { KeyboardControls, PerformanceMonitor, PointerLockControls, useGLTF } from "@react-three/drei";
-import { rectsFromBoxes } from "./collision";
-import { shopColliders, wallsWithDoorGaps } from "./env/shop-interior";
-import { SHOP_UNITS } from "./env/shops";
-import { openShopIds } from "./wing/RentalShops";
 import { ASSETS } from "./assets/registry";
 import { BotShoppers } from "./bots/BotShoppers";
 import { botsEnabled } from "./bots/bots";
 import { KEYMAP } from "./controls";
-import { STORE_CONFIG, STORE_ENV } from "./env/supermarket";
+import { STORE_CONFIG, STORE_ENV } from "./env/hall";
 import { MapTracker } from "./map/MapTracker";
+import { RouteGuide } from "./map/RouteGuide";
+import { setNavObstacles } from "./map/route-store";
+import { startFromLink, wantsMap } from "./map/deep-link";
 import { MiniMap } from "./hud/MiniMap";
 import { Hud } from "./hud/Hud";
 import { LoadingScreen } from "./hud/LoadingScreen";
@@ -28,27 +27,20 @@ import { CinematicCamera } from "./CinematicCamera";
 import { Player } from "./Player";
 import { RemotePlayers } from "./multiplayer/RemotePlayers";
 import { RoomHud } from "./multiplayer/RoomHud";
+import { compileAhead } from "./Backstage";
 import { StoreScene, type StoreCatalog } from "./StoreScene";
 import { FlightLayer } from "./trolley/FlightLayer";
 import { Trolley } from "./trolley/Trolley";
 import { useTrolley } from "./trolley/trolley-store";
 import { buildTrolleyCatalog } from "./trolley/visuals";
 import { LOCK_ERROR_MESSAGE, useStoreUi } from "./ui-store";
+import { hallObstacles, mallObstaclesFor } from "./obstacles";
 
-/**
- * Walls and fixtures the shopper and trolley collide with (flat floor; see ./collision). A rented shop its tenant
- * opened gets a walk-through gap in the store wall plus its room's walls and fittings (env/shop-interior).
- */
-function obstaclesFor(openIds: readonly string[]) {
-  const open = SHOP_UNITS.filter((u) => openIds.includes(u.id));
-  return rectsFromBoxes([...wallsWithDoorGaps(STORE_ENV.walls, open), ...STORE_ENV.fixtures, ...open.flatMap(shopColliders)]);
-}
 /** Demo bot shoppers: on in `next dev`, off in production unless NEXT_PUBLIC_STORE_BOTS=on (see ./bots/bots). */
 const BOTS = botsEnabled(process.env.NEXT_PUBLIC_STORE_BOTS, process.env.NODE_ENV);
 const BOT_SPAWN: [number, number] = [STORE_CONFIG.spawn[0], STORE_CONFIG.spawn[2]];
 
-// Start downloading the imported models as soon as this bundle loads.
-useGLTF.preload(ASSETS.supermarket.url);
+// Start downloading the trolley as soon as this bundle loads.
 useGLTF.preload(ASSETS.trolley.url);
 
 /** Dev-only visual testing: /store?cam=x,y,z,yawDeg,pitchDeg fixes the camera and hides the overlay. */
@@ -89,10 +81,39 @@ function ContextLostNotice() {
   );
 }
 
-function SceneReady() {
+/**
+ * Starts the picture: first every program the hall needs is built (nothing is drawn meanwhile, so the page stays
+ * smooth), then a few pictures are drawn behind the closed doors, then the store is `ready`. A link that starts in an
+ * avenue also waits for the mall.
+ */
+function SceneReady({ inMall, onCompiled }: { inMall: boolean; onCompiled: () => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const drawn = useRef(0);
   useEffect(() => {
-    useStoreUi.getState().setReady(true);
-  }, []);
+    let alive = true;
+    // One moment later: effects of everything around (reflections, merged parts) have run by then.
+    const built = (v: number) => useStoreUi.setState((s) => ({ built: Math.max(s.built, v) }));
+    built(0.3); // everything stands; now it needs its programs
+    const id = window.setTimeout(() => {
+      compileAhead(gl, scene, camera, scene, (done) => built(0.3 + 0.5 * done))
+        .catch(() => {})
+        .then(() => {
+          if (alive) onCompiled();
+        });
+    }, 0);
+    return () => {
+      alive = false;
+      window.clearTimeout(id);
+    };
+  }, [gl, scene, camera, onCompiled]);
+  useFrame(() => {
+    if (drawn.current > 3) return;
+    if (drawn.current === 2) useStoreUi.setState({ hallReady: true, built: 1 });
+    if (drawn.current === 3 && inMall && !useStoreUi.getState().mallReady) return;
+    if (drawn.current++ === 3) useStoreUi.getState().setReady(true);
+  });
   return null;
 }
 
@@ -102,12 +123,14 @@ function SceneReady() {
  */
 export default function StoreExperience({ catalog, embedded = false }: { catalog: StoreCatalog; embedded?: boolean }) {
   const layout = useMemo(
-    () => buildStoreLayout(catalog.categories, catalog.products, STORE_ENV, (catalog.stockAllFaces ?? STORE_CONFIG.stockAllFaces) ? "all" : STORE_CONFIG.benchmarkFaces),
+    () => buildStoreLayout(catalog.categories, catalog.products, STORE_ENV, "all"),
     [catalog],
   );
   const trolleyCatalog = useMemo(() => buildTrolleyCatalog(catalog, layout.colors), [catalog, layout.colors]);
-  const openKey = openShopIds(catalog.shops).join(",");
-  const obstacles = useMemo(() => obstaclesFor(openKey ? openKey.split(",") : []), [openKey]);
+  const shutKey = (catalog.shops ?? []).filter((s) => s.state === "rented" && !s.storefront).map((s) => s.id).join(",");
+  const storeObstacles = useMemo(() => hallObstacles(), []);
+  const obstacles = useMemo(() => [...storeObstacles, ...mallObstaclesFor(shutKey.split(","))], [storeObstacles, shutKey]);
+  useEffect(() => setNavObstacles(obstacles), [obstacles]);
   const setLocked = useStoreUi((s) => s.setLocked);
   // Phones/tablets: render budget decided once at mount (GL context options can't change later).
   // iOS (all browsers there are WebKit) gets the tightest budget: Safari kills a WebGL tab at a much lower
@@ -116,10 +139,17 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const [lowPower] = useState(() => ios || isCoarsePrimaryPointer());
   const [maxDpr, setMaxDpr] = useState(ios ? 1.25 : lowPower ? 1.5 : 1.75);
   const contextLost = useStoreUi((s) => s.contextLost);
+  const modelOpen = useStoreUi((s) => s.modelOpen);
   const stage = useStoreUi((s) => s.stage);
   const ready = useStoreUi((s) => s.ready);
   const root = useRef<HTMLDivElement>(null);
+  const [start] = useState(() => (embedded ? null : startFromLink(window.location.search)));
   const [inView, setInView] = useState(true);
+  const [compiled, setCompiled] = useState(false);
+  const onCompiled = useCallback(() => setCompiled(true), []);
+  useEffect(() => {
+    if (ready && !embedded && wantsMap(window.location.search)) useStoreUi.getState().openDirectory(true);
+  }, [ready, embedded]);
   const preview = embedded && stage === "preview";
   const playing = !embedded || stage === "play";
 
@@ -191,11 +221,13 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
     >
       <KeyboardControls map={KEYMAP}>
         <Canvas
-          shadows
+          // Not plain `shadows`: three.js replaces that (removed) type at the first picture and builds every program again.
+          shadows="percentage"
           dpr={[1, maxDpr]}
-          frameloop={preview && !inView ? "never" : "always"}
+          // The preview rests while it is scrolled out of view, but only once it is ready: it can be entered from anywhere on the page.
+          frameloop={!compiled || (preview && ready && !inView) || modelOpen ? "never" : "always"}
           style={{ touchAction: "none" }}
-          camera={{ fov: 70, near: 0.05, far: 70, position: STORE_CONFIG.spawn }}
+          camera={{ fov: 70, near: 0.05, far: 200, position: STORE_CONFIG.spawn }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             // iOS drops the GL context under memory pressure / after backgrounding. three.js keeps the
@@ -229,27 +261,29 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
               (phones → 1×, weak laptop GPUs on high-DPI screens → 1.25×). */}
           <PerformanceMonitor onDecline={() => setMaxDpr((d) => Math.min(d, lowPower ? 1 : 1.25))} flipflops={2} />
           <color attach="background" args={["#e9e4da"]} />
-          <fog attach="fog" args={["#e9e4da", 25, 60]} />
+          <fog attach="fog" args={["#e9e4da", 70, 195]} />
           <Suspense fallback={null}>
-            <StoreScene env={STORE_ENV} layout={layout} catalog={catalog} lowPower={lowPower} />
-            <Player spawn={STORE_CONFIG.spawn} spawnYaw={STORE_CONFIG.spawnYaw} obstacles={obstacles} trolley={<Trolley tc={trolleyCatalog} />} />
+            <StoreScene env={STORE_ENV} layout={layout} catalog={catalog} lowPower={lowPower} inMall={!!start}>
+              <SceneReady inMall={!!start} onCompiled={onCompiled} />
+            </StoreScene>
+            <Player spawn={start?.spawn ?? STORE_CONFIG.spawn} spawnYaw={start?.yaw ?? STORE_CONFIG.spawnYaw} obstacles={obstacles} trolley={<Trolley tc={trolleyCatalog} />} />
             <RemotePlayers tc={trolleyCatalog} />
-            {BOTS && playing && <BotShoppers env={STORE_ENV} obstacles={obstacles} spawn={BOT_SPAWN} lowPower={lowPower} />}
+            {BOTS && playing && <BotShoppers env={STORE_ENV} obstacles={storeObstacles} spawn={BOT_SPAWN} lowPower={lowPower} />}
             <FlightLayer tc={trolleyCatalog} />
             <Interactor />
             <PeekTracker />
             <TouchLook />
             <InspectCamera />
             <MapTracker />
+            {playing && <RouteGuide />}
             {embedded && <CinematicCamera />}
-            <SceneReady />
           </Suspense>
           {/* Selector matches nothing on purpose: locking is triggered only by our own buttons. */}
           <PointerLockControls selector="#vsw-no-auto-lock" onLock={() => setLocked(true)} onUnlock={() => setLocked(false)} />
         </Canvas>
       </KeyboardControls>
       {/* The hero preview is a picture: no HUD, no rooms, no loading screen (the hero shows the still image). */}
-      {playing && <Hud catalog={catalog} />}
+      {playing && <Hud catalog={catalog} signs={layout.signs} />}
       {playing && <RoomHud />}
       {playing && <MiniMap signs={layout.signs} shops={catalog.shops} />}
       {!embedded && <LoadingScreen />}

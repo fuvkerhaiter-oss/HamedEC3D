@@ -16,6 +16,7 @@ import type { PaymentProvider, ProviderRefundStatus } from "../../payments/types
 import { queueOrderEmail, queueOrderStatusEmail } from "../../email/outbox";
 import { quoteShipping } from "../../shipping/quote";
 import { sampleProductsAllowed } from "../../catalog/samples";
+import { awardOrderPoints, clubStep, returnOrderPoints } from "../../club/service";
 import { logActivity, type Actor } from "../audit";
 import { loadCouponForCode } from "./coupons";
 import { notify } from "./notifications";
@@ -116,6 +117,8 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<{ or
     const existing = await tx<{ id: string; order_number: number }[]>`select id, order_number from public.orders where checkout_idempotency_key = ${input.idempotencyKey}`;
     if (existing[0]) return { orderId: existing[0].id, orderNumber: existing[0].order_number, created: false };
 
+    // One checkout at a time per code, so a code with one use left can't be used twice at the same moment.
+    if (input.couponCode) await tx`select id from public.discounts where lower(code) = lower(${input.couponCode.trim()}) for update`;
     const { market, priced, discount, couponId, option, taxBps } = await priceOrder(tx, input);
 
     const base = ((await getSetting(tx, "store.base_currency")) as CurrencyCode | null) ?? "EUR";
@@ -142,7 +145,7 @@ export async function createOrder(db: Db, input: CreateOrderInput): Promise<{ or
   });
 }
 
-export type OrderPricingInput = Pick<CreateOrderInput, "lines" | "shipTo" | "email" | "couponCode"> & { shippingMethodId?: string | null };
+export type OrderPricingInput = Pick<CreateOrderInput, "lines" | "shipTo" | "email" | "couponCode" | "userId"> & { shippingMethodId?: string | null };
 
 /**
  * Server-side order pricing shared by checkout preview and order creation: fresh DB prices/stock, coupon,
@@ -165,7 +168,7 @@ export async function priceOrder(db: Db, input: OrderPricingInput) {
         const found = await reader.getVariant(l.variantId);
         return { productId: l.productId, categoryId: found?.product.categoryId ?? "", lineTotal: l.lineTotal.amount };
       }));
-      const { record, result } = await loadCouponForCode(tx, input.couponCode, { currency: market.currency, now: new Date(), lines: lineCtx }, input.email);
+      const { record, result } = await loadCouponForCode(tx, input.couponCode, { currency: market.currency, now: new Date(), lines: lineCtx }, input.email, input.userId);
       if (!result.ok) throw new OrderError(result.reason);
       discount = result.discount;
       couponId = record!.id;
@@ -218,7 +221,9 @@ export async function transitionOrderInDb(
       await notify(tx, { kind: "new_order", title: `New paid order #${row.order_number}`, link: `/admin/orders/${orderId}`, dedupeKey: `paid:${orderId}` });
       // Same transaction as the verified payment: exactly one automatic-fulfillment job per paid order.
       await enqueueFulfillmentJob(tx, orderId);
+      await clubStep(tx, "award points", (t) => awardOrderPoints(t, orderId));
     }
+    if (to === "refunded" || to === "cancelled") await clubStep(tx, "take points back", (t) => returnOrderPoints(t, orderId));
     if (to === "failed" && row.status !== "pending_payment") {
       await notify(tx, { kind: "order_failed", severity: "warning", title: `Order #${row.order_number} needs attention`, body: opts.reason ?? "", link: `/admin/orders/${orderId}` });
     }
@@ -531,6 +536,7 @@ export async function finalizeRefund(db: Db, refundId: string, status: "succeede
       }
     }
     if (!orderRefunded) {
+      if (pay) await clubStep(tx, "take points back", (t) => returnOrderPoints(t, ref.order_id, { refundId, refunded: Number(ref.amount), paid: Number(pay.amount) }));
       const [r] = await tx<{ currency: CurrencyCode }[]>`select currency from public.refunds where id = ${refundId}`;
       await queueOrderEmail(tx, ref.order_id, "refund_partial", `refund:${refundId}`, { refundAmount: { amount: Number(ref.amount), currency: r!.currency } });
     }

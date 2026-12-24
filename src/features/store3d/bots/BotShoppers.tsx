@@ -9,9 +9,11 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { Text } from "../Text";
 import { mapLive } from "../map/map-live";
-import { Billboard, Text, useGLTF } from "@react-three/drei";
+import { Billboard, useGLTF } from "@react-three/drei";
 import { ASSETS } from "../assets/registry";
+import { Near } from "../Baked";
 import type { Rect } from "../collision";
 import type { EnvLayout } from "../env/types";
 import { ARM, AvatarArm, AvatarHead, AvatarTorso, SHOULDER, TROLLEY_Z } from "../multiplayer/RemotePlayers";
@@ -50,11 +52,11 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
         const trolley = scene.clone(true);
         trolley.traverse((o) => {
           const m = o as THREE.Mesh;
-          if (m.isMesh) m.castShadow = !lowPower && ASSETS.trolley.castShadow;
+          if (m.isMesh) m.castShadow = false; // thin wire: hardly any shadow, but six more trolleys to draw
         });
         return { body, bulb, trolley };
       }),
-    [scene, lowPower],
+    [scene],
   );
 
   useFrame((state, delta) => {
@@ -122,7 +124,7 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
         const persona = PERSONAS[i]!;
         const armX = persona.avatar === "woman" ? 0.21 : 0.24;
         return (
-          <group key={persona.name} ref={bind(i, "root")} visible={false}>
+          <group key={persona.name} name="shopper-bot" ref={bind(i, "root")} visible={false}>
             <group ref={bind(i, "body")}>
               <AvatarTorso avatar={persona.avatar} body={look.body} castShadow={!lowPower} />
               <group position={[0, HEAD_Y, 0]}>
@@ -136,6 +138,8 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
                   <AvatarArm avatar={persona.avatar} body={look.body} />
                 </group>
               ))}
+              {/* Readable from about 12 m; further away the antenna marks them. */}
+              <Near within={14}>
               <Billboard position={[0, 2.08, 0]}>
                 <Text fontSize={0.12} color="#ffffff" outlineWidth={0.012} outlineColor="#111513" anchorX="center" anchorY="middle">
                   {botLabel(persona)}
@@ -157,6 +161,7 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
                   {" "}
                 </Text>
               </Billboard>
+              </Near>
             </group>
             <group ref={bind(i, "cart")} position={[0, 0, TROLLEY_Z]}>
               <primitive object={look.trolley} scale={ASSETS.trolley.scale} rotation={ASSETS.trolley.rotation} position={ASSETS.trolley.position} />

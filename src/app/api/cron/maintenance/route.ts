@@ -3,6 +3,7 @@ import { purgeRateLimitBuckets } from "@/lib/rate-limit";
 import { expireStalePendingOrders } from "@/lib/checkout/service";
 import { CATALOG_TAG, expirePublicData } from "@/lib/cache/public-data";
 import { isCronAuthorized } from "@/lib/cron-auth";
+import { purgeOldEntries } from "@/lib/club/events";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { flushEmailOutbox } from "@/lib/email/outbox";
 import { logError } from "@/lib/log";
@@ -48,12 +49,13 @@ export async function GET(req: Request) {
   const trialReminders = await step("trial-reminders", () => queueTrialReminders(db)); // free trials ending within 3 days
   const rentalsClosed = await step("close-unpaid-rentals", () => closeUnpaidRentals(db));
   const visitsPurged = await step("visit-retention", () => purgeOldVisits(db)); // visitor log retention (privacy policy)
+  const clubEntriesPurged = await step("giveaway-retention", () => purgeOldEntries(db)); // see the giveaway rules
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
   const emails = await step("email-outbox", () => flushEmailOutbox(db, 100));
   const financials = await step("payment-financials", () => syncMissingPaymentFinancials(db, (id) => getPaymentProvider(id))); // Stripe fees
 
   return NextResponse.json(
-    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, rateBuckets, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
+    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, clubEntriesPurged, rateBuckets, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
     { status: failed.length ? 500 : 200 },
   );
 }

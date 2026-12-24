@@ -2,7 +2,7 @@
  * The store's departments: ONE config for the pet store. The migration supabase/migrations/20261208000001_pet_categories.sql
  * creates exactly these categories + 3D store sections (tests/unit/pet-categories.test.ts keeps them in sync), and
  * everything else reads the categories from the database: catalog filters, breadcrumbs, sitemap, category landing
- * pages, the 3D aisle signs and the minimap (they show the names of the categories stocked on each aisle).
+ * pages, the 3D shelf signs and the map (they show the names of the categories stocked on each shelf).
  *
  * `metaDescription` is the default search snippet for the category landing page (factual, no claims). The intro text
  * shown on the page is the category description the owner writes in Admin → Categories (nothing auto-published).

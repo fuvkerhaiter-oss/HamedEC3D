@@ -4,7 +4,7 @@ import { House, Phone } from "lucide-react";
 import { IconTile } from "@/components/IconTile";
 import { useState } from "react";
 import type { CustomerAddress } from "@/lib/account/addresses";
-import { EU_COUNTRIES } from "@/lib/markets";
+import { EU_COUNTRIES, HOME_COUNTRY } from "@/lib/markets";
 import { US_STATES } from "@/lib/shipping/address";
 
 const FIELD = "mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-amber/40";
@@ -16,7 +16,7 @@ export function AddressManager({ initialAddresses }: { initialAddresses: Custome
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [country, setCountry] = useState("IT");
+  const [country, setCountry] = useState(HOME_COUNTRY);
   const [region, setRegion] = useState("");
 
   const countries = [...EU_COUNTRIES, "US"].sort();

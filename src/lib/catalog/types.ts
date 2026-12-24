@@ -28,6 +28,8 @@ export interface Product3DAsset {
   glbUrl: string | null;
   /** Real-world height in meters, used to scale the model. */
   heightMeters: number;
+  /** Size of the model for the graphics card; decides how many stand on the shelf. */
+  triangles?: number | null;
 }
 
 export interface Product {

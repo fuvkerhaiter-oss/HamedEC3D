@@ -28,10 +28,10 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
 
   if (!lease) {
     return (
-      <main className="mx-auto max-w-xl px-5 py-24 text-center">
+      <div className="mx-auto max-w-xl px-5 py-24 text-center">
         <h1 className="font-display text-4xl">Rental not found</h1>
         <p className="mt-3 text-ink-soft">This link is not valid. Open the link in your booking confirmation email, or <Link href="/contact" className="underline">contact us</Link>.</p>
-      </main>
+      </div>
     );
   }
 
@@ -49,7 +49,7 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
   const daysLeft = running && until ? Math.max(0, Math.ceil((until.getTime() - Math.max(now.getTime(), lease.starts_at?.getTime() ?? 0)) / 86_400_000)) : 0;
 
   return (
-    <main className="w-full">
+    <div className="w-full">
       {waiting && <meta httpEquiv="refresh" content="4" />}
       <section className="bg-brand-deep text-white">
         <div className="mx-auto max-w-4xl px-5 py-14">
@@ -138,6 +138,6 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
           Questions about your shop? <Link href="/contact" className="font-semibold underline">Contact us</Link> with booking {lease.reference}.
         </p>
       </div>
-    </main>
+    </div>
   );
 }

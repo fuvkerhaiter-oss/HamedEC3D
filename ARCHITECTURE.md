@@ -1,4 +1,4 @@
-# Architecture — Mega Market
+# Architecture — WEGO SHIIIP.
 
 ## Stack
 | Layer | Choice | Purpose |
@@ -33,13 +33,22 @@ tests/unit, tests/e2e
 ## 3D
 - `/store` loads the canvas lazily (`next/dynamic`, `ssr:false`); the site never waits on 3D.
 - Capability check (WebGL2, device memory, reduced motion) → fallback to `/catalog` grid.
-- Store layout is data: sections → aisles → shelves → slots (`store_layout` table, edited in admin).
+- One building, all code: entrance hall (`env/hall.ts` plan + `hall/`), mall with 40 rental shops on Golden and Garden Avenue, Fountain Court and pet park (`env/mall.ts` plan + `mall/`). The plans are plain data (rooms, doors, obstacles) shared by scene, collisions, map and tests.
+- Static parts are merged (`Baked.tsx`), details appear only nearby (`<Near>`), floors mirror every other frame (`mall/reflection.ts`).
+- Own products stand in four wall niches (W1–W4) by category; tenants' products in their shop.
+- Map (`features/mall-plan`, `store3d/map`): the whole mall, search, "Show me the way" with arrows on the floor. Deep links `/store?shop=…`, `?at=…`, `?map=1`.
+- Loading screen (`hud/LoadingScreen.tsx`): the front doors open with the real loading progress, once.
+- Start-up (`Backstage.tsx`, `SceneReady`): material programs are built in parallel before anything is drawn; hall first, then the avenues, then Christmas. Two rules: the number of lights never changes, and parts that arrive later are wrapped in `<Backstage>`. Breaking either brings back freezes of 5–15 s.
 - Products on shelves: `<Instances>` per GLB; products without a real GLB render a labelled placeholder box.
 - Interaction: one `InteractionManager`; a center-screen raycast (crosshair) + max range picks exactly one target, shows one prompt, `E` triggers it.
-- **First-person**: pointer-lock mouse look (drei `PointerLockControls`), Rapier capsule with kinematic character controller, camera at eye height (~1.65 m), WASD + Shift run, head-bob subtle/optional, no player mesh needed (optional hands/cart model later). Esc releases pointer and opens UI; product panel/cart overlays pause input.
+- **First-person**: pointer-lock mouse look, own small solver (`collision.ts`, circle + trolley against boxes, no physics engine), eye height ~1.66 m, WASD + Shift run, touch sticks on phones. Esc releases the pointer; panels pause input.
+
+## Landing page
+- `features/home/MallWalk.tsx`: a film of the mall that follows the scroll. `film/player.ts` decodes frames ahead of the scroll (WebCodecs, `<video>` as fallback) while the file is still downloading, `film/glide.ts` smooths the motion. One still picture at first paint, the film loads after the visitor's first move; reduced motion and data saver get pictures only.
+- `BrandShop` / `ShopStage`: type a brand, see it on a real 3D shop. `PracticeWheel`: the club's wheel without points.
 
 ## Markets
-- Business based in Italy; sells to EU-27 (EUR, VAT-inclusive prices) and USA (USD, tax-exclusive). `src/lib/markets.ts`.
+- Seller based in France (`HOME_COUNTRY`); sells to EU-27 (EUR, VAT-inclusive prices) and USA (USD, tax-exclusive). `src/lib/markets.ts`.
 - Tax rates live in `tax_rates` (per country / US state) and must be confirmed by the accountant (EU OSS, US nexus). Stripe Tax is an alternative later.
 
 ## Commerce rules (enforced in lib/)

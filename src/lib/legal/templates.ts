@@ -79,7 +79,7 @@ Responsible for content: [NAME]`,
 WEGO SHIIIP is an online store based in [CITY, COUNTRY], run by [LEGAL COMPANY NAME]. Our motto is "Happy Family, Happy Animals": [ONE OR TWO SENTENCES IN YOUR OWN WORDS ABOUT WHY YOU STARTED THE SHOP AND WHO IT IS FOR].
 
 # Two ways to shop
-You can browse our catalog like any online store, or walk the aisles of our interactive 3D supermarket right in your browser, on a computer or a phone. Both show the same products, prices and stock, and share the same cart.
+You can browse our catalog like any online store, or walk through our interactive 3D store right in your browser, on a computer or a phone. Both show the same products, prices and stock, and share the same cart.
 
 # What we sell
 [DESCRIBE THE PRODUCT RANGE YOU REALLY STOCK, E.G. THE DEPARTMENTS IN THE CATALOG.]

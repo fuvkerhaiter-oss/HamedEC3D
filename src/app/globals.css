@@ -5,6 +5,8 @@
 
 /* Short viewports (phones in landscape): compact dialogs so primary actions stay on screen. */
 @custom-variant short (@media (max-height: 520px));
+/* Small upright phones. */
+@custom-variant tiny (@media (max-width: 480px) and (max-height: 680px));
 
 @theme {
   /* Brand palette: black, white, signal yellow, deep forest green. */
@@ -234,112 +236,190 @@ a, button, input, select, textarea, label, summary {
   background: #f0bb5c;
 }
 
-/* ---- 3D store: loading screen ---- */
+/* ---- 3D store: loading screen, the mall's front doors ---- */
+/* --open: 0 shut … 1 loaded. All that moves is transform or opacity, so it glides while the scene is being built. */
 .vsw-load {
-  transition: opacity 900ms ease-in, transform 1100ms cubic-bezier(0.55, 0, 0.75, 0.2);
-  transform-origin: 50% 62%;
+  --step: clamp(6.75rem, 17svh, 9.5rem);
+  --lintel: clamp(4.25rem, 12svh, 7rem);
+  --gold: #d8a850;
+  --stile: clamp(0.8rem, 2.2cqw, 2.1rem);
+  --kick: clamp(2.75rem, 11cqh, 6.5rem);
+  /* Wide screens get fixed windows left and right of the doors. */
+  --doors: min(100cqw, 142cqh);
+  container-type: size;
+  transition: opacity 700ms ease-in 1050ms, transform 1700ms cubic-bezier(0.6, 0, 0.75, 0.35);
+  transform-origin: 50% 48%;
 }
-/* Exit: the camera "walks through" the doors while the screen fades. */
-.vsw-load-leaving {
-  opacity: 0;
-  transform: scale(1.12);
+@media (max-height: 520px) {
+  .vsw-load { --step: 4.75rem; --lintel: 3.2rem; }
 }
 .vsw-load-bg {
-  transform-origin: 50% 62%; /* the entrance doors */
-  animation:
-    vsw-kenburns 22s cubic-bezier(0.25, 0.1, 0.25, 1) forwards,
-    vsw-bg-in 1.4s ease-out both;
-}
-.vsw-load-resumed .vsw-load-bg {
-  animation-name: vsw-kenburns, none;
+  transform-origin: 50% 46%;
+  animation: vsw-kenburns 24s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
 }
 @keyframes vsw-kenburns {
-  from { transform: scale(1.03); }
-  to { transform: scale(1.16); }
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
 }
-@keyframes vsw-bg-in {
-  from { opacity: 0; filter: blur(12px) saturate(0.6); }
-  to { opacity: 1; filter: none; }
-}
-
-.vsw-load-sweep::before {
-  content: "";
+.vsw-doorway {
   position: absolute;
-  inset: -20% -60%;
-  background: linear-gradient(105deg, transparent 40%, rgb(255 236 200 / 0.22) 50%, transparent 60%);
-  mix-blend-mode: screen;
-  transform: translateX(-60%);
-  animation: vsw-sweep 7s ease-in-out 1.2s infinite;
+  inset: var(--lintel) 0 var(--step);
+  perspective: 165cqh;
+  perspective-origin: 50% 52%;
 }
-@keyframes vsw-sweep {
-  0% { transform: translateX(-60%); }
-  45%, 100% { transform: translateX(60%); }
-}
-
-.vsw-speck {
+.vsw-leaf {
   position: absolute;
-  bottom: -24px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgb(255 222 150 / 0.95), rgb(229 169 61 / 0) 70%);
-  filter: blur(0.5px);
-  opacity: 0;
-  animation: vsw-rise linear infinite;
+  inset-block: 0;
+  overflow: hidden;
 }
-@keyframes vsw-rise {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  15% { opacity: 0.85; }
-  50% { transform: translate3d(18px, -50vh, 0); }
-  85% { opacity: 0.6; }
-  100% { transform: translate3d(-12px, -105vh, 0); opacity: 0; }
+.vsw-leaf-left,
+.vsw-leaf-right {
+  width: calc(var(--doors) / 2);
+  transition: transform 1200ms cubic-bezier(0.3, 0.05, 0.2, 1);
 }
-
-.vsw-load-card {
-  animation: vsw-card-in 800ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both;
+.vsw-leaf-left {
+  right: 50%;
+  transform-origin: 0 50%;
+  transform: rotateY(calc(var(--open) * 58deg));
 }
-.vsw-load-resumed .vsw-load-card {
-  animation: none;
+.vsw-leaf-right {
+  left: 50%;
+  transform-origin: 100% 50%;
+  transform: rotateY(calc(var(--open) * -58deg));
 }
-@keyframes vsw-card-in {
-  from { opacity: 0; transform: translateY(24px) scale(0.98); }
-  to { opacity: 1; transform: none; }
-}
-
-.vsw-dots span {
-  animation: vsw-dot 1.4s ease-in-out infinite;
-}
-.vsw-dots span:nth-child(2) { animation-delay: 0.2s; }
-.vsw-dots span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes vsw-dot {
-  0%, 80%, 100% { opacity: 0.2; }
-  40% { opacity: 1; }
-}
-
-.vsw-bar,
-.vsw-bar-indeterminate {
-  background: linear-gradient(90deg, #c98b22, var(--color-amber) 55%, #ffd88a);
-  box-shadow: 0 0 12px rgb(229 169 61 / 0.7);
-}
-.vsw-bar::after {
-  content: "";
+.vsw-leaf-start { left: 0; width: calc(50% - var(--doors) / 2); }
+.vsw-leaf-end { right: 0; width: calc(50% - var(--doors) / 2); }
+/* Solid emerald frame around the pane, a gold bead where they meet. */
+.vsw-frame {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
-  background-size: 40% 100%;
-  background-repeat: no-repeat;
-  animation: vsw-shimmer 1.6s ease-in-out infinite;
+  border: var(--stile) solid;
+  border-bottom-width: var(--kick);
+  border-image: linear-gradient(180deg, #1c5b44, #103a2a 55%, #0a2519) 1;
+
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
 }
-@keyframes vsw-shimmer {
-  from { background-position: -60% 0; }
-  to { background-position: 160% 0; }
+.vsw-frame::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), inset 0 0 18px rgb(0 0 0 / 0.35);
 }
-.vsw-bar-indeterminate {
-  animation: vsw-indeterminate 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+.vsw-glass {
+  position: absolute;
+  inset: var(--stile) var(--stile) var(--kick);
+  background:
+    linear-gradient(112deg, transparent 18%, rgb(255 255 255 / 0.3) 24%, rgb(255 255 255 / 0.1) 34%, transparent 34.5%, transparent 41%, rgb(255 255 255 / 0.16) 41.5%, transparent 50%),
+    linear-gradient(180deg, transparent calc(24% - 1.5px), var(--gold) calc(24% - 1.5px) calc(24% + 1.5px), transparent calc(24% + 1.5px)),
+    linear-gradient(180deg, rgb(12 42 29 / 0.24), rgb(255 226 160 / 0.16));
 }
-@keyframes vsw-indeterminate {
-  from { left: -35%; }
-  to { left: 100%; }
+.vsw-emblem {
+  --r: clamp(2.6rem, 11cqh, 5.75rem);
+  position: absolute;
+  top: calc(50% - var(--r));
+  width: var(--r);
+  height: calc(var(--r) * 2);
+  overflow: hidden;
 }
+.vsw-leaf-left .vsw-emblem { right: 0; }
+.vsw-leaf-right .vsw-emblem { left: 0; }
+.vsw-emblem > span {
+  position: absolute;
+  left: 0;
+  display: grid;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  place-items: center;
+  border: 4px solid var(--gold);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #1f6a4e, #0c2c1f 72%);
+  box-shadow: inset 0 0 0 5px #0b2619, inset 0 0 0 6px var(--gold);
+  color: #f3c768;
+}
+.vsw-leaf-right .vsw-emblem > span { left: calc(var(--r) * -1); }
+/* Warm light through the gap between the doors. */
+.vsw-doorlight {
+  position: absolute;
+  inset: 0 calc(50% - 2px);
+  background: #fff0c4;
+  box-shadow: 0 0 26px 7px rgb(255 214 120 / 0.85), 0 0 90px 26px rgb(255 206 110 / 0.35);
+  opacity: calc(1 - var(--open) * 5);
+  animation: vsw-doorlight 2.2s ease-in-out infinite alternate;
+}
+@keyframes vsw-doorlight {
+  from { transform: scaleX(0.6); }
+  to { transform: scaleX(1.5); }
+}
+.vsw-lintel,
+.vsw-step {
+  position: absolute;
+  inset-inline: 0;
+  background: linear-gradient(180deg, #174a37, #0b2619);
+  transition: transform 900ms cubic-bezier(0.6, 0, 0.8, 0.3) 150ms;
+}
+.vsw-lintel {
+  top: 0;
+  display: grid;
+  height: var(--lintel);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  border-bottom: 4px solid var(--gold);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+.vsw-lintel-logo {
+  width: auto;
+  height: calc(var(--lintel) * 1.36);
+  margin-block: calc(var(--lintel) * -0.02) calc(var(--lintel) * -0.3);
+  align-self: start;
+  padding-top: calc(var(--lintel) * 0.08);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45));
+}
+.vsw-step {
+  bottom: 0;
+  height: var(--step);
+  box-shadow: 0 -12px 34px rgb(0 0 0 / 0.4);
+}
+.vsw-goldline {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  overflow: hidden;
+  background: #5d4a22;
+}
+.vsw-goldline > div {
+  height: 100%;
+  background: linear-gradient(90deg, #d8a850, #f7c416 70%, #fff1b8);
+}
+.vsw-goldline-fill {
+  transform: scaleX(var(--open));
+  transform-origin: 0 50%;
+  transition: transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.vsw-goldline-wait {
+  width: 30%;
+  animation: vsw-goldline-wait 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes vsw-goldline-wait {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(334%); }
+}
+.vsw-wait-paw {
+  animation: vsw-wait-paw 0.9s ease-in-out infinite alternate;
+}
+@keyframes vsw-wait-paw {
+  from { transform: rotate(-9deg); opacity: 0.55; }
+  to { transform: rotate(9deg); opacity: 1; }
+}
+/* Loaded: the doors swing all the way, the frame makes room, the visitor walks through. */
+.vsw-load-leaving {
+  opacity: 0;
+  transform: scale(1.22);
+}
+.vsw-load-leaving .vsw-leaf-left { transform: rotateY(86deg); }
+.vsw-load-leaving .vsw-leaf-right { transform: rotateY(-86deg); }
+.vsw-load-leaving .vsw-lintel { transform: translateY(-150%); }
+.vsw-load-leaving .vsw-step { transform: translateY(110%); }
 
 .vsw-tip {
   animation: vsw-tip-in 450ms ease-out both;
@@ -350,10 +430,12 @@ a, button, input, select, textarea, label, summary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vsw-speck,
-  .vsw-load-sweep { display: none; }
-  .vsw-load-bg { animation: none; }
-  .vsw-load-leaving { transform: none; }
+  .vsw-doorway { display: none; }
+  .vsw-load-bg,
+  .vsw-wait-paw,
+  .vsw-tip { animation: none; }
+  .vsw-load,
+  .vsw-load-leaving { transform: none; transition: opacity 300ms linear; }
 }
 
 /* ---- Home hero ---- */
@@ -470,4 +552,60 @@ a, button, input, select, textarea, label, summary {
 @keyframes vsw-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .vsw-cart-bob, .vsw-cart-wiggle, .vsw-cart-pop, .vsw-cart-roll, .vsw-shimmer { animation: none; }
+}
+
+/* ---- Landing page: walk through the mall (features/home/MallWalk) ----
+   Base = two still pictures below each other (no JavaScript, "reduce motion", data saver). With motion the stage
+   sticks while the page scrolls past, and the scenes take turns. */
+.walk-stage { height: 200svh; min-height: 76rem; }
+.walk-stage > .walk-gate { bottom: 50%; }
+.walk-stage > .walk-words { bottom: 50%; }
+.walk-stage > .walk-roof { top: 50%; }
+.walk-plaque, .walk-route, .walk-hint { display: none; }
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .walk:not([data-plain]) {
+    height: 620svh;
+    & .walk-stage { position: sticky; top: 0; height: 100svh; min-height: 0; }
+    & .walk-gate, & .walk-words { bottom: 0; }
+    & .walk-roof { top: 0; visibility: hidden; opacity: 0; transition: opacity 350ms, visibility 0s 350ms; }
+    & .walk-words { transition: opacity 350ms, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
+    & .walk-hint { display: flex; }
+    & .walk-paw { animation: walk-paw 1.6s ease-in-out infinite; }
+    & .walk-plaque { display: block; visibility: hidden; opacity: 0; transform: translateY(2.5rem) rotate(-1.5deg); transition: opacity 260ms, transform 600ms cubic-bezier(0.2, 1.3, 0.4, 1), visibility 0s 260ms; }
+    & .walk-route { display: block; opacity: 0; visibility: hidden; transition: opacity 300ms, visibility 0s 300ms; }
+  }
+  .walk:not([data-plain]):not([data-scene="gate"]) .walk-words { opacity: 0; transform: translateY(-2rem); visibility: hidden; transition: opacity 250ms, transform 400ms, visibility 0s 400ms; }
+  .walk:not([data-plain])[data-scene="hall"] .walk-plaque[data-on="hall"],
+  .walk:not([data-plain])[data-scene="avenue"] .walk-plaque[data-on="avenue"],
+  .walk:not([data-plain])[data-scene="fountain"] .walk-plaque[data-on="fountain"] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .walk:not([data-plain]):is([data-scene="hall"], [data-scene="avenue"], [data-scene="fountain"], [data-scene="between"]) .walk-route { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .walk:not([data-plain])[data-scene="roof"] .walk-roof { opacity: 1; visibility: visible; transition-delay: 0s; }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .walk:not([data-plain]) { height: 500svh; }
+  .walk:not([data-plain]) .walk-route { display: none; }
+}
+@media (max-height: 520px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .walk:not([data-plain]) .walk-route { display: none; }
+}
+@keyframes walk-paw {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(5px) rotate(8deg); }
+}
+/* The live shop's marble floor fades into the section. */
+.shop-stage {
+  -webkit-mask: linear-gradient(#000 84%, #0000), linear-gradient(90deg, #0000, #000 7% 93%, #0000);
+  mask: linear-gradient(#000 84%, #0000), linear-gradient(90deg, #0000, #000 7% 93%, #0000);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+/* Rewards on the landing page: red velvet curtain and paper tickets with punched ends. */
+.prize-booth {
+  background:
+    radial-gradient(120% 90% at 28% 40%, rgb(255 150 90 / 0.3), transparent 60%),
+    repeating-linear-gradient(90deg, #6d100e 0, #8f1b16 2.2rem, #a3231c 3.1rem, #7a1411 4.6rem, #6d100e 5.4rem);
+}
+.prize-ticket {
+  -webkit-mask: radial-gradient(circle 0.7rem at 0 50%, #0000 98%, #000) 0 / 51% 100% no-repeat, radial-gradient(circle 0.7rem at 100% 50%, #0000 98%, #000) 100% / 51% 100% no-repeat;
+  mask: radial-gradient(circle 0.7rem at 0 50%, #0000 98%, #000) 0 / 51% 100% no-repeat, radial-gradient(circle 0.7rem at 100% 50%, #0000 98%, #000) 100% / 51% 100% no-repeat;
 }

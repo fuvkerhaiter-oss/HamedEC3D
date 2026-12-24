@@ -25,7 +25,7 @@ export async function loadCatalogSql(db: Db, supabaseUrl: string, variantIds?: r
                                         from public.variant_prices vp where vp.variant_id = v.id), '[]'::json),
           'inventory', (select json_build_object('quantity', i.quantity, 'reserved', i.reserved) from public.inventory i where i.variant_id = v.id)))
         from public.product_variants v where v.product_id = p.id), '[]'::json),
-      'product_3d_assets', coalesce((select json_agg(json_build_object('storage_path', a.storage_path, 'height_m', a.height_m, 'is_primary', a.is_primary))
+      'product_3d_assets', coalesce((select json_agg(json_build_object('storage_path', a.storage_path, 'height_m', a.height_m, 'triangle_count', a.triangle_count, 'is_primary', a.is_primary))
                                       from public.product_3d_assets a where a.product_id = p.id), '[]'::json),
       'product_images', coalesce((select json_agg(json_build_object('storage_path', im.storage_path, 'alt', im.alt, 'sort_order', im.sort_order,
                                      'bucket', im.bucket, 'is_primary', im.is_primary, 'width', im.width, 'height', im.height))

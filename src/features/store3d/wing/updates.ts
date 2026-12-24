@@ -1,37 +1,40 @@
 /**
- * Content of the "What's new / Coming soon" 3D board at the chained-off wing. Edit freely: "new" lists features
- * that are live in the store today; "soon" is the owner's roadmap (plans, not promises — keep wording honest).
+ * Content of the updates display in the entrance hall (UpdatesBoard). Everything on it works in the store today: only
+ * list something here once shoppers can really use it.
  */
 export interface UpdateItem {
   title: string;
   text: string;
 }
 
-export const UPDATES: { new: UpdateItem[]; soon: UpdateItem[] } = {
-  new: [
-    { title: "Shop together", text: "See other shoppers walk and fill their trolleys live." },
-    { title: "Photo slideshows", text: "Product popups flip through every photo." },
-    { title: "Voice in rooms", text: "Press V to talk with shoppers in your room." },
-    { title: "EUR & USD prices", text: "Switch market for prices in your currency." },
+/** Shown instead of PHOTOS as soon as at least one product has its real 3D model. */
+export const PRODUCTS_3D: UpdateItem = { title: "Products in 3D", text: "Turn a product around before you buy it." };
+export const PHOTOS: UpdateItem = { title: "Every photo in store", text: "Aim at a product to flip through its photos." };
+
+/** Main screen, two columns. */
+export const UPDATES: { fresh: UpdateItem[]; more: UpdateItem[] } = {
+  fresh: [
+    { title: "The mall", text: "40 shops on two avenues, a fountain and a pet park." },
+    { title: "Mall map", text: "Pin any shop and follow the way on the floor." },
+    { title: "Customer accounts", text: "Your orders and addresses in one place." },
+    PHOTOS,
   ],
-  soon: [
-    { title: "This new wing", text: "More aisles and departments open here." },
-    { title: "Customer accounts", text: "Sign in, save addresses, see every order." },
-    { title: "Real 3D products", text: "Inspect true-to-life models from every angle." },
+  more: [
+    { title: "Shop together", text: "See other shoppers walk and fill their trolleys." },
+    { title: "Voice in rooms", text: "Talk with the shoppers in your room." },
+    { title: "Rent a shop", text: "Brands open their own shop and sell in it." },
+    { title: "EUR & USD prices", text: "Switch market for prices in your currency." },
   ],
 };
 
-/** Minimal gold icon drawn for each "On the way" feature (see UpdatesBoard). */
+/** Minimal gold icon drawn for each club feature (see UpdatesBoard). */
 export type UpdateIcon = "levels" | "points" | "promo" | "coupon" | "gift";
 
-/**
- * "On the way": the rewards season shown on the board's left wing. Announcements only; none of this is built yet,
- * so wording stays "on the way" (no dates, no amounts).
- */
-export const ON_THE_WAY: (UpdateItem & { icon: UpdateIcon })[] = [
-  { icon: "levels", title: "Levels & Progression", text: "Level up every time you shop, explore and play." },
-  { icon: "points", title: "Loyalty Points & Rewards", text: "Earn points on every order. Unlock exclusive perks." },
-  { icon: "promo", title: "Exclusive Promotions", text: "Members-only drops, seasonal deals, flash prices." },
-  { icon: "coupon", title: "Coupons & Discount Codes", text: "Personal coupons and secret codes that save more." },
-  { icon: "gift", title: "Giveaways & Special Events", text: "Live events, competitions and prizes up for grabs." },
+/** Left screen: the rewards club (features/club). Aiming at the display opens it. */
+export const CLUB_FEATURES: (UpdateItem & { icon: UpdateIcon })[] = [
+  { icon: "levels", title: "Levels", text: "Move up as you shop, explore and play." },
+  { icon: "points", title: "Points on every order", text: "Trade them for money off your next one." },
+  { icon: "promo", title: "Member deals", text: "Offers that only club members can use." },
+  { icon: "coupon", title: "Vouchers and codes", text: "Your own codes, ready at checkout." },
+  { icon: "gift", title: "Giveaways and events", text: "Free entry for members. See what's on." },
 ];

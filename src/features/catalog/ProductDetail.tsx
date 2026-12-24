@@ -12,6 +12,7 @@ import { OrderingNotice } from "@/features/checkout/OrderingNotice";
 import { formatDeliveryRange, type DeliveryRange } from "@/lib/shipping/summary";
 import Link from "next/link";
 import { ImageZoom } from "./ImageZoom";
+import { ModelButton, ModelViewer } from "@/features/model-viewer/ModelButton";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
 
@@ -29,6 +30,7 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
   const marketId = useCart((s) => s.market);
   const market = MARKETS[marketId];
   const [zoom, setZoom] = useState(false);
+  const [in3d, setIn3d] = useState(false);
   const range = delivery?.[marketId === "US" ? "US" : "EU"] ?? null;
   const add = useCart((s) => s.add);
   const openCart = useCart((s) => s.setOpen);
@@ -62,7 +64,9 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
     <div className="grid gap-10 lg:grid-cols-2">
       <div>
         <div className="relative aspect-square overflow-hidden rounded-3xl bg-sand ring-1 ring-line">
-          {current ? (
+          {in3d && product.asset.glbUrl ? (
+            <ModelViewer url={product.asset.glbUrl} name={product.name} />
+          ) : current ? (
             <button type="button" onClick={() => setZoom(true)} aria-label={`Zoom photo: ${current.alt || product.name}`} className="absolute inset-0 cursor-zoom-in">
               <Image key={current.url} src={current.url} unoptimized={!canOptimize(current.url)} alt={current.alt || product.name} fill priority sizes="(min-width: 1200px) 580px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
             </button>
@@ -73,8 +77,9 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
             </div>
           )}
           {product.isMock && <span className="eyebrow absolute left-3 top-3 rounded-md bg-ink/85 px-2 py-1 !text-[9px] text-cream">Sample product</span>}
+          {product.asset.glbUrl && <ModelButton on={in3d} onClick={() => setIn3d((v) => !v)} className="absolute right-3 top-3" />}
         </div>
-        {gallery.length > 1 && (
+        {gallery.length > 1 && !in3d && (
           <ul className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Product photos">
             {gallery.map((g, i) => (
               <li key={g.url}>

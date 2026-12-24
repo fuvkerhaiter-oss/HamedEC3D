@@ -15,14 +15,12 @@ export interface AssetLicence {
 }
 
 export const ASSET_LICENCES: readonly AssetLicence[] = [
-  { file: "public/models/env/supermarket.opt.glb", confirmed: false, inUse: true },
   { file: "public/models/props/trolley.opt.glb", confirmed: false, inUse: true },
-  { file: "(LPG_Lite.glb, mini_market.glb — not served)", confirmed: false, inUse: false },
-  { file: "public/models/props/chain.opt.glb", confirmed: false, inUse: true },
+  { file: "(supermarket, chain, string lights, LPG_Lite.glb, mini_market.glb — not served)", confirmed: false, inUse: false },
   { file: "public/models/xmas/*.opt.glb", confirmed: false, inUse: true },
   { file: "public/audio/store-music.mp3", confirmed: false, inUse: true },
   { file: "public/audio/xmas/christmas-song.mp3", confirmed: false, inUse: true },
-  { file: "Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font)", confirmed: true, inUse: true },
+  { file: "Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font; public/fonts/bricolage-*.woff)", confirmed: true, inUse: true },
 ];
 
 export const XMAS_SONG_FILE = "public/audio/xmas/christmas-song.mp3";

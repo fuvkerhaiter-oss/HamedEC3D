@@ -8,7 +8,7 @@
  * Per-frame work (`stepBots`) allocates nothing; paths are (re)planned only when a bot picks a new goal.
  */
 import { resolve, step, type Motion, type Rect, type ShopperShape } from "../collision";
-import { GATE_X, PLAZA_PROPS } from "../env/extension";
+import { CLAW, DUCKY, LUCKY_WHEEL, STAGE } from "../env/hall";
 import type { EnvLayout } from "../env/types";
 import type { AvatarKind } from "../multiplayer/rooms";
 import { TROLLEY } from "../trolley/geometry";
@@ -271,16 +271,16 @@ function nearestFree(g: NavGrid, c0: number, r0: number): number {
 export interface Spot {
   x: number;
   z: number;
-  /** World yaw the bot's body turns to (shelf to look at / the chains to dance at). */
+  /** World yaw the bot's body turns to (what it looks or dances at). */
   faceYaw: number;
 }
 
 export interface BotWorld {
   grid: NavGrid;
   rects: readonly Rect[];
-  /** In an aisle next to a gondola: stop and stare at the products. */
+  /** In front of a shelf or an attraction: stop and stare. */
   shelfSpots: Spot[];
-  /** In front of the chained "COMING SOON" wing: party. */
+  /** Around the golden dog and at the lucky wheel: party. */
   danceSpots: Spot[];
 }
 
@@ -289,14 +289,12 @@ export const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
- * Bot world from the shopper's colliders. `extra` are bot-only no-go zones (the floating updates board in
- * front of the chains, which has no collider because it only opens for the real shopper).
+ * Bot world from the shopper's colliders: the entrance hall, up to the gate.
  */
 export function buildBotWorld(env: EnvLayout, rects: readonly Rect[], seed: [number, number]): BotWorld {
   const { min, max } = env.interior;
   const z0 = min[2], z1 = max[2];
-  const boardZone: Rect = { minX: GATE_X - 3.9, maxX: GATE_X + 0.2, minZ: z0, maxZ: z1 };
-  const all = [...rects, boardZone];
+  const all = [...rects];
   const grid = buildNavGrid({ minX: min[0], maxX: max[0], minZ: z0, maxZ: z1 }, all, seed);
   const shelfSpots: Spot[] = [];
   for (const run of env.runs) {
@@ -307,13 +305,16 @@ export function buildBotWorld(env: EnvLayout, rects: readonly Rect[], seed: [num
       }
     }
   }
-  // The main store's centre gondolas were replaced by the plaza: bots also stop to look at its attractions (centre
-  // island, claw machine, duck), from all around each one, facing it.
-  const { center, claw, ducky } = PLAZA_PROPS;
+  for (const f of env.faces) {
+    const s = Math.sign(f.normal[2]);
+    const z = f.frontEdge + s * 1.15;
+    for (let x = f.bays[0]![0] + 0.8; x <= f.bays.at(-1)![1] - 0.8; x += 1.6) if (isFree(grid, x, z)) shelfSpots.push({ x, z, faceYaw: yawOf(0, -s) });
+  }
+  // Bots also stop to look at the attractions, from all around each one, facing it.
   for (const p of [
-    { x: center.x, z: center.z, r: center.radius },
-    { x: claw.x, z: claw.z, r: Math.max(claw.halfX, claw.halfZ) },
-    { x: ducky.x, z: ducky.z, r: ducky.radius },
+    { x: STAGE.x, z: STAGE.z, r: STAGE.r },
+    { x: CLAW.x, z: CLAW.z, r: CLAW.half },
+    { x: DUCKY.x, z: DUCKY.z, r: DUCKY.radius },
   ]) {
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
@@ -322,9 +323,18 @@ export function buildBotWorld(env: EnvLayout, rects: readonly Rect[], seed: [num
       if (isFree(grid, x, z)) shelfSpots.push({ x, z, faceYaw: yawOf(p.x - x, p.z - z) });
     }
   }
+  // Party spots: around the golden dog and in front of the lucky wheel.
   const danceSpots: Spot[] = [];
-  const dx = boardZone.minX - 1.7; // trolley front stays clear of the board zone
-  for (let z = z0 + 1.5; z <= z1 - 1.5; z += 1.5) if (isFree(grid, dx, z)) danceSpots.push({ x: dx, z, faceYaw: yawOf(1, 0) });
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    const x = STAGE.x + Math.cos(a) * (STAGE.r + 1.5);
+    const z = STAGE.z + Math.sin(a) * (STAGE.r + 1.5);
+    if (isFree(grid, x, z)) danceSpots.push({ x, z, faceYaw: yawOf(STAGE.x - x, STAGE.z - z) });
+  }
+  for (const o of [-1.4, 0, 1.4]) {
+    const [x, z] = [LUCKY_WHEEL.x + o, LUCKY_WHEEL.z - 3.4];
+    if (isFree(grid, x, z)) danceSpots.push({ x, z, faceYaw: yawOf(0, 1) });
+  }
   return { grid, rects: all, shelfSpots, danceSpots };
 }
 
@@ -623,7 +633,7 @@ const SAY: Record<BotMode, readonly string[]> = {
   look: ["Hmm…", "Ooh, snacks!", "So many choices", "Price check…"],
   spin: ["Wheee!", "Spin to win!"],
   hop: ["Boing!", "Hop hop!"],
-  dance: ["COMING SOON!", "Open up!", "Party!"],
+  dance: ["Points!", "New rewards!", "Party!"],
   oops: ["Oops!", "Beep, sorry!", "My bad!"],
 };
 

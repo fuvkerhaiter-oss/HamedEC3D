@@ -1,32 +1,40 @@
 # Project Status
 
 Short, current state only. Full history (2026-11-20 → 29): `docs/history/PROJECT_STATUS_LOG_2026-11-20_to_11-29.md`.
-Old audits/reports: `docs/history/`. Current audit: `AUDIT_PRODUCTION_2026-11-29.md`. Launch brief: `docs/LAUNCH_BRIEF_2026-11-30.md`.
+Old audits/reports: `docs/history/`. Last full audit: `AUDIT_PRODUCTION_2026-11-29.md`. Launch brief: `docs/LAUNCH_BRIEF_2026-11-30.md`.
 
-## Current task (2026-12-19, uncommitted on `launch/fix-all`)
-Landing page, French seller and shop trials. Earlier phases 1–6 of the launch brief are in the commits of this branch.
-- **Home page** rebuilt: yellow hero with the corgi art, awning + `SignMaker` hook (type a brand → see it on a shop sign → booking form), live shop count, real 3D film (`public/video`, captured with Christmas/bots/HUD off), colour tiles.
-- **Shop trials** (`lib/rentals/trial.ts` rules, `trials.ts` logic, migration `20261218000001_rental_trials.sql`): 7 days free on monthly/yearly, card check by a temporary hold (50 / 250 EUR or USD, released, never captured), then a Stripe subscription. Tenant cancels on the rental page; cron sends the reminder and closes unpaid shops. Verified end to end against Stripe test mode.
-- **Legal**: French texts in `lib/legal/texts/fr.ts`, loaded as drafts from Admin → Website text. Open points in `docs/legal/fr/README.md`.
-- **Fixes found on the way**: /notify confirm button was always refused (Referrer-Policy), sign glow box in the 3D store, e2e never sends real email.
-- Checks: typecheck · lint 0/0 · unit 294 · integration 102 · e2e 36 passed (incl. perf budgets and axe).
+## Completed
+Live on `main` @ d86a148: 3D store, catalog, server-side pricing, Stripe Checkout + webhook (test mode), orders, dropshipping engine (mock supplier labelled), admin, legal gate, `/api/health`, rental shops.
 
-## Before going live (owner)
-1. The current Stripe account is Italian; the seller (Aymen Bensalem EI) is French. Stripe can't change an account's country: he opens a new French account and invites the team.
-2. New account: live keys in Vercel, webhook `/api/webhooks/stripe` with the events in DROPSHIPPING.md, `STRIPE_ALLOW_LIVE=true` after a test run.
-3. Kbis activity must cover online retail + renting shop space. SIRET, VAT status, email, phone, mediator for the legal texts.
-4. Apply the new migration to production before deploying.
+On `launch/fix-all`, last commit 2aaf373: French seller texts, 7-day shop trials (migration `20261218000001`).
 
-## Completed (live on `main` @ d86a148, see history log for detail)
-3D first-person store (desktop + touch), catalog with filters, server-side pricing, Stripe Checkout + webhook (test-mode tested), orders state machine, dropshipping engine (mock supplier labelled), admin (products, CSV import, shipping, legal pages, settings, rentals, visitors), legal gate, `/api/health`, rental shops, a11y (axe) e2e, SEO basics.
+On `launch/fix-all`, **not committed** (2026-12-24):
+- **Mall**: entrance hall with the balloon dog and cat, four wall shelves (W1–W4), Golden and Garden Avenue with 40 shops, three courts. Plans are data (`env/hall.ts`, `env/mall.ts`), all geometry is ours. The old supermarket building is retired (`assets-src/retired/`).
+- **Map**: whole mall, search, pin, "Show me the way" with arrows on the floor; links `/store?shop=…`, `?at=…`, `?map=1`.
+- **Landing page**: film of the mall that follows the scroll (`features/home/film`), brand hook on a real 3D shop, practice wheel.
+- **Loading screen**: the mall's front doors open with the real progress. Start-up rebuilt (`Backstage.tsx`): see "3D" in `ARCHITECTURE.md` before adding lights or late parts.
+- **Rewards club** (points, levels, vouchers, giveaways; migration `20261223000001`), **3D product models** (Admin → product → 3D model), rent-a-shop pages.
+- **Audit fixes**: France instead of Italy as home country, English legal templates for a French seller, one main landmark per page, keyboard-scrollable tables and shop plan, `/admin/launch` names missing database updates.
+- Checks on 2026-12-24: typecheck and lint clean, production build, unit 321, integration 117, e2e 37 passed / 2 skipped (`/pages/terms` is not in the test data; checked by hand with axe, 0 violations).
+- `npm run test:e2e` says "Postgres init script failed" when an interrupted run still holds port 54340: use `E2E_DB_PORT=54344`.
 
-## Known bugs / limitations
-- Production checkout closed: no real seller identity, no shipping zones (owner data).
-- Live Terms show the dummy VAT IT12345678901 / REA 1234567 (gate now refuses them; Phase 3 hides them).
-- Catalog: 1 product under "Household"; store aisles still supermarket-themed (Phase 4).
-- Desktop home 18.7 MB live (PNG fix not deployed; Phase 6 budgets).
-- Licences UNKNOWN for supermarket/trolley/Xmas models and store music (`ASSET_INVENTORY.md`).
-- Analytics, alert webhook, uptime monitor, admin MFA: not confirmed in production.
+## Current task
+Waiting for the owner: review, then commit, PR and deploy (order below).
+
+## Known bugs
+- Live site (checked 2026-12-24): checkout closed; Terms and Legal notice still show the invented VAT number IT12345678901. This version hides it; the real data has to be entered (Next steps 2).
+- First visit to the 3D store takes about 8–9 s on a fast computer (second visit about 4 s): the browser builds about 100 material programs. Real phones not measured, only emulated ones.
+- Product photos stand on boxes until real `.glb` models are uploaded.
+- Licences UNKNOWN: trolley, Christmas models, store music (`ASSET_INVENTORY.md`).
+- Safari and Firefox were not tested; the hero film has a `<video>` fallback for browsers without WebCodecs.
 
 ## Next steps
-Phases 3–12 of `docs/LAUNCH_BRIEF_2026-11-30.md`, then owner checklist in the final audit.
+Before going live, in this order (owner decisions marked ★):
+1. ★ French Stripe account (the current one is Italian and can't be moved): live keys, webhook `/api/webhooks/stripe` with all events listed in `INTEGRATION_GUIDE.md`, one test order, then `STRIPE_ALLOW_LIVE=true`.
+2. ★ Seller data in Admin → Settings (SIRET, VAT number or 293 B exemption, email, phone, mediator), Kbis must cover online retail and renting out shop space; a lawyer reviews the texts, then publish them.
+3. ★ Shipping zones and prices; real products with photos.
+4. Check production for bookings on shop-1…4: they moved to the avenues and are 10 × 16 m now (were 18 × 24 m).
+5. Backup, then apply `20261218000001_rental_trials.sql` and `20261223000001_rewards_club.sql` to production **before** deploying. `/admin/launch` shows the row "Database" green when done.
+6. ★ Licence proofs, or switch the assets off (`NEXT_PUBLIC_CHRISTMAS=off`; music and trolley need a replacement).
+7. ★ Giveaways: only France is preselected; other countries have their own formalities.
+8. Analytics domain, alert webhook, uptime monitor, admin two-factor, Supabase server key (needed to delete accounts completely).

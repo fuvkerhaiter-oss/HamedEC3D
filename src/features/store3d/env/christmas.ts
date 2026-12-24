@@ -1,11 +1,11 @@
 /**
- * Christmas decoration of the big store (wing/../xmas/ChristmasDecor renders it): a tree plaza in the new hall
- * (stylised tree on a snowy base with presents, Santa's sleigh, Santa, a snowman), a snowman greeting shoppers at the
- * entrance, wreaths on the gondola end caps, string lights over every aisle and across the hall, bunting on the walls,
- * stockings on the checkout, giant ornaments hanging from the ceiling, a "Merry Christmas" banner and falling snow.
+ * Christmas decoration of the entrance hall (../xmas/ChristmasDecor renders it): a big tree with presents on the way to
+ * the mall gate, Santa and a snowman greeting shoppers either side of the golden dog, the sleigh by the till, wreaths on
+ * the pilasters, strings of lights under the ledges and around the dome, giant ornaments, stockings on the counter, a
+ * Christmas screen on the wall and falling snow.
  *
  * Seasonal: on from 15 Nov to 7 Jan (local date), or forced with NEXT_PUBLIC_CHRISTMAS=on|off.
- * Pure data + math (no three.js), shared by the renderer, the collision setup (extension.ts) and unit tests.
+ * Pure data + math (no three.js), shared by the renderer, the collision setup (hall.ts) and unit tests.
  * Models: public/models/xmas/*.opt.glb (sources in assets-src/christmas/, see ASSET_INVENTORY.md).
  */
 import type { Box } from "./types";
@@ -29,18 +29,16 @@ export interface XmasProp {
   half: [number, number];
 }
 
-/**
- * Tree plaza against the south wall where the store opens into the new hall, between SHOP 03's door and the sleigh
- * (moved here on the owner's request, 2026-11-27); the hall stays open on its north side.
- */
-export const XMAS_TREE = { x: 15.0, z: -4.2, height: 3.5, radius: 2.2 } as const;
-export const XMAS_SLEIGH: XmasProp = { x: 18.8, z: -5.3, yaw: -Math.PI / 2, half: [0.9, 1.35] };
-/** Beside the sleigh's front, facing shoppers coming from the store and the hall (moved on the owner's request). */
-export const XMAS_SANTA: XmasProp = { x: 18.1, z: -3.4, yaw: -Math.PI / 2 + 0.5, half: [0.55, 0.55] };
+/** Against the left wall between the dog and the gate; two of the ficus trees make room for it (POTS in hall.ts). */
+export const XMAS_TREE = { x: 23.45, z: -6.05, height: 5, radius: 3.1 } as const;
+/** In front of the window beside the till. */
+export const XMAS_SLEIGH: XmasProp = { x: 1.95, z: -7.35, yaw: -Math.PI / 2 + 0.2, half: [0.9, 1.35] };
+/** Santa left and a snowman right of the way to the dog, both turned to the shopper who just walked in. */
+export const XMAS_SANTA: XmasProp = { x: 4.3, z: -3.7, yaw: -0.87, half: [0.55, 0.55] };
 export const XMAS_SNOWMEN: XmasProp[] = [
-  { x: 14.55, z: 6.0, yaw: -Math.PI / 2 - 0.5, half: [0.5, 0.5] },
-  // Entrance lobby, turned toward the shopper who just walked in.
-  { x: -7.75, z: -4.9, yaw: -0.35, half: [0.5, 0.5] },
+  { x: 4.3, z: 5.1, yaw: -2.27, half: [0.5, 0.5] },
+  // By the gate, seen from the avenue as well.
+  { x: 33.1, z: -5.7, yaw: -1.1, half: [0.5, 0.5] },
 ];
 
 /** Walk-blocking boxes (added to the store walls while the decoration is on). */
@@ -62,53 +60,50 @@ export function christmasColliders(): Box[] {
   ];
 }
 
-/** Gondola end caps (store x of the cap face, run centre z): a wreath stands on top of each, facing out. */
-export const XMAS_END_CAPS = {
-  faces: [
-    { x: -6.72, dir: -1 },
-    { x: 1.02, dir: 1 },
-    { x: 3.08, dir: -1 },
-    { x: 10.82, dir: 1 },
-  ],
-  z: [-3.2, 0.65, 4.2],
-  top: 2.42,
-} as const;
+// Walls of the entrance hall (HALL in ./hall.ts, which imports this file: tests/unit/christmas.test.ts keeps them equal).
+const WALLS = { x0: -4.5, bay: 4.3, bays: 9, south: -9.3, north: 10.7 } as const;
+const DOME = { x: 10.55, z: 0.7, ring: 6.6, columns: 8 } as const;
 
-/** String-light spans: from (x0,z0) to (x1,z1) at hook height y (the string sags ~1 m below it). */
+/** String-light spans: from (x0,z0) to (x1,z1) at hook height y (the string sags below it). */
 export interface LightSpan {
   from: [number, number];
   to: [number, number];
   y: number;
 }
-const AISLES_Z = [-5.0, -1.3, 2.45, 5.95];
 export const XMAS_LIGHT_SPANS: LightSpan[] = [
-  // Over every aisle, both halves of the store.
-  ...AISLES_Z.flatMap((z) => [
-    { from: [-6.4, z] as [number, number], to: [0.6, z] as [number, number], y: 4.5 },
-    { from: [3.4, z] as [number, number], to: [10.4, z] as [number, number], y: 4.5 },
-  ]),
-  // Across the cross aisle and the lobby.
-  { from: [-12.3, -1.3], to: [-6.9, -1.3], y: 4.5 },
-  // Across the new hall, wall to wall in two swags.
-  ...[15.2, 22.8].flatMap((x) => [
-    { from: [x, -6.5] as [number, number], to: [x, 0.7] as [number, number], y: 5.4 },
-    { from: [x, 0.7] as [number, number], to: [x, 7.9] as [number, number], y: 5.4 },
-  ]),
+  // Under the ledges, from pilaster to pilaster.
+  ...Array.from({ length: WALLS.bays }, (_, i) => WALLS.x0 + i * WALLS.bay).flatMap((x) =>
+    [WALLS.south + 0.62, WALLS.north - 0.62].map((z) => ({ from: [x, z] as [number, number], to: [x + WALLS.bay, z] as [number, number], y: 5.92 })),
+  ),
+  // From column to column around the dome.
+  ...Array.from({ length: DOME.columns }, (_, i) => {
+    const at = (k: number): [number, number] => {
+      const a = ((k + 0.5) / DOME.columns) * Math.PI * 2;
+      return [DOME.x + Math.cos(a) * DOME.ring, DOME.z + Math.sin(a) * DOME.ring];
+    };
+    return { from: at(i), to: at(i + 1), y: 8.3 };
+  }),
 ];
 
-/** Giant ornaments hanging from the ceiling (x, z, hang height of the ornament's top). */
+/** Giant ornaments hanging from the ceiling (x, z, height of the ornament's top). */
 export const XMAS_ORNAMENTS: [number, number, number][] = [
-  [-9.6, -3.6, 4.1],
-  [-9.0, 1.2, 3.8],
-  [2.05, -4.5, 4.0],
-  [2.05, 2.4, 4.0],
-  [2.05, 5.6, 3.8],
-  [12.4, -2.0, 3.9],
-  [12.4, 2.6, 3.6],
+  [1.95, -5.2, 6.7],
+  [1.95, 6.6, 6.3],
+  [19.15, -5.2, 6.4],
+  [23.45, 6.6, 6.8],
+  [29.9, -5.2, 6.7],
+  [32.0, 6.6, 6.2],
 ];
 
-/** "Merry Christmas" banner over the cross aisle, framed by the entrance aisle (faces −X, toward the spawn). */
-export const XMAS_BANNER = { x: 2.05, y: 3.6, z: -1.3 } as const;
+/** Christmas screen on the planted wall opposite the till: centre, and the way it faces. */
+export const XMAS_SCREEN = { x: 1.95, y: 2.75, z: WALLS.north - 0.3, yaw: Math.PI, width: 3.2 } as const;
 
-/** Wreaths hung on walls: x, y (bottom), z, yaw (0 = facing +Z). Above the entrance door, inside. */
-export const XMAS_WALL_WREATHS: [number, number, number, number][] = [[-9.95, 3.05, -6.66, 0]];
+/** Wreaths on the pilasters: x, y (bottom), z, yaw (0 = facing +Z). */
+export const XMAS_WALL_WREATHS: [number, number, number, number][] = Array.from({ length: WALLS.bays - 1 }, (_, i) => WALLS.x0 + (i + 1) * WALLS.bay).flatMap((x) => [
+  // Not over the mall's plan, which runs across the last two bays on that side.
+  ...(x > 29 ? [] : [[x, 3.7, WALLS.south + 0.36, 0] as [number, number, number, number]]),
+  [x, 3.7, WALLS.north - 0.36, Math.PI] as [number, number, number, number],
+]);
+
+/** Stockings on the front of the till. */
+export const XMAS_STOCKINGS = { x: 6.25, y: 0.32, z: -6.54, yaw: Math.PI / 2 } as const;

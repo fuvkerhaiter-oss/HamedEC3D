@@ -76,7 +76,7 @@ export function CartDrawer() {
             <div className="flex flex-col items-center px-4 py-14 text-center">
               <span aria-hidden className="grid h-16 w-16 place-items-center rounded-2xl bg-sand text-ink-soft"><ShoppingCart className="h-7 w-7" strokeWidth={1.75} /></span>
               <p className="mt-5 font-display text-xl">Your cart is empty</p>
-              <p className="mt-1.5 max-w-xs text-sm text-ink-soft">Browse the aisles or the catalog and add products to see them here.</p>
+              <p className="mt-1.5 max-w-xs text-sm text-ink-soft">Browse the store or the catalog and add products to see them here.</p>
               <Link href="/catalog" onClick={() => setOpen(false)} className="btn-dark mt-6 px-5 py-2.5 text-sm">
                 Shop pet products
               </Link>

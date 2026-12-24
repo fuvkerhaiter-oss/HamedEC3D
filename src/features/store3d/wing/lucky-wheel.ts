@@ -1,18 +1,13 @@
 /**
  * Lucky wheel math + the tiny bridge between input (E key / touch button via actions.ts) and the 3D wheel.
- * Pure module (no three.js), unit-tested. The spin is a just-for-fun draw in the visitor's own browser: it gives no
- * prize and stores nothing.
+ * Pure module (no three.js), unit-tested. Where the wheel stops is a just-for-fun draw in the visitor's own browser;
+ * the points a club member gets once a day are drawn by the server (lib/club/service.ts).
  */
 
 /** Most segments drawn on the wheel (beyond this the text gets too small to read). */
 export const MAX_WHEEL_SEGMENTS = 120;
 /** With no names yet, the wheel still shows this many decorative segments. */
 export const EMPTY_WHEEL_SEGMENTS = 16;
-/**
- * Spinning is switched off for now: the wheel stands behind a rope with a "COMING SOON" sign and can only be looked
- * at. Set to true to let shoppers spin it again (E / touch action button).
- */
-export const WHEEL_SPIN_ENABLED = false;
 
 /** Names shown on the wheel: trimmed, non-empty, at most MAX_WHEEL_SEGMENTS. */
 export function wheelNames(names: string[]): string[] {

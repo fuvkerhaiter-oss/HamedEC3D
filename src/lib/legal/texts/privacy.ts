@@ -1,5 +1,5 @@
 /**
- * Privacy Policy template (GDPR / Italian Privacy Code + US state privacy laws incl. CCPA/CPRA).
+ * Privacy Policy template (GDPR / French data protection act + US state privacy laws incl. CCPA/CPRA).
  * Written for how this store really works (Stripe, Supabase, Vercel, Resend, dropshipping suppliers,
  * peer-to-peer voice rooms). NOT legal advice: fill every [BRACKET], delete what does not apply, have a lawyer
  * review. CMS format: blank line = paragraph, "# " = heading, lines inside a paragraph keep their breaks.
@@ -51,6 +51,12 @@ Data: your email address and order number.
 Why: so you can follow your orders without creating an account. We send a secure, time-limited link to the email used for the order, and only to that email.
 Legal basis: contract (art. 6(1)(b)).
 
+Rewards club
+Data, only if you join: the date you joined and the club rules you accepted, your points with their reason (orders, places you discovered in the 3D store, lucky wheel), your level, your vouchers, and, if you enter a giveaway, your country of residence and whether you won.
+Why: to run the club you asked for: count your points and level, give you vouchers, draw and contact giveaway winners.
+Legal basis: performance of the club rules you accepted (art. 6(1)(b)). Your level only sets how many points you earn and which offers you see; it has no other effect on you.
+You can leave the club at any time on the Rewards page. Your points and their history are then deleted.
+
 Product reviews
 Data: the name or nickname you choose, your rating and your text, linked to your order.
 Why: to publish genuine reviews from real customers. We check reviews before publishing them, and we publish negative reviews as well as positive ones.
@@ -67,7 +73,7 @@ The "Who supported us from the beginning" wall
 We show a name and a country on the supporters wall in the 3D store only with the clear consent of that person (art. 6(1)(a)). You can ask us to remove your name at any time and we will do so promptly.
 
 Marketing emails
-We send newsletters or offers only if you choose to receive them (art. 6(1)(a)) [or, where the law allows it, to existing customers about similar products, with an easy way to say no in every email (Italian Privacy Code art. 130(4))]. Every marketing email has a one-click unsubscribe link. Order and shipping emails are not marketing and are always sent.
+We send newsletters or offers only if you choose to receive them (art. 6(1)(a)) [or, where the law allows it, to existing customers about similar products, with an easy way to say no in every email (art. L.34-5 of the French Post and Electronic Communications Code)]. Every marketing email has a one-click unsubscribe link. Order and shipping emails are not marketing and are always sent.
 
 Technical data and server logs
 Data: IP address, date and time, the page requested, browser type and error information.
@@ -85,7 +91,7 @@ Where necessary, we use the relevant data to establish, exercise or defend legal
 You are not obliged to give us your data, but without the data marked as required at checkout we cannot accept or deliver your order.
 
 # 3. Children
-Our store is not directed at children. You must be at least 18 years old, or the age of legal majority where you live, to place an order. We do not knowingly collect personal data from children under 16 (or under 14 in Italy, where national law sets that age for online services). If you believe a child has given us personal data, write to [PRIVACY EMAIL] and we will delete it.
+Our store is not directed at children. You must be at least 18 years old, or the age of legal majority where you live, to place an order. We do not knowingly collect personal data from children under 16 (or under 15 in France, where national law sets that age for online services). If you believe a child has given us personal data, write to [PRIVACY EMAIL] and we will delete it.
 
 # 4. Who receives your data
 We never sell your personal data. We share it only with the parties below, only as far as each of them needs it, and only under contracts that require them to protect it.
@@ -95,6 +101,7 @@ Service providers acting on our instructions (processors):
 • Database, file storage and real-time connections: [Supabase Inc.], USA (data stored in [REGION]).
 • Payments and fraud screening: [Stripe Payments Europe Ltd.], Ireland, and its affiliates. For some uses, such as fraud prevention and meeting its own legal duties, Stripe acts as an independent controller under its own privacy policy (stripe.com/privacy).
 • Transactional email: [Resend], USA.
+• Letter shapes in the 3D store: jsDelivr (a public file network). Only when a sign or a name uses letters our own font does not have, for example Greek or Arabic, your browser fetches them there, which shows jsDelivr your IP address.
 
 Order fulfilment partners:
 • Our partner suppliers and marketplace platforms that prepare and ship your products (for example [AliExpress / NAMES]). They receive only what is needed to ship your order: your name, delivery address, phone number and the items ordered. Some of them are located outside the European Union, including in [China].
@@ -114,8 +121,9 @@ You can ask us for a copy of the safeguards used for a transfer at [PRIVACY EMAI
 
 # 6. How long we keep your data
 We keep data only as long as we need it, then delete or anonymise it.
-• Orders, invoices and payment records: [10] years from the end of the year of the order, as required by Italian tax and accounting law.
+• Orders, invoices and payment records: [10] years from the end of the year of the order, as required by French accounting law (art. L.123-22 of the Commercial Code).
 • Customer-service messages: [2] years after the matter is closed, or longer if needed for an open warranty or legal claim.
+• Rewards club: until you leave the club or delete your account. Giveaway entries: 6 months after the draw; the winners' names stay with our accounting records.
 • Reviews and supporter-wall entries: until you ask us to remove them or we stop showing them.
 • Marketing consent and the list of people who unsubscribed: until you withdraw consent, then only your email on a "do not contact" list so we respect your choice.
 • Server and security logs: [30] days, unless needed to investigate an attack.
@@ -139,7 +147,7 @@ You have the right to:
 
 To use your rights, write to [PRIVACY EMAIL]. We answer within one month (extendable by two months for complex requests, in which case we tell you why). It is free. We may ask you to confirm your identity, for example by writing from the email used for your order, so that nobody else can get your data.
 
-You also have the right to complain to a data protection authority. In Italy this is the Garante per la protezione dei dati personali (www.garanteprivacy.it). You can also complain to the authority of the EU country where you live or work. We would appreciate the chance to solve the problem first.
+You also have the right to complain to a data protection authority. In France this is the CNIL (www.cnil.fr). You can also complain to the authority of the EU country where you live or work. We would appreciate the chance to solve the problem first.
 
 # 9. Additional information for United States residents
 This section applies to residents of US states with consumer privacy laws, including California (CCPA as amended by the CPRA), Virginia, Colorado, Connecticut, Utah, Texas, Oregon and others, to the extent those laws apply to us.

@@ -9,7 +9,7 @@ import {
   volumeScale,
   xmasSpeakerPositions,
 } from "../../src/features/store3d/xmas/hall-audio";
-import { STORE_ENV } from "../../src/features/store3d/env/supermarket";
+import { STORE_ENV } from "../../src/features/store3d/env/hall";
 
 test("christmas music: one speaker per store corner, high up under the ceiling", () => {
   const { min, max } = STORE_ENV.interior;

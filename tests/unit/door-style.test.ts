@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_DOOR_STYLE, DOOR_EFFECTS, DoorStyleInput, doorLightLevel, doorStyleFrom, rainbowHue } from "../../src/lib/rentals/door-style";
-import { doorLightSegments } from "../../src/features/store3d/wing/ShopDoorLights";
 import { toPublicShops } from "../../src/lib/rentals/public";
-import { SHOP_DOOR } from "../../src/features/store3d/env/shops";
 
 test("door style input: colours, effect and brightness are validated", () => {
   assert.deepEqual(DoorStyleInput.parse({ frame: "#AABBCC", light: " #ff2d7a ", effect: "chase", level: "40" }), { frame: "#aabbcc", light: "#ff2d7a", effect: "chase", level: 40 });
@@ -33,17 +31,6 @@ test("light levels stay within 0–1; off is dark, steady is full, breathe and c
   assert.notEqual(doorLightLevel("chase", 0, 0.1), doorLightLevel("chase", 0.5, 0.1));
   const h = rainbowHue(-3, 1.7);
   assert.ok(h >= 0 && h < 1);
-});
-
-test("door light points cover the whole loop and sit on the door front, not inside the shop", () => {
-  const segs = doorLightSegments(SHOP_DOOR.width, SHOP_DOOR.height, 0.2);
-  assert.ok(segs.length > 60 && segs.length < 400, `${segs.length} points`);
-  const us = segs.map((s) => s.u);
-  assert.ok(Math.min(...us) < 0.02 && Math.max(...us) > 0.98);
-  for (const s of segs) {
-    assert.ok(s.p[2] > 0, "in front of the wall");
-    assert.ok(s.p[1] >= 0 && s.s.every((v) => v > 0));
-  }
 });
 
 test("public shops carry the tenant's door only while rented", () => {

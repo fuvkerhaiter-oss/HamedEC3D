@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, fmtDate, fmtMoney, Notice, PageHeader, Stat, TestBadge } from "@/features/admin/ui";
-import { fmtPrice } from "@/features/rentals/format";
+import { fmtPrice, shopWhere } from "@/features/rentals/format";
 import { SHOP_UNITS } from "@/features/store3d/env/shops";
 import { requirePage } from "@/lib/admin/guard";
 import { getSql } from "@/lib/db/client";
@@ -103,7 +103,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
               <label className="block text-sm">Shop
                 <select name="shopId" required className="admin-input mt-1" defaultValue="">
                   <option value="" disabled>Pick a free shop…</option>
-                  {SHOP_UNITS.filter((u) => shops.find((s) => s.id === u.id)?.state === "available").map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
+                  {SHOP_UNITS.filter((u) => shops.find((s) => s.id === u.id)?.state === "available").map((u) => <option key={u.id} value={u.id}>{u.label} · {shopWhere(u)}</option>)}
                 </select>
               </label>
               <label className="block text-sm">Email of the renter
@@ -200,7 +200,7 @@ export default async function RentalsPage({ searchParams }: { searchParams: Prom
                           <input type="hidden" name="id" value={l.id} />
                           <select name="shopId" className="admin-input w-auto" aria-label="Move to shop" defaultValue="">
                             <option value="" disabled>Move to…</option>
-                            {SHOP_UNITS.filter((u) => shops.find((s) => s.id === u.id)?.state === "available").map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
+                            {SHOP_UNITS.filter((u) => shops.find((s) => s.id === u.id)?.state === "available").map((u) => <option key={u.id} value={u.id}>{u.label} · {shopWhere(u)}</option>)}
                           </select>
                         </ActionForm>
                         <ActionForm action={leaseActivateAction} submitLabel="Activate now" inline>

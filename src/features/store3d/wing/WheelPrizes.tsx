@@ -3,13 +3,15 @@
 /**
  * Decoration under the lucky wheel (wheel-local coordinates: +z = in front of the wheel face): two plinths with
  * plain, unbranded gift boxes built from primitives (original geometry, no third-party models or trademarks).
- * The wheel gives no prize (see lucky-wheel.ts), so nothing here names or depicts a real product.
+ * The wheel gives points, not things (see lucky-wheel.ts), so nothing here names or depicts a real product.
  * Earlier versions showed branded console/game models; they were removed for IP reasons (see ASSET_INVENTORY.md).
  */
 import * as THREE from "three";
-import { Text, RoundedBox } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
+import { Text } from "../Text";
+import { useClub } from "@/features/club/club-store";
 
-const PLINTH_H = 0.3; // tall enough that the boxes show above the "coming soon" sign
+const PLINTH_H = 0.3;
 const LABEL = "#f3e3b8";
 
 function Plinth({ w, d, gold }: { w: number; d: number; gold: THREE.Material }) {
@@ -60,17 +62,18 @@ function GiftBox({ size, color, ribbon, position, rotationY = 0 }: { size: [numb
 }
 
 export function WheelPrizes({ gold }: { gold: THREE.Material }) {
+  const points = useClub((s) => !!s.data?.program.enabled && s.data.program.spinMax > 0);
   return (
     <group>
       <group position={[-0.92, 0, 0.6]} rotation-y={0.22}>
         <Plinth w={0.86} d={0.5} gold={gold} />
-        <PlinthLabel text="COMING SOON" z={0.25} />
+        <PlinthLabel text={points ? "WIN POINTS EVERY DAY" : "SPIN THE WHEEL"} z={0.25} />
         <GiftBox size={[0.34, 0.26, 0.3]} color="#1f6f4a" ribbon={gold} position={[-0.17, PLINTH_H, -0.02]} rotationY={-0.3} />
         <GiftBox size={[0.22, 0.18, 0.22]} color="#c8102e" ribbon={gold} position={[0.25, PLINTH_H, 0.04]} rotationY={0.4} />
       </group>
       <group position={[0.92, 0, 0.6]} rotation-y={-0.22}>
         <Plinth w={0.5} d={0.4} gold={gold} />
-        <PlinthLabel text="COMING SOON" z={0.2} />
+        <PlinthLabel text="PRESS TO SPIN" z={0.2} />
         <GiftBox size={[0.26, 0.22, 0.24]} color="#f2b705" ribbon={gold} position={[0, PLINTH_H, 0]} rotationY={0.15} />
       </group>
     </group>

@@ -20,7 +20,7 @@ export default async function AboutPage() {
   const [{ business }, pages] = await Promise.all([getStorefrontSettings(), listPublishedPages()]);
   const legal = pages.filter((p) => ["terms", "privacy", "returns", "shipping", "legal-notice", "about"].includes(p.slug));
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 py-12">
+    <div className="mx-auto w-full max-w-4xl px-5 py-12">
       <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "About us", path: "/about" }]} className="mb-6" />
       <p className="eyebrow text-brand">Happy Family, Happy Animals</p>
       <h1 className="mt-2 font-display text-5xl leading-none">About WEGO SHIIIP</h1>
@@ -48,6 +48,6 @@ export default async function AboutPage() {
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

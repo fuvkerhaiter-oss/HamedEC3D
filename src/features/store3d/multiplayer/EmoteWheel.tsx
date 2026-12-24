@@ -109,8 +109,11 @@ export function EmoteWheel() {
   const [open, setOpen] = useState(false);
   const myEmote = useNet((s) => s.myEmote);
   const stage = useStoreUi((s) => s.stage);
+  const walking = useStoreUi((s) => s.locked);
+  const touch = useStoreUi((s) => s.touchMode);
 
-  if (stage !== "play") return null;
+  // Only while walking: the entrance and pause menus have their own buttons in this place.
+  if (stage !== "play" || !walking) return null;
 
   const R = 74; // radial wheel radius in px
 
@@ -179,7 +182,7 @@ export function EmoteWheel() {
         }`}
       >
         <EmoteAvatarIcon id={myEmote ?? "menu"} size={24} />
-        <span className="text-xs font-bold">{myEmote ? emoteDef(myEmote).label : "Emotes"}</span>
+        <span className="text-xs font-bold">{myEmote ? emoteDef(myEmote).label : touch ? "Emotes" : "Emotes 1–6"}</span>
       </button>
     </div>
   );

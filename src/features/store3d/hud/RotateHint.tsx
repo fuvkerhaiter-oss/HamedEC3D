@@ -1,16 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStoreUi } from "../ui-store";
 
 /** Phones held upright (tablets and desktops never match). */
 const PORTRAIT_PHONE = "(orientation: portrait) and (pointer: coarse) and (max-width: 600px)";
 const DISMISS_KEY = "mm.rotateHintDismissed";
+/** After the loading screen's doors have opened (hud/LoadingScreen.tsx). */
+const AFTER_DOORS_MS = 2300;
 
 /**
- * "Rotate your phone" prompt for phones in portrait. Shown from the moment the store opens (over the loading
- * screen), disappears by itself once the phone is turned, and can be skipped for the rest of the visit.
+ * "Rotate your phone" prompt for phones in portrait. Shown once the doors have opened (the loading
+ * screen already suggests it), disappears by itself once the phone is turned, and can be skipped for the rest of the visit.
  */
 export function RotateHint() {
+  const ready = useStoreUi((s) => s.ready);
+  const [inside, setInside] = useState(false);
   const [portrait, setPortrait] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try { return typeof window !== "undefined" && sessionStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
@@ -24,7 +29,13 @@ export function RotateHint() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  if (!portrait || dismissed) return null;
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => setInside(true), AFTER_DOORS_MS);
+    return () => window.clearTimeout(id);
+  }, [ready]);
+
+  if (!inside || !portrait || dismissed) return null;
 
   const dismiss = () => {
     try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ }

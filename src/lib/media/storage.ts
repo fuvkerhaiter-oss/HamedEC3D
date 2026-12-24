@@ -11,6 +11,8 @@ import { createClient } from "@supabase/supabase-js";
 
 export const PRODUCT_BUCKET = "products";
 export const LOCAL_BUCKET = "local";
+/** 3D models of products (created by migration 20261120000002_storage). */
+export const MODEL_BUCKET = "product-models";
 
 export interface StoredObject {
   key: string; // {productId}/{file}.webp
@@ -29,17 +31,18 @@ export interface MediaStorage {
 
 /** Object keys we create: {uuid}/{uuid}.webp — strictly validated wherever a key comes back in. */
 export const OBJECT_KEY = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.webp$/;
+export const MODEL_KEY = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.glb$/;
 
 export function localMediaDir(env: NodeJS.ProcessEnv = process.env): string {
   return env.LOCAL_MEDIA_DIR ?? path.join(env.LOCALAPPDATA ?? os.tmpdir(), "megamarket-media");
 }
 
-function supabaseStorage(url: string, secret: string): MediaStorage {
+function supabaseStorage(url: string, secret: string, name: string): MediaStorage {
   const client = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  const bucket = () => client.storage.from(PRODUCT_BUCKET);
+  const bucket = () => client.storage.from(name);
   return {
     driver: "supabase",
-    bucket: PRODUCT_BUCKET,
+    bucket: name,
     async put(key, data, contentType) {
       // Unique names → long immutable caching is safe; replacing an image writes a NEW key.
       const { error } = await bucket().upload(key, data, { contentType, cacheControl: "31536000", upsert: false });
@@ -68,9 +71,9 @@ function supabaseStorage(url: string, secret: string): MediaStorage {
   };
 }
 
-function localStorage(dir: string): MediaStorage {
+function localStorage(dir: string, valid: RegExp): MediaStorage {
   const abs = (key: string) => {
-    if (!OBJECT_KEY.test(key)) throw new Error("Invalid object key");
+    if (!valid.test(key)) throw new Error("Invalid object key");
     return path.join(dir, ...key.split("/"));
   };
   return {
@@ -91,7 +94,7 @@ function localStorage(dir: string): MediaStorage {
         const files = await readdir(path.join(dir, f)).catch(() => [] as string[]);
         for (const name of files) {
           const key = `${f}/${name}`;
-          if (!OBJECT_KEY.test(key)) continue;
+          if (!valid.test(key)) continue;
           const s = await stat(path.join(dir, f, name)).catch(() => null);
           out.push({ key, createdAt: s?.mtime ?? null });
         }
@@ -117,9 +120,9 @@ export function mediaStatus(env: NodeJS.ProcessEnv = process.env): MediaStatus {
   return { driver: "none", detail: "Image storage is not configured: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY." };
 }
 
-export function getMediaStorage(env: NodeJS.ProcessEnv = process.env): MediaStorage | null {
+export function getMediaStorage(env: NodeJS.ProcessEnv = process.env, kind: "images" | "models" = "images"): MediaStorage | null {
   const s = mediaStatus(env);
-  if (s.driver === "supabase") return supabaseStorage(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SECRET_KEY!);
-  if (s.driver === "local") return localStorage(localMediaDir(env));
+  if (s.driver === "supabase") return supabaseStorage(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SECRET_KEY!, kind === "models" ? MODEL_BUCKET : PRODUCT_BUCKET);
+  if (s.driver === "local") return localStorage(localMediaDir(env), kind === "models" ? MODEL_KEY : OBJECT_KEY);
   return null;
 }

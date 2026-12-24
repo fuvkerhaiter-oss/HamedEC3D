@@ -27,6 +27,7 @@ const status = (checks: ReturnType<typeof buildLaunchChecks>, id: string) => che
 test("fresh database: checkout closed, and the launch page says exactly that", async () => {
   const checks = buildLaunchChecks(await gatherLaunchFacts(t.sql, env));
   assert.equal(await checkoutOpen(t.sql, env), false);
+  assert.equal(status(checks, "database"), "pass", "every migration is applied here");
   assert.equal(status(checks, "checkout"), "fail");
   assert.equal(status(checks, "seller"), "fail");
   assert.equal(status(checks, "legal-pages"), "fail");
@@ -35,6 +36,18 @@ test("fresh database: checkout closed, and the launch page says exactly that", a
   assert.equal(status(checks, "analytics"), "fail");
   const text = JSON.stringify(checks);
   assert.ok(!text.includes("sk_test_launchreadiness") && !text.includes("whsec_launchreadiness"), "never shows keys");
+});
+
+test("a database that misses an update is named, with the file to run", async () => {
+  await t.sql.unsafe("alter table public.club_entries rename to club_entries_away");
+  try {
+    const row = buildLaunchChecks(await gatherLaunchFacts(t.sql, env)).find((c) => c.id === "database")!;
+    assert.equal(row.status, "fail");
+    assert.match(row.detail, /20261223000001_rewards_club\.sql/);
+    assert.doesNotMatch(row.detail, /rental_trials/);
+  } finally {
+    await t.sql.unsafe("alter table public.club_entries_away rename to club_entries");
+  }
 });
 
 test("fake identity numbers keep it closed; real-looking details + pages + shipping open it, and both agree", async () => {

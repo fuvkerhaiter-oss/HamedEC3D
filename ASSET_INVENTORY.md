@@ -8,14 +8,8 @@ Audited 2026-11-20 (structure, bounds, materials, textures, triangle counts, ort
 `node tools/assets/optimize-glb.mjs <in> <out> [--simplify=r] [--error=e] [--webp=q]` → meshopt compression (EXT_meshopt_compression + KHR_mesh_quantization), WebP textures (EXT_texture_webp), optional simplification. Used by the app (registry):
 | File | Before | After | Tris |
 |---|---|---|---|
-| `public/models/env/supermarket.opt.glb` | 12.6 MB | 2.3 MB | 211k (unchanged) |
 | `public/models/props/trolley.opt.glb` | 9.5 MB | 0.8 MB | 163k → 32.5k (`--simplify=0.2 --error=0.004`) |
-| `public/models/props/chain.opt.glb` | 9.6 MB FBX + 13 MB PNGs | 0.3 MB | 11k → 2.2k (`--simplify=0.2 --error=0.01 --webp=85`) |
-Previous copies (`supermarket.glb`, `trolley.glb`) are kept until deletion is approved.
-
-**Iron chain** (`assets-src/3D models/Meshy_AI_Iron_Chain_0927192851_texture.fbx` + base/normal/metallic/roughness PNGs, 2048²; Meshy AI export from the owner): `node tools/assets/fbx-to-glb.mjs <fbx> <tmp.glb> --base=… --normal=… --metallic=… --roughness=… --tex=1024` (FBX → GLB, long axis → +X, 1 m long, textures 1024², metal+rough packed) then `optimize-glb.mjs`. Used as a tiled, instanced segment for the chained-off portal of the new wing.
-
-**Runtime change to supermarket.opt.glb** (file untouched): at load, `env/reshape.ts` drops the old far wall (triangles entirely at x ≥ 14.1) and moves the two fridge banks that stood against it onto the side walls of the new hall (see `env/extension.ts`).
+**Retired on 2026-12-24** (copies kept in `assets-src/retired/`, originals in `assets-src/3D models/`): the supermarket building, the iron chain and the string lights. The store is now the code-built entrance hall and mall; how the old building was prepared is in the git history of this file.
 
 ## Christmas decoration (2026-11-27)
 Sources in `assets-src/christmas/` (owner-supplied, untouched, git-ignored like `assets-src/3D models/`). Optimized copies in `public/models/xmas/` (meshopt + WebP ≤ 1024 px; `optimize-glb.mjs` gained `--tex=<px>` and now reads interleaved buffers). Rendered by `src/features/store3d/xmas/ChristmasDecor.tsx`.
@@ -27,28 +21,19 @@ Sources in `assets-src/christmas/` (owner-supplied, untouched, git-ignored like 
 | `model.opt.glb` | `source/model.glb` (Santa figure) | 5.9 MB | 0.3 MB | 12.5k |
 | `wreath.opt.glb` | `source/ChristmasWreath.glb` | 0.4 MB | 0.1 MB | 6.8k → 5.8k (flat-shaded, barely simplifies) |
 | `snowman.opt.glb` | `source/Snowmen2.fbx` → `fbx-scene-to-glb.mjs --node=snowman:Body1,Nose1,Arms1,Scarf1,Coals1 --unit=0.0022` + colour overrides (its body texture isn't in the folder) | 0.7 MB | 0.07 MB | 17k → 6k |
-| `lights.opt.glb` | `source/Christmas Light.fbx` → `fbx-scene-to-glb.mjs --node=lights:wire,bulb_0…bulb3_29 --unit=0.01`, bulbs emissive red/green/gold | 2.1 MB | 0.06 MB | 73k → 5k |
 
 ## Summary
 
 | File | Size | Tris | Units / orientation | Purpose | Decision |
 |---|---|---|---|---|---|
-| `super_market_for_free.glb` | 26.9 MB | 388k (3,598 meshes) | meters, Y-up | Full supermarket: building, 6 gondola runs, wall racks, chest freezers, checkout, entrance trolleys/baskets | **Used** → `public/models/env/supermarket.glb` |
+| `super_market_for_free.glb` | 26.9 MB | 388k (3,598 meshes) | meters, Y-up | Full supermarket building | **Retired** 2026-12-24 (was the store until then) |
 | `cart_basket.glb` | 16.4 MB | 163k | **centimeters**, Y-up, front = +Z | Realistic wire shopping trolley | **Used** → `public/models/props/trolley.glb` |
 | `LPG_Lite.glb` | 1.5 MB | 20k | meters, Y-up | Low-poly kit: walls, floor tiles, door, window, pillar, gondola, fridge, counter, register, basket, mop bucket, wet-floor sign | **Not used yet** (style mismatch) |
 | `mini_market.glb` | 45.3 MB | 1,016k | meters, Y-up | Small kiosk with branded products | **Excluded** |
 
-## super_market_for_free.glb → `public/models/env/supermarket.glb` (12.6 MB, 211k tris, 19 meshes)
+## Films and pictures of the store (2026-12-24)
 
-- **Contents:** store shell (floor, walls, ceiling, roof trusses), 6 double-sided gondola runs (6.52 × 2.35 × 1.085 m; boards at 0.46 / 0.94 / 1.41 / 1.89 m; 3 bays each), back-wall racks, chest freezers (front and back), right-wall shelving, checkout counter, trolley corral + red baskets at the entrance, 2 loose trolleys.
-- **Issues found**
-  - A showcase grid floats ~20 m above the store (23 × 13 m backdrop plane + 140 sample items) → removed.
-  - Shelves/fridges are pre-stocked with ~3,260 generic sample products (9 texture atlases) → removed. They are not our products; showing unbuyable goods would mislead customers. Real catalog products are placed at runtime.
-  - 3,598 separate meshes (≈3,600 draw calls) → merged per material into 19 meshes.
-  - No missing or broken texture references. 2 alpha-blended materials (glass) preserved.
-- **Optimization:** transforms baked, geometry merged by material, textures ≤ 1024 px.
-- **Measured layout:** `src/features/store3d/env/supermarket.layout.json` — interior bounds, 4 wall + 18 fixture colliders, 6 runs, 12 shelf faces, checkout zone.
-- **Registry:** scale 1, no rotation; receives shadows only (performance).
+Recorded from our own 3D store, nothing from outside: `public/video/mall-walk-wide.mp4` (1600×900) and `-tall.mp4` (720×1280), 720 frames each, H.264 without B-frames, a stand-alone picture every 20 frames, index in front (`tests/unit/film.test.ts` checks this; the player needs it, `src/features/home/film/`). Stills: `src/assets/home/mall/*.webp`, `src/assets/hero/store-first-view.webp` (loading screen), share pictures `src/app/{opengraph,twitter}-image.jpg`. New pictures of the view from above need new shop outlines in `src/features/home/roof-shops.ts`.
 
 ## cart_basket.glb → `public/models/props/trolley.glb` (9.5 MB, 163k tris)
 
@@ -62,36 +47,28 @@ Sources in `assets-src/christmas/` (owner-supplied, untouched, git-ignored like 
 
 ## LPG_Lite.glb — not used yet
 
-Modular low-poly kit with one 256 px atlas texture. Its flat, stylized look doesn't match the textured supermarket model. Candidate uses if needed: `LPG_Prop_WetSign_A_01` or `LPG_Prop_MopBucket_A_01` as decor, `LPG_Prop_Basket_A_01` as hand baskets. Pieces are 1:1 meters; each node is offset along X in the file, so use the node geometry, not the node position.
+Modular low-poly kit with one 256 px atlas texture. Its flat, stylized look doesn't match the mall. Candidate uses if needed: `LPG_Prop_WetSign_A_01` or `LPG_Prop_MopBucket_A_01` as decor, `LPG_Prop_Basket_A_01` as hand baskets. Pieces are 1:1 meters; each node is offset along X in the file, so use the node geometry, not the node position.
 
 ## mini_market.glb — excluded
 
 - 1.0 M triangles and 45 MB for a 5.5 × 8 m kiosk: too heavy for the browser.
 - Contains real branded products (materials named by EAN barcodes), a stock-photo backdrop and a photo cut-out of a real person.
-- It is a different, small store and doesn't fit the supermarket layout.
+- It is a different, small store and doesn't fit the mall.
 
 ## Mapping
 
 | Store component | Asset |
 |---|---|
-| Architecture (floor, walls, ceiling, trusses) | supermarket.glb |
-| Aisles / gondola shelving | supermarket.glb (6 runs, 12 faces) |
+| Entrance hall and mall (floors, walls, glass roofs, shops, trees, fountain, balloon dog and cat) | our own code: `src/features/store3d/hall/*`, `src/features/store3d/mall/*`; textures made by `scripts/assets/mall-textures.mjs` |
+| House shelving | four wall niches in the entrance hall (`env/hall.ts`, W1–W4) |
 | Product displays | catalog products from Supabase, placed on measured faces (labelled placeholder shapes until per-product GLBs are uploaded) |
-| Price tags, aisle signs | runtime (live prices in EUR/USD) |
+| Price tags, shelf signs | runtime (live prices in EUR/USD) |
 | Customer trolley | trolley.glb |
-| Checkout area | supermarket.glb counter + interaction zone |
-| Entrance trolleys / baskets, freezers, wall racks | supermarket.glb (decor; not stocked yet) |
+| Checkout area | our own till in the entrance hall + interaction zone |
 
 ## Browser verification (2026-11-20)
 
-- supermarket.glb: renders, colliders/shelves line up, normal maps softened at runtime (`normalScale 0.3`).
 - trolley.glb: correct scale/orientation (handle toward player, green grips), basket holds cart units.
-- Benchmark aisle: products on all 4 boards of both faces, price tags readable, sign fits.
-
-## Benchmark & rollout
-
-- **Benchmark aisle:** between runs L1 and L2 (faces `L1N`, `L2S`), straight ahead from the spawn point.
-- **Rollout:** set `STORE_CONFIG.stockAllFaces = true` in `env/supermarket.ts` after the benchmark is approved in the browser. End caps, wall racks and freezers need face definitions added in `build_env.py`.
 
 ## Licence register — ACTION NEEDED (updated 2026-11-28)
 
@@ -101,14 +78,12 @@ visible credit (add it to the site footer or an /about credits section once the 
 
 | Served file | Source | Author | Licence | Proof | Status |
 |---|---|---|---|---|---|
-| `public/models/env/supermarket.opt.glb` | Sketchfab "super_market_for_free" | ? | ? | — | **UNKNOWN — core environment, confirm first** |
 | `public/models/props/trolley.opt.glb` | Sketchfab "cart_basket" | ? | ? | — | UNKNOWN |
-| (LPG_Lite.glb, mini_market.glb — not served) | Sketchfab | ? | ? | — | not in use |
-| `public/models/props/chain.opt.glb` | Meshy AI export by the owner | owner | Meshy plan terms (commercial use depends on the plan) | — | owner to confirm plan |
-| `public/models/xmas/*.opt.glb` | Sketchfab (tree, sleigh, Santa, snowman, wreath, lights, decoration set) | ? | ? | — | UNKNOWN — seasonal, can be switched off with `NEXT_PUBLIC_CHRISTMAS=off` |
+| (supermarket, chain, string lights, LPG_Lite.glb, mini_market.glb — not served) | Sketchfab / Meshy | ? | ? | — | not in use (replaced by our own code-built entrance hall and mall on 2026-12-24; copies in `assets-src/retired/`) |
+| `public/models/xmas/*.opt.glb` | Sketchfab (tree, sleigh, Santa, snowman, wreath, decoration set) | ? | ? | — | UNKNOWN — seasonal, can be switched off with `NEXT_PUBLIC_CHRISTMAS=off` |
 | `public/audio/store-music.mp3` | "Funny Song / Comedic Background Music / Silly Chicken" (original in `assets-src/root/`) | ? | ? | — | UNKNOWN — confirm it is royalty-free for commercial use |
 | `public/audio/xmas/christmas-song.mp3` | Christmas track (source not recorded) | ? | ? | — | UNKNOWN — withdrawn to `licensing-hold/` (not served); Christmas music stays OFF in code until this says confirmed (`src/lib/launch/asset-licences.ts`). To use it: record the licence, move the file back, set `confirmed: true` there |
-| Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font) | Google Fonts | various | SIL OFL 1.1 | fonts.google.com | confirmed (OFL) |
+| Fonts (Bricolage Grotesque, Plus Jakarta Sans, JetBrains Mono via next/font; public/fonts/bricolage-*.woff) | Google Fonts | various | SIL OFL 1.1 | fonts.google.com | confirmed (OFL) |
 
 ### Withdrawn (2026-11-28, IP risk) — kept on disk in `licensing-hold/` (gitignored, never served)
 | File | Why |
@@ -125,7 +100,6 @@ Note: these files are still in **git history**. If the repository is ever made p
 Intermediate (un-optimised) GLBs live in `assets-src/intermediate/` (not served); only the `*.opt.glb` files below `public/models/` are loaded by the site (`src/features/store3d/assets/registry.ts`).
 
 ```
-python tools/assets/build_env.py "assets-src/3D models/super_market_for_free.glb" assets-src/intermediate/supermarket.glb src/features/store3d/env/supermarket.layout.json
 python tools/assets/build_trolley.py "assets-src/3D models/cart_basket.glb" assets-src/intermediate/trolley.glb
 ```
 

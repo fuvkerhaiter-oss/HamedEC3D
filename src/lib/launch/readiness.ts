@@ -39,6 +39,8 @@ export interface LaunchCheck {
 
 export interface LaunchFacts {
   gate: CheckoutGate;
+  /** Files in supabase/migrations this version needs and the database does not have yet. */
+  missingMigrations: string[];
   sellerProblems: string[];
   pageProblems: string[];
   marketCountries: number;
@@ -62,12 +64,20 @@ export function buildLaunchChecks(f: LaunchFacts): LaunchCheck[] {
   const servedTotal = f.licences.filter((l) => l.inUse).length;
   return [
     {
+      id: "database",
+      label: "Database has every update this version needs",
+      status: ok(f.missingMigrations.length === 0),
+      gatesCheckout: false,
+      detail: f.missingMigrations.length ? `Missing: ${f.missingMigrations.join(", ")}. Until then free trials, the club and discount codes fail.` : "Up to date.",
+      fix: f.missingMigrations.length ? "Take a backup, then run: supabase db push (or paste the missing files from supabase/migrations, in order, into the Supabase SQL editor)." : "",
+    },
+    {
       id: "seller",
       label: "Seller identity complete and valid",
       status: ok(f.sellerProblems.length === 0),
       gatesCheckout: true,
-      detail: f.sellerProblems.length ? f.sellerProblems.join("; ") : "Legal name, address with postcode and city, VAT (and REA for Italy) pass the check.",
-      fix: f.sellerProblems.length ? "Enter your real legal name, full registered address, P.IVA and REA (have your accountant check them)." : "",
+      detail: f.sellerProblems.length ? f.sellerProblems.join("; ") : "Legal name, address with postcode and city, VAT and register number pass the check.",
+      fix: f.sellerProblems.length ? "Enter your real legal name, full registered address, VAT number (or the exemption) and register number (have your accountant check them)." : "",
       href: "/admin/settings",
     },
     {
@@ -85,7 +95,7 @@ export function buildLaunchChecks(f: LaunchFacts): LaunchCheck[] {
       status: f.gate.shippable.length === 0 ? "fail" : f.gate.shippable.length < f.marketCountries ? "warn" : "pass",
       gatesCheckout: true,
       detail: `${f.gate.shippable.length} of ${f.marketCountries} market countries can be quoted${f.gate.shippable.length ? `: ${f.gate.shippable.slice(0, 12).join(", ")}${f.gate.shippable.length > 12 ? "…" : ""}` : ""}.`,
-      fix: f.gate.shippable.length === 0 ? "Create zones (e.g. IT, EU, US) with methods priced in EUR for EU countries and USD for the US, using your carrier/supplier prices." : f.gate.shippable.length < f.marketCountries ? "Optional: add zones for the remaining countries you want to sell to." : "",
+      fix: f.gate.shippable.length === 0 ? "Create zones (e.g. FR, EU, US) with methods priced in EUR for EU countries and USD for the US, using your carrier/supplier prices." : f.gate.shippable.length < f.marketCountries ? "Optional: add zones for the remaining countries you want to sell to." : "",
       href: "/admin/shipping",
     },
     {
@@ -169,7 +179,10 @@ export function buildLaunchChecks(f: LaunchFacts): LaunchCheck[] {
 
 /** Gathers the facts from the database and environment (server only). Throws if the database fails. */
 export async function gatherLaunchFacts(db: Db, env: NodeJS.ProcessEnv = process.env, now = new Date()): Promise<LaunchFacts> {
-  const [gate, seller, pages, products, admins] = await Promise.all([
+  const [updates, gate, seller, pages, products, admins] = await Promise.all([
+    // One thing each of the newest migrations creates.
+    db<{ trials: boolean; club: boolean }[]>`
+      select to_regclass('public.shop_lease_payments') is not null as trials, to_regclass('public.club_entries') is not null as club`,
     checkoutGate(db, env),
     getSetting(db, "store.seller") as Promise<SellerIdentity | null>,
     db<{ slug: string; published_body: string }[]>`
@@ -187,6 +200,7 @@ export async function gatherLaunchFacts(db: Db, env: NodeJS.ProcessEnv = process
   const hook = (env.OPS_ALERT_WEBHOOK_URL ?? "").trim();
   return {
     gate,
+    missingMigrations: [...(updates[0]?.trials ? [] : ["20261218000001_rental_trials.sql"]), ...(updates[0]?.club ? [] : ["20261223000001_rewards_club.sql"])],
     sellerProblems: sellerIdentityProblems(seller),
     pageProblems: legalPageProblems(pages.map((p) => ({ slug: p.slug, body: p.published_body })), LAUNCH_LEGAL_PAGES),
     marketCountries: gate.shippable.length + gate.notShippable.length,

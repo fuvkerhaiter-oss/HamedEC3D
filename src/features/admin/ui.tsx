@@ -151,7 +151,7 @@ export function Notice({ tone = "info", title, children }: { tone?: "info" | "wa
 /** Horizontally scrollable table wrapper (no page-level horizontal scroll on phones). */
 export function Table({ head, children, empty }: { head: React.ReactNode[]; children: React.ReactNode; empty?: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div tabIndex={0} role="region" aria-label="Table, scrolls sideways" className="overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-line text-left">

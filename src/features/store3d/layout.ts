@@ -15,6 +15,15 @@ export interface ItemPlacement {
   rotationY: number;
 }
 
+/** One product's stretch of board: where its real 3D models can stand (shelf/ShelfModels). */
+export interface ShelfRun {
+  /** Middle of the stretch, on the board, at the front edge. */
+  position: Vec3;
+  rotationY: number;
+  length: number;
+  depth: number;
+}
+
 export interface PriceTag {
   productId: string;
   faceId: string;
@@ -31,6 +40,7 @@ export interface Sign {
 
 export interface StoreLayout {
   items: Record<string, ItemPlacement[]>; // productId -> unit placements
+  runs: Record<string, ShelfRun[]>; // productId -> its stretches of shelf
   priceTags: PriceTag[];
   signs: Sign[];
   stockedFaces: string[];
@@ -108,6 +118,7 @@ export function buildStoreLayout(
   const faceCats = faceLists.map((list) => categories.filter((c) => list.some((p) => p.categoryId === c.id)));
 
   const items: Record<string, ItemPlacement[]> = {};
+  const runs: Record<string, ShelfRun[]> = {};
   const priceTags: PriceTag[] = [];
   const shelved = new Set<string>();
   const colorOrder: string[] = [];
@@ -160,6 +171,7 @@ export function buildStoreLayout(
         });
         shelved.add(product.id);
         if (!inStock) return; // honest empty facing: tag shows "Sold out"
+        (runs[product.id] ??= []).push({ position: ax.point((a + b) / 2, boardY + 0.002, PLACEMENT.frontInset), rotationY: ax.rotationY, length: span - 0.02, depth: depthAvail });
         const arr = (items[product.id] ??= []);
         for (let f = 0; f < facings; f++) {
           for (let r = 0; r < rows; r++) {
@@ -173,33 +185,19 @@ export function buildStoreLayout(
 
   return {
     items,
+    runs,
     priceTags,
-    signs: aisleSigns(env, faces, faceCats),
+    signs: shelfSigns(faces, faceCats),
     stockedFaces: faces.map((f) => f.id),
     unplaced: visible.filter((p) => !shelved.has(p.id)).map((p) => p.id),
     colors: assignProductColors(colorOrder, neighbours),
   };
 }
 
-/** One hanging sign at each end of every aisle formed by two facing stocked faces in the same column. */
-function aisleSigns(env: EnvLayout, faces: ShelfFace[], faceCats: Category[][]): Sign[] {
-  const signs: Sign[] = [];
-  const done = new Set<string>();
-  faces.forEach((a, i) => {
-    faces.forEach((b, j) => {
-      if (j <= i || done.has(a.id) || done.has(b.id)) return;
-      if (a.normal[2] * b.normal[2] >= 0) return; // must face each other
-      const gap = (b.frontEdge - a.frontEdge) * Math.sign(a.normal[2]);
-      if (gap <= 0 || gap > 3.5) return;
-      if (Math.abs(a.bays[0]![0] - b.bays[0]![0]) > 0.2) return; // same column
-      done.add(a.id).add(b.id);
-      const names = [...new Set([...faceCats[i]!, ...faceCats[j]!].map((c) => c.name))].join(" · ");
-      const mid = (a.frontEdge + b.frontEdge) / 2;
-      const x0 = a.bays[0]![0] - 0.45;
-      const x1 = a.bays[a.bays.length - 1]![1] + 0.45;
-      signs.push({ text: names, position: [x0, 2.75, mid], rotationY: -Math.PI / 2 });
-      signs.push({ text: names, position: [x1, 2.75, mid], rotationY: Math.PI / 2 });
-    });
+/** One sign over every stocked shelf that has room for it: the departments on it. */
+function shelfSigns(faces: ShelfFace[], faceCats: Category[][]): Sign[] {
+  return faces.flatMap((f, i) => {
+    const names = faceCats[i]!.map((c) => c.name).join(" · ");
+    return f.sign && names ? [{ text: names, position: f.sign, rotationY: faceAxes(f).rotationY }] : [];
   });
-  return signs.filter((s) => s.position[0] > env.interior.min[0] && s.position[0] < env.interior.max[0]);
 }

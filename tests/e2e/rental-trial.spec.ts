@@ -4,9 +4,11 @@ import { expect, test } from "@playwright/test";
 test("type a brand on the home page sign → it fills in the booking form, with the trial terms spelled out", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /7 days free/ })).toBeVisible();
-  await expect(page.getByText(/(All 4 shops are free|\d of 4 shops (is|are) free)/).first()).toBeVisible();
+  // How many shops are free is written beside the view from above, at the end of the walk through the mall.
+  await page.locator(".walk").evaluate((walk) => window.scrollTo(0, walk.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+  await expect(page.getByText(/(All 40 shops are free|\d+ of 40 shops (is|are) free)/).first()).toBeVisible();
   await page.getByLabel("Type your brand name").fill("Pawsome Paris");
-  await expect(page.locator("svg text", { hasText: "PAWSOME PARIS" })).toBeVisible();
+  await expect(page.getByText("Preview of a shop front with the sign “Pawsome Paris”")).toBeAttached();
   await page.getByRole("button", { name: "Start my free trial" }).click();
 
   await page.waitForURL(/\/rent-a-shop/);

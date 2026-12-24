@@ -53,7 +53,6 @@ export function publicBusiness(seller: unknown, supportEmail: unknown, env: Part
 }
 
 export interface StorefrontSettings {
-  stockAllFaces: boolean | undefined;
   home: HomeContent;
   business: PublicBusiness;
   /** 3D store supporters wall (edited in /admin/supporters). */
@@ -65,15 +64,13 @@ const EMPTY_HOME: HomeContent = { heroEyebrow: "", heroTitle: "", heroSubtitle: 
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.slice(0, max) : "");
 
 async function loadStorefrontSettings(): Promise<StorefrontSettings> {
-  if (!isDbConfigured()) return { stockAllFaces: undefined, home: EMPTY_HOME, business: publicBusiness(null, null), supporters: EMPTY_SUPPORTERS };
+  if (!isDbConfigured()) return { home: EMPTY_HOME, business: publicBusiness(null, null), supporters: EMPTY_SUPPORTERS };
   try {
     const rows = await getSql()<{ key: string; value: unknown }[]>`
-      select key, value from public.store_settings where key in ('store.stock_all_faces', 'storefront.home', 'store.seller', 'store.support_email', ${SUPPORTERS_KEY})`;
+      select key, value from public.store_settings where key in ('storefront.home', 'store.seller', 'store.support_email', ${SUPPORTERS_KEY})`;
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const home = (map.get("storefront.home") ?? {}) as Record<string, unknown>;
-    const stock = map.get("store.stock_all_faces");
     return {
-      stockAllFaces: typeof stock === "boolean" ? stock : undefined,
       home: {
         heroEyebrow: str(home.heroEyebrow, 80),
         heroTitle: str(home.heroTitle, 120),
@@ -85,7 +82,7 @@ async function loadStorefrontSettings(): Promise<StorefrontSettings> {
     };
   } catch (err) {
     logFallback("storefront settings unavailable", err);
-    return { stockAllFaces: undefined, home: EMPTY_HOME, business: EMPTY_BUSINESS, supporters: EMPTY_SUPPORTERS };
+    return { home: EMPTY_HOME, business: EMPTY_BUSINESS, supporters: EMPTY_SUPPORTERS };
   }
 }
 

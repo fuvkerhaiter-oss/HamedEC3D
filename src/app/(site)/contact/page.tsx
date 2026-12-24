@@ -23,7 +23,7 @@ const FAQ = [
 export default async function ContactPage() {
   const { business } = await getStorefrontSettings();
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-12">
+    <div className="mx-auto w-full max-w-5xl px-5 py-12">
       <p className="eyebrow text-brand">Help center</p>
       <h1 className="mt-2 font-display text-5xl leading-none">How can we help?</h1>
 
@@ -59,6 +59,6 @@ export default async function ContactPage() {
           ))}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

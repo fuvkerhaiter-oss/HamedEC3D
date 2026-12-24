@@ -36,6 +36,8 @@ const ICON = {
   drag: "M5 12h14M12 5v14M8 8l-3 4 3 4M16 8l3 4-3 4",
   hand: "M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5v-6a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V13a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5.2-3l-2.1-3.7a1.5 1.5 0 0 1 2.6-1.5L8 13",
   cart: "M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01",
+  map: "M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13",
+  gift: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S8.5 7 7.5 5.500A1.8 1.8 0 0 1 10 3.200C11.500 4 12 7 12 7Zm0 0s3.500 0 4.500-1.500A1.8 1.8 0 0 0 14 3.200C12.500 4 12 7 12 7Z",
   music: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
 };
 
@@ -157,7 +159,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
             </div>
             <h1 id="pause-title" className="mt-4 font-display text-3xl leading-tight text-[#0d0f0e] sm:text-4xl short:mt-3 short:text-2xl">{title}</h1>
             <p className="mt-1.5 text-sm text-[#5b615d]">
-              {touchMode ? "Walk the aisles, look at a product and tap the hand button to see it." : "Walk the aisles, aim at a product and press E to see it."}
+              {touchMode ? "Walk up to a shelf, look at a product and tap the hand button to see it." : "Walk up to a shelf, aim at a product and press E to see it."}
             </p>
 
             <h2 className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5b615d] short:mt-3">Controls</h2>
@@ -167,6 +169,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <TouchRow icon={ICON.drag} title="Right thumb" label="Drag to look around" />
                 <TouchRow icon={ICON.hand} title="Hand button" label="See the product in front of you" />
                 <TouchRow icon={ICON.cart} title="Cart button" label="Review your cart & pay" />
+                <TouchRow icon={ICON.map} title="Round map" label="Tap it to see the whole mall" />
               </ul>
             ) : (
               <ul className="mt-1 grid divide-y divide-[#ecebe3] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
@@ -174,6 +177,8 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <Row keys={<><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key></>} label="Walk" />
                 <Row keys={<Key wide>Shift</Key>} label="Run" hint="Hold while walking" />
                 <Row keys={<Key>E</Key>} label="See a product" hint="Details & add to trolley" />
+                <Row keys={<Key>N</Key>} label="Mall map" hint="Pin a place, follow the way" />
+                <Row keys={<Key>R</Key>} label="Rewards" hint="Points, vouchers, giveaways" />
                 <Row keys={<Key>C</Key>} label="Open cart" />
                 <Row keys={<Key>M</Key>} label="Music on / off" />
                 <Row keys={<Key>V</Key>} label="Talk (mic on / off)" hint="With other shoppers in your room" />
@@ -227,7 +232,21 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
               )}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => useStoreUi.getState().openDirectory(true)}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#f7c416] px-4 py-3 text-sm font-semibold text-[#0d0f0e] transition hover:bg-[#dcaa00]"
+            >
+              <Icon d={ICON.map} /> Open the mall map
+            </button>
+            <button
+              type="button"
+              onClick={() => useStoreUi.getState().openClub(true)}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[#12392b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#1e5a43]"
+            >
+              <Icon d={ICON.gift} /> Rewards club
+            </button>
+            <div className="mt-2 grid grid-cols-2 gap-2">
               <Link href="/catalog" className="rounded-full border border-[#d6d5cc] bg-white px-4 py-2.5 text-center text-sm font-medium text-[#0d0f0e] transition hover:border-[#0d0f0e]">
                 List view
               </Link>

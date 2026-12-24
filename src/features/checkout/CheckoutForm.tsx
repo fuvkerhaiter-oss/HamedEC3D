@@ -4,12 +4,16 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { PricedCart } from "@/lib/cart/pricing";
-import { EU_COUNTRIES, MARKETS, type MarketId } from "@/lib/markets";
+import { EU_COUNTRIES, HOME_COUNTRY, MARKETS, type MarketId } from "@/lib/markets";
 import { formatMoney, type Money } from "@/lib/money";
 import { US_STATES } from "@/lib/shipping/address";
 import type { ShippingOption } from "@/lib/shipping/quote";
 import { useCart } from "@/features/cart/cart-store";
 import { useAuthStore } from "@/features/auth/auth-store";
+import { offText } from "@/features/club/format";
+import { useClub } from "@/features/club/club-store";
+import type { CustomerAddress } from "@/lib/account/addresses";
+import { pointsForOrder } from "@/lib/club/program";
 import { track } from "@/features/analytics/track";
 
 const FIELD = "mt-1 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-amber/40";
@@ -46,7 +50,7 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false); // cart lives in localStorage
   const countries = useMemo(() => countryNames(shippable), [shippable]);
   const billingCountries = useMemo(() => countryNames(null), []);
-  const preferred = cartMarket === "US" ? "US" : "IT";
+  const preferred = cartMarket === "US" ? "US" : HOME_COUNTRY;
   const [country, setCountry] = useState(() => (!shippable || shippable.includes(preferred) ? preferred : (countries[0]?.code ?? preferred)));
   const [region, setRegion] = useState("");
   const [coupon, setCoupon] = useState("");
@@ -59,13 +63,42 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [billingSame, setBillingSame] = useState(true);
-  const [billCountry, setBillCountry] = useState(cartMarket === "US" ? "US" : "IT");
+  const [billCountry, setBillCountry] = useState(cartMarket === "US" ? "US" : HOME_COUNTRY);
   const [billRegion, setBillRegion] = useState("");
+  // Signed-in customers: their saved addresses, their club vouchers and the points this order brings.
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
+  const [saved, setSaved] = useState<CustomerAddress | null>(null);
+  const club = useClub((s) => s.data);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    void useClub.getState().load();
+    const ctrl = new AbortController();
+    fetch("/api/account/addresses", { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : { addresses: [] }))
+      .then((j: { addresses: CustomerAddress[] }) => setAddresses(j.addresses.filter((a) => countries.some((c) => c.code === a.country))))
+      .catch(() => {}); // the form still works by hand
+    return () => ctrl.abort();
+  }, [userId, countries]);
+  const mine = userId ? addresses : [];
+  const fillAddress = (a: CustomerAddress | null) => {
+    setSaved(a);
+    if (!a) return;
+    setCountry(a.country);
+    setRegion(a.region ?? "");
+  };
 
 
   const market: MarketId = country === "US" ? "US" : "EU";
   const locale = MARKETS[market].locale;
   const fmt = (m: Money) => formatMoney(m, locale);
+  const currency = MARKETS[market].currency;
+  const vouchers = userId ? (club?.status?.vouchers ?? []).filter((v) => !v.currency || v.currency === currency) : [];
+  const applyCode = (code: string) => {
+    setCouponError(null);
+    setCoupon(code);
+    setAppliedCoupon(code.trim() || undefined);
+  };
 
   const hasLines = hydrated && lines.length > 0;
   useEffect(() => {
@@ -149,6 +182,9 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
     }
   }
 
+  // Same sum as the server: products after the discount, delivery not counted.
+  const earns = quote && userId && club?.program.enabled ? pointsForOrder(club.program, quote.cart.subtotal.amount - quote.cart.discount.amount, club.status?.bonusBps, Math.max(0, ...club.events.filter((e) => e.kind === "event" && e.phase === "open").map((e) => e.pointsBps ?? 0)) || undefined) : 0;
+
   if (!hydrated) return <div className="h-96" aria-busy />;
 
   if (lines.length === 0) {
@@ -209,7 +245,18 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
 
         <section className="rounded-3xl bg-white/70 p-5 shadow-card sm:p-6">
           <h2 className="font-display text-xl">Delivery address</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {mine.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Your saved addresses">
+              {mine.map((a) => (
+                <button key={a.id} type="button" aria-pressed={saved?.id === a.id} onClick={() => fillAddress(a)} className={`rounded-2xl border px-4 py-2.5 text-left text-sm transition ${saved?.id === a.id ? "border-ink bg-sand/40" : "border-line bg-white hover:border-ink"}`}>
+                  <span className="block font-semibold">{a.fullName}{a.isDefault && <span className="ml-2 text-xs font-normal text-ink-soft">default</span>}</span>
+                  <span className="block text-ink-soft">{a.line1}, {a.postalCode} {a.city}</span>
+                </button>
+              ))}
+              {saved && <button type="button" onClick={() => fillAddress(null)} className="px-2 py-2.5 text-sm font-medium underline underline-offset-4">Another address</button>}
+            </div>
+          )}
+          <div key={saved?.id ?? "new"} className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="sm:col-span-2">
               <span className={LABEL}>Country</span>
               <select value={country} onChange={(e) => { setCountry(e.target.value); setRegion(""); }} autoComplete="country" className={FIELD}>
@@ -217,11 +264,11 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
               </select>
               {shippable && <span className="mt-1 block text-xs text-ink-soft">Only countries we currently deliver to are listed.</span>}
             </label>
-            <label className="sm:col-span-2"><span className={LABEL}>Full name</span><input name="fullName" required minLength={2} autoComplete="name" className={FIELD} /></label>
-            <label className="sm:col-span-2"><span className={LABEL}>Address</span><input name="line1" required minLength={3} autoComplete="address-line1" className={FIELD} /></label>
-            <label className="sm:col-span-2"><span className={LABEL}>Apartment, suite, etc. <span className="font-normal text-ink-soft">(optional)</span></span><input name="line2" autoComplete="address-line2" className={FIELD} /></label>
-            <label><span className={LABEL}>Postal code</span><input name="postalCode" required autoComplete="postal-code" className={FIELD} /></label>
-            <label><span className={LABEL}>City</span><input name="city" required autoComplete="address-level2" className={FIELD} /></label>
+            <label className="sm:col-span-2"><span className={LABEL}>Full name</span><input name="fullName" required minLength={2} autoComplete="name" defaultValue={saved?.fullName} className={FIELD} /></label>
+            <label className="sm:col-span-2"><span className={LABEL}>Address</span><input name="line1" required minLength={3} autoComplete="address-line1" defaultValue={saved?.line1} className={FIELD} /></label>
+            <label className="sm:col-span-2"><span className={LABEL}>Apartment, suite, etc. <span className="font-normal text-ink-soft">(optional)</span></span><input name="line2" autoComplete="address-line2" defaultValue={saved?.line2 ?? ""} className={FIELD} /></label>
+            <label><span className={LABEL}>Postal code</span><input name="postalCode" required autoComplete="postal-code" defaultValue={saved?.postalCode} className={FIELD} /></label>
+            <label><span className={LABEL}>City</span><input name="city" required autoComplete="address-level2" defaultValue={saved?.city} className={FIELD} /></label>
             {country === "US" && (
               <label>
                 <span className={LABEL}>State</span>
@@ -231,7 +278,7 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
                 </select>
               </label>
             )}
-            <label className={country === "US" ? "" : "sm:col-span-2"}><span className={LABEL}>Phone <span className="font-normal text-ink-soft">(for the courier, optional)</span></span><input name="phone" type="tel" autoComplete="tel" className={FIELD} /></label>
+            <label className={country === "US" ? "" : "sm:col-span-2"}><span className={LABEL}>Phone <span className="font-normal text-ink-soft">(for the courier, optional)</span></span><input name="phone" type="tel" autoComplete="tel" defaultValue={saved?.phone ?? ""} className={FIELD} /></label>
           </div>
         </section>
 
@@ -314,8 +361,17 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
 
         <div className="flex gap-2">
           <input value={coupon} onChange={(e) => setCoupon(e.target.value)} placeholder="Discount code" maxLength={40} aria-label="Discount code" className={`${FIELD} mt-0`} />
-          <button type="button" onClick={() => { setCouponError(null); setAppliedCoupon(coupon.trim() || undefined); }} className="shrink-0 rounded-xl border border-ink px-4 text-sm font-medium">Apply</button>
+          <button type="button" onClick={() => applyCode(coupon)} className="shrink-0 rounded-xl border border-ink px-4 text-sm font-medium">Apply</button>
         </div>
+        {vouchers.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Your vouchers">
+            {vouchers.map((v) => (
+              <button key={v.code} type="button" aria-pressed={appliedCoupon === v.code} onClick={() => applyCode(appliedCoupon === v.code ? "" : v.code)} className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition ${appliedCoupon === v.code ? "border-ink bg-ink text-cream" : "border-line bg-white hover:border-ink"}`}>
+                {offText(v)}{v.minSubtotal && v.currency ? ` from ${formatMoney({ amount: v.minSubtotal, currency: v.currency }, locale)}` : ""}
+              </button>
+            ))}
+          </div>
+        )}
         {couponError && <p role="alert" className="text-xs text-red-700">{couponError}</p>}
         {appliedCoupon && quote && quote.cart.discount.amount > 0 && <p className="text-xs text-emerald-700">Code {appliedCoupon} applied.</p>}
 
@@ -327,6 +383,12 @@ export function CheckoutForm({ unavailable, cancelled, shippable = null }: { una
             <div className="flex justify-between text-ink-soft"><dt>{quote.cart.taxMode === "inclusive" ? "Incl. VAT" : "Sales tax"}</dt><dd className="tabular-nums">{fmt(quote.cart.tax)}</dd></div>
             <div className="flex items-end justify-between border-t border-line pt-3"><dt className="font-medium">Total</dt><dd className="font-display text-2xl tabular-nums">{fmt(quote.cart.total)}</dd></div>
           </dl>
+        )}
+
+        {quote && earns > 0 && (
+          <p className="rounded-xl bg-amber/20 px-3 py-2 text-sm">
+            {club?.status ? <>This order brings you <strong>{earns} points</strong>, free to spend {club.program.holdDays ? `${club.program.holdDays} days after you pay` : "right away"}.</> : <>Club members get <strong>{earns} points</strong> for this order. <Link href="/club" target="_blank" className="underline">Join for free</Link> before you pay.</>}
+          </p>
         )}
 
         {quoteError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{quoteError}</p>}

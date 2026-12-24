@@ -21,7 +21,7 @@ export default async function NotifyPage({ searchParams }: { searchParams: Promi
   const action = q.confirm && TOKEN.test(q.confirm) ? "confirm" : q.unsubscribe && TOKEN.test(q.unsubscribe) ? "unsubscribe" : null;
   const token = action === "confirm" ? q.confirm : q.unsubscribe;
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-16">
+    <div className="mx-auto w-full max-w-xl px-5 py-16">
       <p className="eyebrow text-brand">Ordering-opens email</p>
       {done ? (
         <>
@@ -47,6 +47,6 @@ export default async function NotifyPage({ searchParams }: { searchParams: Promi
         </>
       )}
       <p className="mt-10 text-sm"><Link href="/catalog" className="underline">Browse pet products</Link></p>
-    </main>
+    </div>
   );
 }

@@ -31,13 +31,12 @@ export default async function SettingsPage() {
               </Field>
               <Field label="Default low-stock alert"><input name="lowStock" type="number" min={0} defaultValue={Number(s["store.default_low_stock_threshold"] ?? 5)} className="admin-input" /></Field>
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="stockAllFaces" defaultChecked={s["store.stock_all_faces"] === true} className="h-4 w-4" /> 3D store: stock every aisle (otherwise only the benchmark aisle + pinned faces)</label>
             <h3 className="pt-2 text-sm font-semibold">Seller details (printed on invoices)</h3>
             <p className="text-xs text-ink-soft">Fill in your real company data (have your accountant check it). Invoices can&apos;t be issued until legal name and address are set, and online ordering stays closed until these details pass the launch check (Admin → Launch readiness). Never enter example numbers: the public pages hide numbers that fail the check.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Legal name"><input name="legalName" defaultValue={seller.legalName} className="admin-input" /></Field>
-              <Field label="VAT number" hint="Italy: Partita IVA, IT + 11 digits (the check digit is verified)"><input name="vatNumber" defaultValue={seller.vatNumber} className="admin-input font-mono" /></Field>
-              <Field label="REA number" hint="Italian company register: province code + number. Required for an Italian company."><input name="rea" defaultValue={seller.rea} className="admin-input font-mono" /></Field>
+              <Field label="VAT number" hint="France: FR + 2 characters + SIREN. Leave empty if you don't charge VAT (art. 293 B). Italy: IT + 11 digits."><input name="vatNumber" defaultValue={seller.vatNumber} className="admin-input font-mono" /></Field>
+              <Field label="REA number" hint="Italian companies only: province code + number. A French seller leaves this empty."><input name="rea" defaultValue={seller.rea} className="admin-input font-mono" /></Field>
               <Field label="RCS number (France)" hint="As on the Kbis, e.g. 123 456 789 R.C.S. Paris"><input name="rcs" defaultValue={seller.rcs} className="admin-input font-mono" /></Field>
               <Field label="SIRET (France)" hint="14 digits, on the INSEE avis de situation"><input name="siret" defaultValue={seller.siret} className="admin-input font-mono" /></Field>
               <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="vatExempt" defaultChecked={(seller as Record<string, unknown>).vatExempt === true} className="h-4 w-4" /> VAT exempt (France: TVA non applicable, art. 293 B du CGI)</label>
@@ -48,7 +47,7 @@ export default async function SettingsPage() {
         </Card>
         <div className="space-y-4">
           <Card title="Tax rates">
-            <Notice tone="warn">Rates must be confirmed by your accountant (Italy/EU OSS, US state nexus). Checkout refuses destinations without an active rate.</Notice>
+            <Notice tone="warn">Rates must be confirmed by your accountant (France and EU OSS, US state nexus). Checkout refuses destinations without an active rate.</Notice>
             <ul className="mt-3 divide-y divide-line text-sm">
               {taxes.map((t) => (
                 <li key={t.id} className="py-2">

@@ -25,7 +25,7 @@ The store's departments are set in one place, `src/lib/catalog/pet-categories.ts
 | `walking-travel` | Walking & Travel |
 | `health-care` | Health & Care |
 
-These names are what shoppers see in four places: the catalog filters, the breadcrumbs, the category pages (`/category/<slug>`) and the hanging aisle signs and minimap of the 3D store.
+These names are what shoppers see in four places: the catalog filters, the breadcrumbs, the category pages (`/category/<slug>`) and the shelf signs and map of the 3D store.
 
 To write a category's intro text (shown on its landing page and used as the search snippet), go to **Admin → Categories**. Nothing is written for you automatically.
 
@@ -70,6 +70,10 @@ The old supermarket departments (Pantry, Drinks, Snacks, Household) are never de
 6. Publish the drafts from **Admin → Products** (tick them and use **Publish**). Any product that still fails the check tells you exactly what is missing.
 
 Re-importing the same file updates the products by slug and SKU instead of creating duplicates.
+
+## A real 3D model (optional, but it sells)
+
+Open the product in **Admin → Products**, section **3D model**, and choose a `.glb` file of exactly this product. It is made web-ready in your browser, you see it turning, then you save it. From then on customers can turn the product around on its page, and it stands on the 3D shelf as itself instead of a photo box. Ask the supplier for the model, or have it made from the real product.
 
 ## Rules (please keep them)
 

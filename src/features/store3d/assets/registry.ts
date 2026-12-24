@@ -1,6 +1,7 @@
 /**
  * Central registry of imported 3D assets. Every model used in the store is listed here with the
- * transform that maps it into scene meters (Y-up). Optimized copies live in public/models/;
+ * transform that maps it into scene meters (Y-up); the building itself is made from code (hall/*, mall/*) and the
+ * seasonal models are listed in xmas/ChristmasDecor. Optimized copies live in public/models/;
  * originals stay untouched in "assets-src/3D models/". See ASSET_INVENTORY.md.
  */
 import type { Vec3 } from "../env/types";
@@ -18,17 +19,6 @@ export interface AssetEntry {
 }
 
 export const ASSETS = {
-  supermarket: {
-    id: "supermarket",
-    url: "/models/env/supermarket.opt.glb",
-    purpose: "Store architecture and fixtures: walls, floor, ceiling, 6 gondola runs, wall racks, freezers, checkout, entrance trolleys",
-    source: "super_market_for_free.glb",
-    scale: 1,
-    rotation: [0, 0, 0],
-    position: [0, 0, 0],
-    castShadow: false, // 210k tris: receive only; products and trolley cast
-    receiveShadow: true,
-  },
   trolley: {
     id: "trolley",
     url: "/models/props/trolley.opt.glb",
@@ -39,17 +29,6 @@ export const ASSETS = {
     position: [0, 0, 0],
     castShadow: true,
     receiveShadow: true,
-  },
-  chain: {
-    id: "chain",
-    url: "/models/props/chain.opt.glb",
-    purpose: "Iron chain segment (1 m along +X) tiled along the chained-off coming-soon portal of the new wing",
-    source: "Meshy_AI_Iron_Chain_0927192851_texture.fbx (+ PBR PNGs), converted by tools/assets/fbx-to-glb.mjs",
-    scale: 1,
-    rotation: [0, 0, 0],
-    position: [0, 0, 0],
-    castShadow: true,
-    receiveShadow: false,
   },
 } as const satisfies Record<string, AssetEntry>;
 

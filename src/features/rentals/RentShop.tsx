@@ -5,6 +5,7 @@ import { useCart } from "@/features/cart/cart-store";
 import type { RentalCurrency, RentalPlanId, RentalQuote } from "@/lib/rentals/pricing";
 import { RENTAL_CATEGORIES } from "@/lib/rentals/schema";
 import { billingInterval, TRIAL_DAYS, trialHold } from "@/lib/rentals/trial";
+import { ShopPicker } from "./ShopPicker";
 import { BRAND_DRAFT_KEY, fmtDay, fmtPrice, type PublicShop } from "./format";
 
 const BASE_PERKS = ["Your brand name on the shop sign", "Branding set up by our team", "Extend any time from your rental page"];
@@ -101,47 +102,6 @@ export function PlanCards({
             >
               {active ? "Selected ✓" : trial ? `Try ${t.name.toLowerCase()} free` : `${actionLabel} ${t.name.toLowerCase()}`}
             </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function ShopPicker({ shops, selected, onSelect }: { shops: PublicShop[]; selected: string | null; onSelect: (id: string) => void }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {shops.map((s) => {
-        const free = s.state === "available";
-        const active = selected === s.id;
-        return (
-          <button
-            key={s.id}
-            type="button"
-            disabled={!free}
-            onClick={() => onSelect(s.id)}
-            aria-pressed={active}
-            className={`relative rounded-2xl p-5 text-left transition ${
-              !free ? "cursor-not-allowed bg-sand/70 opacity-75" : active ? "bg-white ring-4 ring-amber" : "bg-white ring-1 ring-line hover:-translate-y-0.5 hover:shadow-md"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-display text-2xl font-extrabold">{s.label}</span>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                  free ? "bg-emerald-100 text-emerald-800" : s.state === "held" ? "bg-amber/30 text-ink" : "bg-ink text-white"
-                }`}
-              >
-                {free ? "Available" : s.state === "held" ? "Being booked" : "Rented"}
-              </span>
-            </div>
-            <p className="mt-2 text-sm text-ink-soft">{s.where}</p>
-            <p className="mt-1 text-sm text-ink-soft">
-              {s.widthM} m wide · {s.depthM} m deep
-            </p>
-            <p className="mt-3 text-xs font-medium text-ink-soft">
-              {s.state === "rented" ? `${s.brand ? `${s.brand} · ` : ""}${s.until ? `free again after ${fmtDay(s.until)}` : "taken"}` : s.state === "held" ? "Someone is paying right now. Check back in 30 minutes." : "Glass double doors, lit room, two gondola runs"}
-            </p>
           </button>
         );
       })}
@@ -259,7 +219,7 @@ export function RentShop({
         <div className="mx-auto max-w-2xl text-center">
           <p className="eyebrow text-brand">Book in 2 minutes</p>
           <h2 className="mt-2 font-display text-4xl leading-tight sm:text-5xl">Choose your shop</h2>
-          <p className="mt-3 text-ink-soft">Four shop units with glass fronts in the halls of the 3D store, right where shoppers walk.</p>
+          <p className="mt-3 text-ink-soft">40 shops with glass fronts, 20 on each of the mall’s two avenues, all the same size and price. Click one on the plan.</p>
         </div>
         <div className="mt-10">
           <ShopPicker shops={shops} selected={shopId} onSelect={setShopId} />
@@ -269,7 +229,7 @@ export function RentShop({
           <div className="mx-auto mt-10 max-w-xl rounded-3xl bg-white p-7 text-center ring-1 ring-line">
             <h3 className="font-display text-2xl">All shops are taken right now</h3>
             <p className="mt-2 text-ink-soft">
-              New units open as the store grows. <a href="/contact" className="font-semibold underline">Contact us</a> to join the waiting list.
+              <a href="/contact" className="font-semibold underline">Contact us</a> to join the waiting list.
             </p>
           </div>
         ) : (

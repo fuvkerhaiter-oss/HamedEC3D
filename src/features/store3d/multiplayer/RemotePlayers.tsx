@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Billboard, Text, useGLTF } from "@react-three/drei";
+import { Billboard, useGLTF } from "@react-three/drei";
+import { Text } from "../Text";
 import { ASSETS } from "../assets/registry";
+import { Baked } from "../Baked";
 import { basketSlot, TROLLEY, unitJitter } from "../trolley/geometry";
 import { ITEM_BOX, itemMaterial, useBasketUnits, type TrolleyCatalog } from "../trolley/visuals";
 import { EMOTE_DURATION_MS, emoteDef, type EmoteId } from "./emotes";
@@ -84,7 +86,7 @@ export function RemotePlayers({ tc }: { tc: TrolleyCatalog }) {
 export function AvatarTorso({ avatar, body, castShadow = true }: { avatar: AvatarKind; body: THREE.Material; castShadow?: boolean }) {
   if (avatar === "woman") {
     return (
-      <>
+      <Baked rebake={body}>
         <mesh geometry={GEO.leg} material={SKIN} position={[-0.095, 0.25, 0]} castShadow={castShadow} />
         <mesh geometry={GEO.leg} material={SKIN} position={[0.095, 0.25, 0]} castShadow={castShadow} />
         <mesh geometry={GEO.shoe} material={SHOE_MAT} position={[-0.095, 0.06, -0.03]} rotation-x={Math.PI / 2} castShadow={castShadow} />
@@ -97,11 +99,11 @@ export function AvatarTorso({ avatar, body, castShadow = true }: { avatar: Avata
         <mesh geometry={GEO.womanTorso} material={body} position={[0, 1.04, 0]} castShadow={castShadow} />
         <mesh geometry={GEO.womanChest} material={body} position={[0, 1.13, -0.02]} scale={[1.02, 0.72, 0.92]} castShadow={castShadow} />
         <mesh geometry={GEO.womanCollar} material={COLLAR_MAT} position={[0, 1.24, -0.02]} rotation-x={Math.PI / 2} />
-      </>
+      </Baked>
     );
   }
   return (
-    <>
+    <Baked rebake={body}>
       <mesh geometry={GEO.leg} material={SLATE_DARK} position={[-0.105, 0.25, 0]} castShadow={castShadow} />
       <mesh geometry={GEO.leg} material={SLATE_DARK} position={[0.105, 0.25, 0]} castShadow={castShadow} />
       <mesh geometry={GEO.shoe} material={SHOE_MAT} position={[-0.105, 0.06, -0.03]} rotation-x={Math.PI / 2} castShadow={castShadow} />
@@ -110,7 +112,7 @@ export function AvatarTorso({ avatar, body, castShadow = true }: { avatar: Avata
       <mesh geometry={GEO.manTorso} material={body} position={[0, 0.92, 0]} castShadow={castShadow} />
       <mesh geometry={GEO.womanChest} material={body} position={[0, 1.12, 0]} scale={[1.26, 0.65, 1.05]} castShadow={castShadow} />
       <mesh geometry={GEO.womanCollar} material={COLLAR_MAT} position={[0, 1.23, -0.02]} rotation-x={Math.PI / 2} scale={[1.15, 1.15, 1]} />
-    </>
+    </Baked>
   );
 }
 
@@ -119,6 +121,7 @@ export function AvatarHead({ avatar, castShadow = true, children }: { avatar: Av
   if (avatar === "woman") {
     return (
       <>
+        <Baked>
         <mesh geometry={GEO.head} material={SKIN} castShadow={castShadow} />
         <mesh geometry={GEO.eye} material={EYE} position={[-0.068, 0.03, -0.18]} />
         <mesh geometry={GEO.eye} material={EYE} position={[0.068, 0.03, -0.18]} />
@@ -135,18 +138,21 @@ export function AvatarHead({ avatar, castShadow = true, children }: { avatar: Av
         <mesh position={[0, 0.11, 0.155]} rotation-x={0.5} material={GOLD_ACCENT}>
           <torusGeometry args={[0.065, 0.012, 8, 16]} />
         </mesh>
+        </Baked>
         {children}
       </>
     );
   }
   return (
     <>
+      <Baked>
       <mesh geometry={GEO.head} material={SKIN} castShadow={castShadow} />
       <mesh geometry={GEO.eye} material={EYE} position={[-0.07, 0.03, -0.18]} />
       <mesh geometry={GEO.eye} material={EYE} position={[0.07, 0.03, -0.18]} />
       <mesh geometry={GEO.smile} material={EYE} position={[0, -0.04, -0.186]} rotation-z={Math.PI} />
       <mesh geometry={GEO.hairCap} material={MAN_HAIR} position={[0, 0.025, 0.015]} rotation-x={0.14} castShadow={castShadow} />
       <mesh geometry={GEO.hairQuiff} material={MAN_HAIR} position={[0, 0.16, -0.09]} rotation-z={Math.PI / 2} castShadow={castShadow} />
+      </Baked>
       {children}
     </>
   );
@@ -158,10 +164,10 @@ export function AvatarArm({ avatar, body }: { avatar: AvatarKind; body: THREE.Ma
   const trim = avatar === "woman" ? 0.14 : 0.12;
   const handOffset = avatar === "woman" ? 0.08 : 0.06;
   return (
-    <>
+    <Baked rebake={body}>
       <mesh geometry={GEO.arm} material={body} position={[0, (ARM.len - trim) / 2, 0]} scale={[w, ARM.len - trim, w]} />
       <mesh geometry={GEO.hand} material={SKIN} position={[0, ARM.len - handOffset, 0]} />
-    </>
+    </Baked>
   );
 }
 

@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rectsFromBoxes, resolve } from "../../src/features/store3d/collision";
-import { GATE_X, PLAZA_PROPS } from "../../src/features/store3d/env/extension";
-import { STORE_CONFIG, STORE_ENV } from "../../src/features/store3d/env/supermarket";
+import { CLAW, DUCKY, HALL, STAGE, STORE_CONFIG, STORE_ENV } from "../../src/features/store3d/env/hall";
 import {
   BOT_COUNT, BOT_SHAPE, PERSONAS, botLabel, botPose, botsEnabled, buildBotWorld, buildNavGrid, createBots, findPath, isFree, lineFree, newPose, stepBots,
 } from "../../src/features/store3d/bots/bots";
@@ -29,15 +28,14 @@ test("exactly 5 bots, all labelled as bots with distinct names", () => {
   assert.equal(new Set(labels).size, 5);
 });
 
-test("walkable grid: the plaza is free around its attractions; attractions/behind the chains are not", () => {
+test("walkable grid: the hall is free around its attractions; the attractions and the mall behind the gate are not", () => {
   const g = WORLD.grid;
   assert.ok(isFree(g, SEED[0], SEED[1]), "spawn is walkable");
-  assert.ok(isFree(g, -3, -1.3), "middle of the benchmark aisle");
-  // The centre gondolas were replaced by the plaza (env/extension.ts PLAZA_PROPS): its islands are obstacles.
-  assert.ok(!isFree(g, PLAZA_PROPS.claw.x, PLAZA_PROPS.claw.z), "inside the claw machine");
-  assert.ok(!isFree(g, PLAZA_PROPS.center.x, PLAZA_PROPS.center.z), "inside the centre island");
-  assert.ok(!isFree(g, GATE_X + 3, 0), "inside the chained wing (unreachable)");
-  assert.ok(!isFree(g, GATE_X - 1, 0), "under the updates board");
+  assert.ok(isFree(g, 18, HALL.zc), "middle of the way to the gate");
+  assert.ok(!isFree(g, CLAW.x, CLAW.z), "inside the claw machine");
+  assert.ok(!isFree(g, STAGE.x, STAGE.z), "inside the dog's stage");
+  assert.ok(!isFree(g, DUCKY.x, DUCKY.z), "inside the duck's stage");
+  assert.ok(!isFree(g, HALL.x1 + 3, HALL.zc), "beyond the gate (bots stay in the hall)");
   assert.ok(WORLD.shelfSpots.length >= 6, `look spots ${WORLD.shelfSpots.length}`);
   assert.ok(WORLD.danceSpots.length >= 3, `dance spots ${WORLD.danceSpots.length}`);
   for (const s of [...WORLD.shelfSpots, ...WORLD.danceSpots]) assert.ok(isFree(g, s.x, s.z));
@@ -56,10 +54,10 @@ test("grid flood fill drops enclosed pockets", () => {
   assert.equal(findPath(g, [4, 4], [0, 0]), null);
 });
 
-test("paths go around gondolas and every leg stays on walkable ground", () => {
-  const from: [number, number] = [-3, -1.3]; // aisle between L1 and L2
-  const to: [number, number] = [-3, 2.4]; // next aisle over, between L2 and L3
-  assert.ok(!lineFree(WORLD.grid, from[0], from[1], to[0], to[1]), "straight line would cross L2");
+test("paths go around the stage and every leg stays on walkable ground", () => {
+  const from: [number, number] = [STAGE.x - 4.2, HALL.zc]; // in front of the dog
+  const to: [number, number] = [STAGE.x + 4.2, HALL.zc]; // behind it
+  assert.ok(!lineFree(WORLD.grid, from[0], from[1], to[0], to[1]), "straight line would cross the stage");
   const path = findPath(WORLD.grid, from, to);
   assert.ok(path && path.length >= 2, "found a path with at least one turn");
   let px = from[0], pz = from[1];
@@ -71,7 +69,7 @@ test("paths go around gondolas and every leg stays on walkable ground", () => {
   assert.deepEqual(path[path.length - 1], to);
 });
 
-test("simulated minutes: bots roam, never end up inside obstacles, never enter the wing, do silly things", () => {
+test("simulated minutes: bots roam, never end up inside obstacles, never leave the hall, do silly things", () => {
   const bots = createBots(WORLD, 3);
   const start = bots.map((b) => [b.motion.x, b.motion.z] as const);
   const travelled = bots.map(() => 0);
@@ -80,11 +78,11 @@ test("simulated minutes: bots roam, never end up inside obstacles, never enter t
   const dt = 1 / 30;
   for (let f = 0; f < 30 * 240; f++) {
     const prev = bots.map((b) => [b.motion.x, b.motion.z] as const);
-    stepBots(bots, WORLD, dt, { x: -9, z: -1.27, active: true });
+    stepBots(bots, WORLD, dt, { x: -0.9, z: 0.7, active: true });
     bots.forEach((b, i) => {
       travelled[i]! += Math.hypot(b.motion.x - prev[i]![0], b.motion.z - prev[i]![1]);
       modes.add(b.mode);
-      assert.ok(b.motion.x < GATE_X - 0.25, `${b.persona.name} stays out of the wing`);
+      assert.ok(b.motion.x < HALL.x1 + 0.2, `${b.persona.name} stays in the hall`);
       assert.ok(Number.isFinite(b.motion.x) && Number.isFinite(b.motion.z));
       botPose(b, f * dt, pose);
       assert.ok(Number.isFinite(pose.lift) && Number.isFinite(pose.turn));
@@ -133,7 +131,7 @@ test("some bots break into a run (Pip the most), the others never run", () => {
       const v = Math.hypot(b.motion.vx, b.motion.vz);
       top.set(b.persona.name, Math.max(top.get(b.persona.name) ?? 0, v));
       if (b.sprintT > 0) ran.set(b.persona.name, (ran.get(b.persona.name) ?? 0) + 1 / 30);
-      assert.ok(b.motion.x < GATE_X - 0.25, "runners stay out of the wing too");
+      assert.ok(b.motion.x < HALL.x1 + 0.2, "runners stay in the hall too");
     }
   }
   const runners = PERSONAS.filter((p) => p.dash > 0).map((p) => p.name);

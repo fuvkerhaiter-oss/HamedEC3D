@@ -1,6 +1,6 @@
 /**
  * Returns & Refunds template: EU/UK 14-day right of withdrawal (Directive 2011/83/EU incl. the online
- * withdrawal function of art. 11a added by Directive 2023/2673, Italian Consumer Code arts. 52–59, model form
+ * withdrawal function of art. 11a added by Directive 2023/2673, French Consumer Code arts. L.221-18 ff., model form
  * from Annex I(B)), legal guarantee, voluntary policy for US customers, dropshipping specifics (never return to
  * the parcel's sender address). NOT legal advice: fill every [BRACKET] and have a lawyer review.
  */
@@ -64,7 +64,7 @@ If an item arrives damaged, is faulty, or is not what you ordered, we will make 
 2. Do not throw away the item or the packaging until we have answered, in case the carrier needs to inspect it.
 3. We will offer you a replacement or a full refund. If we need the item back, we pay the return shipping and send you instructions.
 Please report visible transport damage as soon as you can, ideally within [7] days of delivery: it helps us claim from the carrier. This recommendation never shortens your legal rights.
-EU consumers also benefit from the legal guarantee of conformity for 2 years from delivery, as explained in our Terms of Sale. A defect that appears within one year of delivery is presumed to have existed at delivery. Under the guarantee you can ask for repair or replacement free of charge and, if that is not possible or not done in a reasonable time, a price reduction or a full refund.
+EU consumers also benefit from the legal guarantee of conformity for 2 years from delivery, as explained in our Terms of Sale. A defect that appears within two years of delivery is presumed to have existed at delivery. Under the guarantee you can ask for repair or replacement free of charge and, if that is not possible or not done in a reasonable time, a price reduction or a full refund.
 
 # 5. Lost, late or undelivered parcels
 If tracking shows no movement for a long time, your parcel is lost, or it is marked as delivered but you did not receive it, contact us at [SUPPORT EMAIL]. We will open an investigation with the carrier and, if the parcel cannot be found, we will send a replacement or refund you in full, including shipping. Until goods are delivered to you, the risk of loss is ours, not yours.

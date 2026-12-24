@@ -136,6 +136,7 @@ export const saveCouponAction = adminAction(
     id: optUuid, code: reqStr(40), name: str(120), kind: z.enum(["percent", "fixed"]), percent: z.string().optional(), amount: optMoneyAny,
     currency: z.preprocess((v) => (v === "" ? undefined : v), currency.optional()), minSubtotal: optMoneyAny, startsAt: str(30), endsAt: str(30),
     maxRedemptions: optInt(1, 1_000_000), perCustomerLimit: optInt(1, 1000), isActive: bool, appliesTo: z.enum(["all", "category", "product"]), targetIds: strList,
+    audience: z.enum(["public", "members", "personal"]), ownerEmail: optStr(254), minLevel: optInt(1, 10), isListed: bool, headline: str(160),
   }),
   async (i, { sql, actor }) => {
     let basisPoints: number | null = null;
@@ -155,8 +156,10 @@ export const saveCouponAction = adminAction(
     await friendly(() => saveCoupon(sql, actor, {
       id: i.id ?? undefined, code: i.code, name: i.name, kind: i.kind, basisPoints, amount: i.kind === "fixed" ? i.amount : null, currency: i.currency ?? null,
       minSubtotal: i.minSubtotal, startsAt, endsAt, maxRedemptions: i.maxRedemptions, perCustomerLimit: i.perCustomerLimit, isActive: i.isActive, appliesTo: i.appliesTo, targetIds,
+      audience: i.audience, ownerEmail: i.ownerEmail, minLevel: i.minLevel, isListed: i.isListed, headline: i.headline,
     }));
     revalidatePath("/admin/discounts");
+    revalidatePath("/club");
     return { ok: true, message: "Discount saved." };
   },
 );
@@ -212,7 +215,7 @@ export const publishPageAction = adminAction("content.manage", z.object({ id: uu
 export const settingsAction = adminAction(
   "settings.manage",
   z.object({
-    storeName: reqStr(120), supportEmail: optStr(254), baseCurrency: currency, lowStock: int(0, 100000), stockAllFaces: bool,
+    storeName: reqStr(120), supportEmail: optStr(254), baseCurrency: currency, lowStock: int(0, 100000),
     legalName: str(200), address: str(500), vatNumber: str(40), rea: str(40), rcs: str(80), siret: str(20), vatExempt: bool, sellerEmail: str(254),
   }),
   async (i, { sql, actor }) => {
@@ -220,7 +223,6 @@ export const settingsAction = adminAction(
     await setSetting(sql, actor, "store.support_email", i.supportEmail);
     await setSetting(sql, actor, "store.base_currency", i.baseCurrency);
     await setSetting(sql, actor, "store.default_low_stock_threshold", i.lowStock);
-    await setSetting(sql, actor, "store.stock_all_faces", i.stockAllFaces);
     await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, rea: i.rea, rcs: i.rcs, siret: i.siret, vatExempt: i.vatExempt, email: i.sellerEmail });
     expirePublicData(STOREFRONT_TAG);
     revalidatePath("/");

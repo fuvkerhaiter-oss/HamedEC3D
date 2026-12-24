@@ -114,7 +114,7 @@ export async function getProductDetail(db: Db, id: string) {
       left join public.supplier_products sp on sp.variant_id = v.id and sp.is_primary
       where v.product_id = ${id} order by v.sort_order, v.name`,
     db<{ id: string; storage_path: string; alt: string; sort_order: number }[]>`select * from public.product_images where product_id = ${id} order by sort_order`,
-    db<{ id: string; storage_path: string; height_m: string; is_primary: boolean }[]>`select id, storage_path, height_m::text, is_primary from public.product_3d_assets where product_id = ${id}`,
+    db<{ id: string; storage_path: string; height_m: string; triangle_count: number | null; file_bytes: number | null; is_primary: boolean }[]>`select id, storage_path, height_m::text, triangle_count, file_bytes::int, is_primary from public.product_3d_assets where product_id = ${id}`,
     db<{ face_id: string | null; priority: number; hidden_in_store: boolean }[]>`select face_id, priority, hidden_in_store from public.product_shelf_placements where product_id = ${id}`,
     db<{ n: number }[]>`select count(distinct oi.order_id)::int as n from public.order_items oi join public.product_variants v on v.id = oi.variant_id where v.product_id = ${id}`,
   ]);

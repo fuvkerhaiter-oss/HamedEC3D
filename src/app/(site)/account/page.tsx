@@ -2,6 +2,7 @@ import { UserRound, PackageSearch, ShoppingCart } from "lucide-react";
 import { IconTile } from "@/components/IconTile";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountNav } from "@/features/account/AccountNav";
 import { getAuthUser, getCustomerProfile } from "@/lib/supabase/server";
 import { listCustomerOrders } from "@/lib/checkout/order-history";
 import { listCustomerAddresses } from "@/lib/account/addresses";
@@ -27,7 +28,7 @@ export default async function AccountPage({
 
   if (!user) {
     return (
-      <main className="mx-auto w-full max-w-4xl px-5 py-12">
+      <div className="mx-auto w-full max-w-4xl px-5 py-12">
         {authError && (
           <div
             role="alert"
@@ -90,7 +91,7 @@ export default async function AccountPage({
             </Link>.
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -106,7 +107,7 @@ export default async function AccountPage({
   const recentOrders = orders.slice(0, 3);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-12">
+    <div className="mx-auto w-full max-w-5xl px-5 py-12">
       {/* Top Welcome Header */}
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-8 border-b border-line">
         <div>
@@ -137,20 +138,7 @@ export default async function AccountPage({
       </header>
 
       {/* Navigation Tabs */}
-      <nav className="mt-6 flex gap-2 border-b border-line pb-3 overflow-x-auto text-sm font-medium">
-        <Link href="/account" className="rounded-full bg-ink px-4 py-1.5 text-white">
-          Overview
-        </Link>
-        <Link href="/account/orders" className="rounded-full px-4 py-1.5 text-ink-soft transition hover:bg-sand hover:text-ink">
-          Orders ({orders.length})
-        </Link>
-        <Link href="/account/addresses" className="rounded-full px-4 py-1.5 text-ink-soft transition hover:bg-sand hover:text-ink">
-          Addresses ({addresses.length})
-        </Link>
-        <Link href="/account/security" className="rounded-full px-4 py-1.5 text-ink-soft transition hover:bg-sand hover:text-ink">
-          Security & Privacy
-        </Link>
-      </nav>
+      <AccountNav current="/account" counts={{ "/account/orders": orders.length, "/account/addresses": addresses.length }} />
 
       {/* Main Grid */}
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
@@ -262,6 +250,6 @@ export default async function AccountPage({
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

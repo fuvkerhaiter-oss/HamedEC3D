@@ -7,7 +7,7 @@ import {
   deleteProducts, exportProductsCsv, importProductsCsv, publishProblems, saveProduct, savePlacement, saveVariant, setProductStatus,
 } from "../../src/lib/admin/services/products";
 import { buildStoreLayout } from "../../src/features/store3d/layout";
-import { SUPERMARKET } from "../../src/features/store3d/env/supermarket";
+import { STORE_ENV } from "../../src/features/store3d/env/hall";
 import { IT_ADDRESS, makeAdmin, setupCommerce, startTestDb, type TestDb } from "./helpers";
 
 let t: TestDb;
@@ -56,14 +56,14 @@ test("a product created in the admin appears in the storefront catalog only once
   assert.deepEqual((await loadCatalogSql(t.sql, "", [])).products, []);
   assert.ok(cat2.categories.some((c) => c.name === "Pet Food"));
 
-  // 3D shelf mapping: pin to a face outside the benchmark aisle → that face is stocked with it.
-  await savePlacement(t.sql, admin, id, { faceId: "R3N", priority: 10, hiddenInStore: false });
+  // 3D shelf mapping: pin to a shelf outside the listed ones → that shelf is stocked with it.
+  await savePlacement(t.sql, admin, id, { faceId: "W4", priority: 10, hiddenInStore: false });
   const cat3 = await loadCatalogSql(t.sql, "");
-  const layout = buildStoreLayout(cat3.categories, cat3.products, SUPERMARKET, ["L1N", "L2S"]);
-  assert.ok(layout.stockedFaces.includes("R3N"));
-  assert.ok(layout.priceTags.some((tag) => tag.productId === id && tag.faceId === "R3N"));
+  const layout = buildStoreLayout(cat3.categories, cat3.products, STORE_ENV, ["W1", "W2"]);
+  assert.ok(layout.stockedFaces.includes("W4"));
+  assert.ok(layout.priceTags.some((tag) => tag.productId === id && tag.faceId === "W4"));
   await savePlacement(t.sql, admin, id, { faceId: null, priority: 0, hiddenInStore: true });
-  const hidden = buildStoreLayout(cat3.categories, (await loadCatalogSql(t.sql, "")).products, SUPERMARKET, ["L1N", "L2S"]);
+  const hidden = buildStoreLayout(cat3.categories, (await loadCatalogSql(t.sql, "")).products, STORE_ENV, ["W1", "W2"]);
   assert.ok(!hidden.priceTags.some((tag) => tag.productId === id), "hidden products are not shelved");
   assert.ok(!hidden.unplaced.includes(id));
 

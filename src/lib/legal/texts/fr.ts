@@ -146,6 +146,8 @@ Commandes : nom, email, adresse de livraison, téléphone éventuel, produits ac
 
 Compte client et connexion : email, historique de commandes. Base légale : contrat. Conservation : jusqu'à la suppression du compte, puis 3 ans.
 
+Club de fidélité (uniquement si vous y adhérez) : date d'adhésion et règles acceptées, points et leur motif, niveau, bons de réduction et, pour les jeux, pays de résidence et résultat du tirage. Base légale : contrat (règles du club). Conservation : jusqu'à votre départ du club ou la suppression du compte ; participations aux jeux : 6 mois après le tirage.
+
 Paiement : traité par Stripe ; nous ne recevons jamais vos données de carte. Base légale : contrat.
 
 Messages au service client : nom, email, contenu. Base légale : intérêt légitime à vous répondre. Conservation : 3 ans.
@@ -164,7 +166,7 @@ Le site n'utilise que des cookies et stockages nécessaires (panier, session, pr
 
 # Destinataires et transferts
 
-Prestataires : Vercel Inc. (hébergement, États-Unis), Supabase Inc. (base de données, États-Unis), Stripe Payments Europe Ltd (paiement, Irlande), Resend (emails, États-Unis), transporteurs et fournisseurs pour la livraison. Les transferts hors de l'Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne et, le cas échéant, le Data Privacy Framework.
+Prestataires : Vercel Inc. (hébergement, États-Unis), Supabase Inc. (base de données, États-Unis), Stripe Payments Europe Ltd (paiement, Irlande), Resend (emails, États-Unis), jsDelivr (réseau public de fichiers : uniquement si une enseigne ou un nom du magasin 3D contient des lettres absentes de notre police, votre navigateur les y télécharge, ce qui lui communique votre adresse IP), transporteurs et fournisseurs pour la livraison. Les transferts hors de l'Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne et, le cas échéant, le Data Privacy Framework.
 
 # Vos droits
 

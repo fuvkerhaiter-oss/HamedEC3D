@@ -6,6 +6,7 @@
  * or business credentials. Mock products are never described to search engines.
  */
 import type { Category, Product } from "../catalog/types";
+import { HOME_COUNTRY } from "../markets";
 import { toDecimalString } from "../money";
 
 export const SITE_NAME = "WEGO SHIIIP";
@@ -17,7 +18,7 @@ export const PRODUCTION_ORIGIN = "https://www.wegoshiiip.com";
 export const LOGO_PATH = "/brand/wego-shiiip-logo.png";
 /** Site-wide share image (app/opengraph-image.jpg). Pages that set their own openGraph must repeat it, since
  *  Next replaces (not merges) the openGraph object. */
-export const DEFAULT_OG_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "WEGO SHIIIP logo in front of an aisle of the interactive 3D pet store" };
+export const DEFAULT_OG_IMAGE = { url: "/opengraph-image.jpg", width: 1200, height: 630, alt: "WEGO SHIIIP: a huge golden balloon dog in the entrance hall of the 3D pet store and mall" };
 
 /**
  * Canonical origin, no trailing slash. NEXT_PUBLIC_SITE_URL wins (set it to the final https domain);
@@ -86,7 +87,7 @@ export function organizationLd(site: string, sameAs: string[] = []): Json {
     slogan: SITE_TAGLINE,
     url: `${site}/`,
     logo: absoluteUrl(LOGO_PATH, site),
-    address: { "@type": "PostalAddress", addressCountry: "IT" },
+    address: { "@type": "PostalAddress", addressCountry: HOME_COUNTRY },
     contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: `${site}/contact`, availableLanguage: ["English"] },
     ...(sameAs.length ? { sameAs } : {}),
   };
