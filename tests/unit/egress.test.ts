@@ -1,40 +1,57 @@
+/** Product media never comes straight from Supabase to a visitor: own address, few sizes, kept long. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import test from "node:test";
+import sharp from "sharp";
 import { canOptimize, resizedImageUrl } from "../../src/lib/catalog/image";
-import { cachedPublic, expirePublicData } from "../../src/lib/cache/public-data";
-import nextConfig from "../../next.config";
+import { deliverMedia } from "../../src/lib/media/deliver";
+import { mediaPath, parseMediaPath } from "../../src/lib/media/url";
 
-const SB = "https://abc.supabase.co/storage/v1/object/public";
-
-test("only this project's public product buckets go through the image optimizer", () => {
-  assert.ok(canOptimize(`${SB}/products/a/b.webp`));
-  assert.ok(canOptimize(`${SB}/product-images/x.jpg`));
-  assert.ok(!canOptimize(`${SB}/private-docs/invoice.pdf`));
-  assert.ok(!canOptimize("https://abc.supabase.co/storage/v1/object/sign/products/a.webp?token=x"), "signed URLs are never proxied");
-  assert.ok(!canOptimize("/api/media/a/b.webp"));
+test("only public product files have an address on our site", () => {
+  assert.equal(mediaPath("products", "a/b.webp"), "/media/products/a/b.webp");
+  assert.equal(mediaPath("product-models", "a/b.glb"), "/media/product-models/a/b.glb");
+  for (const [bucket, key] of [["private-docs", "invoice.pdf"], ["products", "a/b.svg"], ["products", "../secret.webp"], ["products", "a//b.webp"], ["product-models", "a.webp"], ["constructor", "a.webp"], ["products", "a.constructor"], ["products", "a/ü.webp"]] as const)
+    assert.equal(mediaPath(bucket, key), null, `${bucket}/${key}`);
 });
 
-test("3D shelf textures use a cached resized copy, not the original", () => {
-  const u = `${SB}/products/a/b.webp`;
-  assert.equal(resizedImageUrl(u, 640), `/_next/image?url=${encodeURIComponent(u)}&w=640&q=75`);
-  assert.equal(resizedImageUrl("/api/media/a/b.webp", 256), "/api/media/a/b.webp");
-  const sizes = [...(nextConfig.images?.deviceSizes ?? []), ...(nextConfig.images?.imageSizes ?? [])];
-  for (const w of [256, 640]) assert.ok(sizes.includes(w), `optimizer accepts w=${w}`);
+test("addresses are read back, with the few sizes we make", () => {
+  assert.deepEqual(parseMediaPath(["w640", "products", "a", "b.webp"]), { bucket: "products", key: "a/b.webp", width: 640, type: "image/webp" });
+  assert.deepEqual(parseMediaPath(["products", "a", "b.JPG"]), { bucket: "products", key: "a/b.JPG", width: null, type: "image/jpeg" });
+  for (const p of [["w641", "products", "a.webp"], ["w640", "product-models", "a.glb"], ["w640"], [], ["products"], ["products", "..", "a.webp"], ["products", "a", "%2e%2e", "b.webp"]]) assert.equal(parseMediaPath(p), null, p.join("/"));
 });
 
-test("public data cache calls through outside Next and expiring is a safe no-op", async () => {
-  let n = 0;
-  const get = cachedPublic("t", "public:test", async () => ++n);
-  assert.equal(await get(), 1);
-  assert.equal(await get(), 2, "no cache outside a Next server");
-  assert.doesNotThrow(() => expirePublicData("public:test"));
+test("a smaller copy is asked for at the next size up", () => {
+  assert.equal(resizedImageUrl("/media/products/a/b.webp", 64), "/media/w96/products/a/b.webp");
+  assert.equal(resizedImageUrl("/media/products/a/b.webp", 640), "/media/w640/products/a/b.webp");
+  assert.equal(resizedImageUrl("/media/products/a/b.webp", 3000), "/media/w1600/products/a/b.webp");
+  for (const url of ["/api/media/a/b.webp", "https://example.com/a.webp", "/media/product-models/a.glb"]) {
+    assert.ok(!canOptimize(url));
+    assert.equal(resizedImageUrl(url, 256), url);
+  }
 });
 
-test("static 3D/audio files get long browser caching; token pages stay no-store", async () => {
-  const rules = (await nextConfig.headers!()) as { source: string; headers: { key: string; value: string }[] }[];
-  const cc = (src: string) => rules.find((r) => r.source === src)?.headers.find((h) => h.key === "Cache-Control")?.value;
-  assert.match(cc("/models/:path*")!, /max-age=604800/);
-  assert.match(cc("/audio/:path*")!, /max-age=604800/);
-  assert.equal(cc("/order"), "private, no-store");
-  assert.equal(cc("/account/:path*"), "private, no-store");
+test("delivery: smaller, never larger, and kept long", async () => {
+  const stored = await sharp({ create: { width: 1200, height: 900, channels: 3, background: "#c84" } }).webp({ quality: 100 }).toBuffer();
+  const read = async () => ({ status: 200, body: new Uint8Array(stored).buffer });
+  const small = await deliverMedia(["w256", "products", "a", "b.webp"], read);
+  assert.equal(small.status, 200);
+  assert.match(small.headers.get("cache-control")!, /max-age=31536000, immutable/);
+  assert.match(small.headers.get("vercel-cdn-cache-control")!, /max-age=2592000/);
+  const meta = await sharp(Buffer.from(await small.arrayBuffer())).metadata();
+  assert.deepEqual([meta.width, meta.format], [256, "webp"]);
+  const whole = Buffer.from(await (await deliverMedia(["products", "a", "b.webp"], read)).arrayBuffer());
+  assert.ok(whole.equals(stored), "without a size the stored file is sent as it is");
+});
+
+test("delivery: errors are never kept for long, and bad addresses never reach Supabase", async () => {
+  let reads = 0;
+  const answer = (status: number) => async () => (reads++, { status, body: null });
+  const bad = await deliverMedia(["private-docs", "a.webp"], answer(200));
+  assert.deepEqual([bad.status, reads], [404, 0]);
+  const gone = await deliverMedia(["products", "a.webp"], answer(400));
+  assert.equal(gone.status, 404);
+  assert.match(gone.headers.get("vercel-cdn-cache-control")!, /max-age=300$/);
+  const down = await deliverMedia(["products", "a.webp"], answer(503));
+  assert.deepEqual([down.status, down.headers.get("cache-control")], [502, "no-store"]);
+  const broken = await deliverMedia(["products", "a.webp"], async () => Promise.reject(new Error("offline")));
+  assert.equal(broken.status, 502);
 });

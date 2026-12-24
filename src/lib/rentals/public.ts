@@ -1,6 +1,7 @@
 import { shopSize, SHOP_UNITS } from "@/features/store3d/env/shops";
 import { shopWhere, type PublicShop, type PublicStorefront } from "@/features/rentals/format";
 import { loadAdSlides, loadDoorStyles, loadShopLogos, loadSignFonts, loadStorefronts } from "../tenants/service";
+import { cachedPublic, SHOPS_TAG } from "../cache/public-data";
 import { getSql, isDbConfigured } from "../db/client";
 import { logError } from "../log";
 import { allShopStates, type ShopState } from "./availability";
@@ -35,37 +36,57 @@ export function toPublicShops(
   });
 }
 
-/** Live shop availability; without a database (or on a DB error) every shop shows as available. */
-export async function loadPublicShops(): Promise<PublicShop[]> {
-  if (!isDbConfigured()) return toPublicShops(allShopStates([]));
-  try {
-    const sql = getSql();
-    const [states, storefronts, doors, logos, signFonts, adSlides] = await Promise.all([
-      getShopStates(sql),
-      loadStorefronts(sql).catch((e) => {
-        logError("tenant storefronts failed", e);
-        return {};
-      }),
-      loadDoorStyles(sql).catch((e) => {
-        logError("shop door styles failed", e);
-        return {};
-      }),
-      loadShopLogos(sql).catch((e) => {
-        logError("shop logos failed", e);
-        return {};
-      }),
-      loadSignFonts(sql).catch((e) => {
-        logError("shop sign fonts failed", e);
-        return {};
-      }),
-      loadAdSlides(sql).catch((e) => {
-        logError("shop ad slides failed", e);
-        return {};
-      }),
-    ]);
-    return toPublicShops(states, storefronts, doors, logos, signFonts, adSlides);
-  } catch (e) {
+/** A part that couldn't be read (say, the shop logos): the page is still shown, but this result is not kept. */
+class PartlyLoaded extends Error {
+  constructor(readonly shops: PublicShop[]) {
+    super("some shop details couldn't be read");
+  }
+}
+
+async function readShops(): Promise<PublicShop[]> {
+  const sql = getSql();
+  let partly = false;
+  const part = <T,>(what: string, read: Promise<Record<string, T>>) =>
+    read.catch((e): Record<string, T> => {
+      logError(`${what} failed`, e);
+      partly = true;
+      return {};
+    });
+  const [states, storefronts, doors, logos, signFonts, adSlides] = await Promise.all([
+    getShopStates(sql),
+    part("tenant storefronts", loadStorefronts(sql)),
+    part("shop door styles", loadDoorStyles(sql)),
+    part("shop logos", loadShopLogos(sql)),
+    part("shop sign fonts", loadSignFonts(sql)),
+    part("shop ad slides", loadAdSlides(sql)),
+  ]);
+  const shops = toPublicShops(states, storefronts, doors, logos, signFonts, adSlides);
+  if (partly) throw new PartlyLoaded(shops);
+  return shops;
+}
+
+/** Bookings and rentals also end by themselves: a shop whose time is over is free again, even in kept data. */
+export function withEndedShopsFree(shops: PublicShop[], now = new Date()): PublicShop[] {
+  const free = toPublicShops([]);
+  return shops.map((s) => (s.until && new Date(s.until) <= now ? (free.find((f) => f.id === s.id) ?? s) : s));
+}
+
+const SHOPS_TTL_S = 900;
+const cachedShops = cachedPublic("public-shops-v1", SHOPS_TAG, readShops, {
+  ttl: SHOPS_TTL_S,
+  fallback: (e) => {
+    if (e instanceof PartlyLoaded) return e.shops;
     logError("rental shop states failed", e);
     return toPublicShops(allShopStates([]));
-  }
+  },
+});
+
+/**
+ * The mall's shops as visitors see them. Kept for up to 15 minutes and renewed at once by every booking, payment, tenant
+ * or admin change (expirePublicData(SHOPS_TAG)); a booking itself always checks the database. Without a database (or
+ * on an error) every shop shows as available.
+ */
+export async function loadPublicShops(): Promise<PublicShop[]> {
+  if (!isDbConfigured()) return toPublicShops(allShopStates([]));
+  return withEndedShopsFree(await cachedShops());
 }

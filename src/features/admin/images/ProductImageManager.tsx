@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ImageView } from "@/lib/admin/services/images";
 import { altImageAction, deleteImageAction, reorderImagesAction, setPrimaryImageAction } from "@/app/admin/(panel)/products/image-actions";
 import { ACCEPT, compressIfNeeded, inspectImage, kb, uploadWithProgress } from "./client-image";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 type Staged = {
   id: string;
@@ -168,7 +169,7 @@ export function ProductImageManager({ productId, productName, images: initial, c
             >
               <button type="button" className="block w-full" onClick={() => setLightbox({ url: im.url, alt: im.alt })} aria-label={`Preview image ${idx + 1}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- admin preview of storage objects */}
-                <img src={im.url} alt={im.alt || `${productName} image ${idx + 1}`} className="aspect-square w-full rounded-lg bg-sand object-cover" loading="lazy" />
+                <img src={resizedImageUrl(im.url, 256)} alt={im.alt || `${productName} image ${idx + 1}`} className="aspect-square w-full rounded-lg bg-sand object-cover" loading="lazy" />
               </button>
               {im.is_primary && <span className="absolute left-3 top-3 rounded-full bg-brand px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">Main</span>}
               {replacing?.id === im.id && (
@@ -273,7 +274,7 @@ export function ProductImageManager({ productId, productName, images: initial, c
       {lightbox && (
         <div role="dialog" aria-modal="true" aria-label="Image preview" className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4" onClick={() => setLightbox(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- full-size preview */}
-          <img src={lightbox.url} alt={lightbox.alt} className="max-h-[85vh] max-w-full rounded-xl bg-white object-contain" />
+          <img src={resizedImageUrl(lightbox.url, 1600)} alt={lightbox.alt} className="max-h-[85vh] max-w-full rounded-xl bg-white object-contain" />
           <button type="button" className="absolute right-4 top-4 rounded-full bg-cream px-3 py-1 text-sm" onClick={() => setLightbox(null)}>Close</button>
         </div>
       )}

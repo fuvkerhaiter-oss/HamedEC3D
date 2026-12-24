@@ -1,16 +1,12 @@
-/** next/image optimization only for hosts configured in next.config (Supabase Storage); everything else is served as-is. */
+import { MEDIA_WIDTHS } from "../media/url";
+
+/** Photos we can make smaller copies of (our own /media address). External and local development images are used as they are. */
 export function canOptimize(url: string): boolean {
-  return /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/(products|product-images)\//.test(url); // = next.config remotePatterns
+  return /^\/media\/(products|product-images)\//.test(url);
 }
 
-/** Widths the Next image optimizer accepts (must stay in next.config `images.imageSizes`/`deviceSizes`). */
-export const OPTIMIZER_WIDTHS = [256, 640] as const;
-
-/**
- * URL of a resized WebP copy for non-<Image> consumers (3D shelf textures): served from the image optimizer's
- * cache, so the full-size original is fetched from Supabase once per width instead of on every store visit.
- * Hosts we can't optimize are returned unchanged.
- */
-export function resizedImageUrl(url: string, width: (typeof OPTIMIZER_WIDTHS)[number]): string {
-  return canOptimize(url) ? `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75` : url;
+/** Address of a smaller copy: the next width we make that is at least `width`. Other images are returned unchanged. */
+export function resizedImageUrl(url: string, width: number): string {
+  if (!canOptimize(url)) return url;
+  return url.replace("/media/", `/media/w${MEDIA_WIDTHS.find((w) => w >= width) ?? MEDIA_WIDTHS.at(-1)}/`);
 }

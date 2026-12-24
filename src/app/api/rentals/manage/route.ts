@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
 import { leaseUrl, siteUrl, verifyLeaseToken } from "@/lib/checkout/order-link";
 import { getSql, isDbConfigured } from "@/lib/db/client";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ redirectUrl: await cardUpdateUrl(l, leaseUrl(siteUrl(req), leaseId)) });
     }
     await setTrialCancelled(db, leaseId, action === "cancel");
+    expirePublicData(SHOPS_TAG);
     revalidatePath("/rent-a-shop");
     return NextResponse.json({ ok: true });
   } catch (e) {

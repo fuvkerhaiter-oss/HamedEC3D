@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ContactForm, OrderLookupForm } from "@/features/support/SupportForms";
 import { BusinessDetails } from "@/components/BusinessDetails";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Help & contact",

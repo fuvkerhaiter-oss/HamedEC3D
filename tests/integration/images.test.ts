@@ -110,3 +110,41 @@ test("every image change is in the activity log", async () => {
   const rows = await t.sql<{ action: string }[]>`select distinct action from public.admin_activity_log where entity = 'product' and action like 'product.image%'`;
   assert.deepEqual(rows.map((r) => r.action).sort(), ["product.image.delete", "product.image.primary", "product.image.reorder", "product.image.replace", "product.image.upload"]);
 });
+
+test("cleanup keeps every file a shop renter uses (product photo, logo, TV slide)", async () => {
+  const { data, mimeType } = await img("#654321");
+  const key = (n: number) => `${oliveId}/${String(n).repeat(8)}-0000-4000-8000-000000000000.webp`;
+  const old = new Date(Date.now() - 72 * 3600_000);
+  for (const n of [3, 4, 5, 6]) {
+    await storage.put(key(n), data, mimeType);
+    utimesSync(path.join(mediaDir, key(n)), old, old);
+  }
+  const [tenant] = await t.sql<{ id: string }[]>`
+    insert into public.tenant_accounts (user_id, brand_name, logo_bucket, logo_path) values (gen_random_uuid(), 'Kept Pictures', ${storage.bucket}, ${key(3)}) returning id`;
+  await t.sql`insert into public.tenant_ad_slides (tenant_id, image_bucket, image_path) values (${tenant!.id}, ${storage.bucket}, ${key(4)})`;
+  await t.sql`insert into public.tenant_products (tenant_id, title, price, currency, image_bucket, image_path) values (${tenant!.id}, 'Lamp', 1000, 'EUR', ${storage.bucket}, ${key(5)})`;
+  assert.deepEqual((await cleanupOrphans(t.sql, storage, null, 24 * 60)).deleted, [key(6)], "only the file nobody uses");
+  await t.sql`delete from public.tenant_accounts where id = ${tenant!.id}`;
+});
+
+test("cleanup knows every place in the database that can hold a file", async () => {
+  const rows = await t.sql<{ place: string }[]>`
+    select table_name || '.' || column_name as place from information_schema.columns
+     where table_schema = 'public' and (column_name like '%bucket' or column_name = 'storage_path' or column_name like '%image_path') order by 1`;
+  // A new place? Add it to filesInUse in src/lib/admin/services/images.ts FIRST, then here. Otherwise its files are deleted.
+  assert.deepEqual(rows.map((r) => r.place), [
+    "product_3d_assets.storage_path", "product_images.bucket", "product_images.storage_path", "tenant_accounts.logo_bucket",
+    "tenant_ad_slides.image_bucket", "tenant_ad_slides.image_path", "tenant_products.image_bucket", "tenant_products.image_path",
+  ]);
+});
+
+test("the automatic cleanup stops when it would delete far more than usual", async () => {
+  const removed: string[] = [];
+  const old = new Date(Date.now() - 72 * 3600_000);
+  const objects = Array.from({ length: 40 }, (_, i) => ({ key: `${oliveId}/${String(i).padStart(8, "0")}-0000-4000-8000-000000000000.webp`, createdAt: i === 0 ? null : old }));
+  const fake = { bucket: storage.bucket, list: async () => objects, remove: async (keys: string[]) => void removed.push(...keys) } as unknown as MediaStorage;
+  const r = await cleanupOrphans(t.sql, fake, null, 60);
+  assert.equal(removed.length, 0);
+  assert.match(r.stopped!, /39 of 40/);
+  assert.equal((await cleanupOrphans(t.sql, fake, admin, 60)).deleted.length, 39, "an admin who asks for it gets it; a file without a date stays");
+});

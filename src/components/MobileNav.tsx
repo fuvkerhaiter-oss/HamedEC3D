@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { usePathname } from "next/navigation";
 
 /** Phone section links under the header banner (the banner has no room for them). Highlights the current section. */

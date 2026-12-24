@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { LoadingScreenStatic } from "./hud/LoadingScreen";
 import type { StoreCatalog } from "./StoreScene";

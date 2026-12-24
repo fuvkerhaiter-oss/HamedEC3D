@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import * as THREE from "three";
-import { canOptimize, resizedImageUrl } from "@/lib/catalog/image";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 /**
- * Loads an image as a texture (sRGB), served through the image optimiser when allowed. Returns null while loading,
+ * Loads an image as a texture (sRGB), as a smaller copy when we can make one. Returns null while loading,
  * when there's no URL or when it fails (callers show a placeholder); disposes the texture on change/unmount.
  */
 export function useImageTexture(url: string | null, width: 256 | 640 = 256): THREE.Texture | null {
@@ -17,7 +17,7 @@ export function useImageTexture(url: string | null, width: 256 | 640 = 256): THR
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin("anonymous");
     loader.load(
-      canOptimize(url) ? resizedImageUrl(url, width) : url,
+      resizedImageUrl(url, width),
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;

@@ -344,7 +344,7 @@ export function sendPose(x: number, y: number, z: number, yaw: number, now: numb
     else needsFallback = true;
   }
   const moved = !lastSent || pose.some((v, i) => Math.abs(v - lastSent![i]!) > 0.02);
-  if (needsFallback && now - lastBroadcast > 400 && (moved || now - lastBroadcast > 2000)) {
+  if (needsFallback && now - lastBroadcast > 400 && (moved || now - lastBroadcast > 8000)) {
     lastBroadcast = now;
     lastSent = pose;
     channel.send({ type: "broadcast", event: "pose", payload: { from: ID, p: pose } }).catch(() => {});

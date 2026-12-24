@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ClubBoard } from "@/features/club/ClubBoard";
 import { cash } from "@/features/club/format";
 import { bonusText, DEFAULT_PROGRAM, type ClubProgram } from "@/lib/club/program";
@@ -7,7 +7,7 @@ import { loadProgram } from "@/lib/club/service";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { logError } from "@/lib/log";
 
-export const revalidate = 300;
+export const revalidate = 900;
 export const metadata: Metadata = {
   title: "Rewards club",
   description: "Join the WEGO SHIIIP club for free: points on every order, levels, vouchers, member deals and giveaways.",

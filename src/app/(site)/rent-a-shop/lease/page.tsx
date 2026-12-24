@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ManageTrial } from "@/features/rentals/ManageTrial";
 import { RenewForm } from "@/features/rentals/RenewForm";
 import { SHOP_UNITS } from "@/features/store3d/env/shops";

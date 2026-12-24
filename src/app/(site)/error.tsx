@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 
 /** Any storefront page that fails to render (e.g. database briefly unreachable). Details stay in server logs. */
 export default function SiteError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {

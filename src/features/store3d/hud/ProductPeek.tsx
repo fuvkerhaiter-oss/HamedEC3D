@@ -1,8 +1,7 @@
 "use client";
 
 import { Hand } from "lucide-react";
-import Image from "next/image";
-import { canOptimize } from "@/lib/catalog/image";
+import { MediaImage } from "@/components/MediaImage";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import { categoryColor } from "@/lib/catalog/colors";
@@ -147,7 +146,7 @@ function PeekCallout({ product, catalog, leaving }: { product: Product; catalog:
                 {gallery.length > 1 ? (
                   <PhotoSlideshow key={product.id} images={gallery} sizes="(max-width: 640px) 110px, 340px" decorative active={!leaving} />
                 ) : product.imageUrl ? (
-                  <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt="" fill sizes="(max-width: 640px) 110px, 340px" className="object-contain" />
+                  <MediaImage src={product.imageUrl} alt="" fill sizes="(max-width: 640px) 110px, 340px" className="object-contain" />
                 ) : (
                   <span className="vsw-peek-initial" aria-hidden>{product.name.slice(0, 1)}</span>
                 )}

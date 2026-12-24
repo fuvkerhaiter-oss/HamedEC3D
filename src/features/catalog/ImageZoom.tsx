@@ -3,10 +3,9 @@
  * Full-screen product photo. Tap/click zooms 2.5× at that point, drag pans while zoomed, tap again to zoom out.
  * Esc or the close button closes it; focus returns to the page. Works with touch and mouse (pointer events).
  */
-import Image from "next/image";
+import { MediaImage } from "@/components/MediaImage";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { canOptimize } from "@/lib/catalog/image";
 
 const SCALE = 2.5;
 
@@ -65,7 +64,7 @@ export function ImageZoom({ src, alt, onClose }: { src: string; alt: string; onC
         }}
       >
         <div className="absolute inset-0 transition-transform duration-200" style={{ transform: zoomed ? `scale(${SCALE})` : "none", transformOrigin: `${origin.x}% ${origin.y}%` }}>
-          <Image src={src} alt={alt} fill sizes="100vw" quality={90} unoptimized={!canOptimize(src)} className="object-contain" draggable={false} />
+          <MediaImage src={src} alt={alt} fill sizes="100vw" className="object-contain" draggable={false} />
         </div>
       </div>
       <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-xs text-cream/70">{zoomed ? "Drag to look around · tap to zoom out" : "Tap the photo to zoom in"}</p>

@@ -6,7 +6,11 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { metaDescription } from "@/lib/seo/site";
 import { parseCmsBody } from "@/lib/storefront/cms-body";
 
-export const revalidate = 60;
+// Made on the first visit, then served without a server call until somebody edits a page (Admin → Website Content).
+export const revalidate = 3600;
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [page, { business }] = await Promise.all([getPublishedPage((await params).slug), getStorefrontSettings()]);

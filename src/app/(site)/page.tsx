@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import park from "@/assets/home/mall/park.webp";
 import claw from "@/assets/home/mall/claw.webp";
 import duck from "@/assets/home/mall/duck.webp";
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 const SOCIAL = (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((s) => s.trim()).filter((s) => s.startsWith("https://"));
 
 // Hero copy is editable in Admin → Website Content (empty fields keep the defaults below).
-export const revalidate = 60;
+export const revalidate = 3600;
 
 /** Facts the code guarantees (no review counts, sales numbers or delivery promises). */
 const TRUST = [
@@ -75,7 +75,7 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [{ home, supporters }, { categories, products }, shops, club] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram()]);
+  const [{ home, supporters, saver }, { categories, products }, shops, club] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram()]);
   const freeShops = shops.filter((s) => s.state === "available").length;
   const site = siteUrl();
   const now = new Date();
@@ -104,7 +104,7 @@ export default async function HomePage() {
         freeText={shopsFreeText(freeShops, shops.length)}
         company={multiplayerEnabled()}
         shops={shops.map((s) => ({ id: s.id, label: s.label.replace("SHOP", "Shop"), where: s.where, size: `${s.widthM} by ${s.depthM} metres`, brand: s.state === "rented" ? s.brand : null, free: s.state === "available" }))}
-        catalog={{ categories, products, supporters, shops }}
+        catalog={{ categories, products, supporters, shops, saver }}
       />
 
       {/* Brands: type a name, see it on a real shop of the mall. Prices are the ones the checkout charges. */}

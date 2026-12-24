@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { fmtDay, fmtPrice } from "@/features/rentals/format";
 import { ManageTrial } from "@/features/rentals/ManageTrial";
 import { RenewForm } from "@/features/rentals/RenewForm";

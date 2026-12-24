@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, fmtDate, fmtMoney, Notice, PageHeader, Stat, TestBadge } from "@/features/admin/ui";
 import { fmtPrice, shopWhere } from "@/features/rentals/format";

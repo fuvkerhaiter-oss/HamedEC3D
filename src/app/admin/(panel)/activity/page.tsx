@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActivityTabs } from "@/features/admin/ActivityTabs";
 import { Card, EmptyState, fmtDate, PageHeader, Table } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";

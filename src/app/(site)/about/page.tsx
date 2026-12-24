@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { BusinessDetails } from "@/components/BusinessDetails";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { getStorefrontSettings, listPublishedPages } from "@/lib/storefront/settings";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "About us",

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
 import { adminAction, UserError } from "@/lib/admin/guard";
 import { bool, optStr, uuid } from "@/lib/admin/form";
@@ -9,6 +10,7 @@ import { DoorStyleInput, doorStyleFrom } from "@/lib/rentals/door-style";
 import { getTenant, setDoorStyle, setMonthlyFee, setProductHidden, setSuspended, setTenantNote } from "@/lib/tenants/service";
 
 const refresh = (id?: string) => {
+  expirePublicData(SHOPS_TAG);
   revalidatePath("/admin/rentals/tenants");
   if (id) revalidatePath(`/admin/rentals/tenants/${id}`);
   revalidatePath("/store");

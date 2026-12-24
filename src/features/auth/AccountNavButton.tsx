@@ -2,7 +2,7 @@
 
 import { UserRound, LayoutDashboard, Package, MapPin, ShieldCheck, Store, LogOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useAuth } from "./useAuth";
 import { useAuthStore } from "./auth-store";
 

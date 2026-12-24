@@ -4,10 +4,12 @@
  * {tenantId}/{uuid}.webp; the old file is removed when nothing references it any more.
  */
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { NextResponse } from "next/server";
-import { ImageValidationError, MAX_UPLOAD_BYTES, processProductImage } from "@/lib/media/process";
+import { ImageValidationError, MAX_UPLOAD_BYTES, processProductImage, TENANT_PHOTO } from "@/lib/media/process";
 import { getMediaStorage, mediaStatus } from "@/lib/media/storage";
 import { rateLimited } from "@/lib/rate-limit";
+import { storageFull } from "@/lib/usage/watch";
 import { getSellerContext } from "@/lib/tenants/access";
 import { addAdSlide, getOwnProduct, mediaUrl, newImageKey, removeImageIfUnused, setLogo, setProductImage, TenantError } from "@/lib/tenants/service";
 import { getSql } from "@/lib/db/client";
@@ -38,8 +40,11 @@ export async function POST(req: Request) {
   const tenant = ctx.tenant;
   if (target === "product" && !(await getOwnProduct(sql, tenant.id, productId))) return json(404, { error: "That product no longer exists." });
 
+  const full = await storageFull(sql);
+  if (full) return json(507, { error: full });
+
   try {
-    const img = await processProductImage(Buffer.from(await file.arrayBuffer()));
+    const img = await processProductImage(Buffer.from(await file.arrayBuffer()), TENANT_PHOTO);
     const key = newImageKey(tenant.id);
     await storage.put(key, img.data, img.mimeType);
     let old: { bucket: string; path: string } | null = null;
@@ -58,6 +63,7 @@ export async function POST(req: Request) {
       throw e;
     }
     if (old) await removeImageIfUnused(sql, storage, old.bucket, old.path);
+    expirePublicData(SHOPS_TAG);
     revalidatePath("/store");
     revalidatePath("/seller", "layout");
     return json(200, { url: mediaUrl(storage.bucket, key), id: slideId });

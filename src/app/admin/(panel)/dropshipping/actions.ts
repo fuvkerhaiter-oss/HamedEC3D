@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expirePublicData } from "@/lib/cache/public-data";
 import { z } from "zod";
 import { adminAction, UserError } from "@/lib/admin/guard";
 import { bool, currency, int, optStr, reqStr, uuid } from "@/lib/admin/form";
@@ -10,6 +11,7 @@ import { syncSupplierOrders } from "@/lib/fulfillment/tracking-sync";
 import { fromDecimalString } from "@/lib/money";
 
 const done = (message: string) => {
+  expirePublicData(CATALOG_TAG);
   revalidatePath("/admin/dropshipping");
   return { ok: true as const, message };
 };

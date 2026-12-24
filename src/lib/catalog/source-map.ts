@@ -1,5 +1,6 @@
 /** Pure mapping from Supabase (PostgREST) rows to domain products. No network imports. */
 import { isCurrencyCode, money, type Money } from "../money";
+import { mediaPath } from "../media/url";
 import type { Product } from "./types";
 
 /** Height used for placeholder shapes when a product has no real 3D model yet. */
@@ -50,6 +51,8 @@ export const LOCAL_MODEL_PREFIX = "local:";
 export function publicStorageUrl(supabaseUrl: string, bucket: string, path: string): string {
   if (path.toLowerCase().startsWith("https://")) return path; // externally hosted media (admin "image URL")
   if (bucket === LOCAL_MEDIA_BUCKET) return `/api/media/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const own = mediaPath(bucket, path);
+  if (own) return own; // served by our own site, so visitors don't use up Supabase's download allowance
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${encoded}`;
 }

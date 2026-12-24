@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, fmtMoney, Notice, PageHeader, StatusBadge, statusLabel, Table, TestBadge } from "@/features/admin/ui";

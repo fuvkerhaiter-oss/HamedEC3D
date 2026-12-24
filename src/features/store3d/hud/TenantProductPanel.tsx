@@ -3,6 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useEffect } from "react";
 import { fmtPrice, type PublicShop } from "@/features/rentals/format";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 /**
  * In-store panel for a shop renter's product: photo, price, description, the brand, and "Buy" → the renter's own
@@ -32,7 +33,7 @@ export function TenantProductPanel({ shopId, productId, shops, onClose }: { shop
         <div className="relative aspect-square bg-sand sm:aspect-auto">
           {p.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.imageUrl} alt={p.title} className="h-full w-full object-cover" />
+            <img src={resizedImageUrl(p.imageUrl, 1080)} alt={p.title} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full min-h-64 items-center justify-center p-8 text-center font-display text-2xl font-bold text-white" style={{ background: accent }}>
               {p.title}
@@ -45,7 +46,7 @@ export function TenantProductPanel({ shopId, productId, shops, onClose }: { shop
           <div className="flex items-center gap-2.5">
             {store.logoUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={store.logoUrl} alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-line" />
+              <img src={resizedImageUrl(store.logoUrl, 96)} alt="" className="h-9 w-9 rounded-lg object-cover ring-1 ring-line" />
             )}
             <div className="min-w-0">
               <p className="truncate text-xs font-bold uppercase tracking-[0.16em]" style={{ color: accent }}>{store.brand}</p>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
@@ -8,7 +8,7 @@ import { getCatalog } from "@/lib/catalog/source";
 import { GUIDES, getGuide, type GuideBlock } from "@/lib/content/guides";
 import { DEFAULT_OG_IMAGE, articleLd, categoryPath, isIndexable, siteUrl } from "@/lib/seo/site";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 export const dynamicParams = false;
 export function generateStaticParams() {
   return GUIDES.map((g) => ({ slug: g.slug }));

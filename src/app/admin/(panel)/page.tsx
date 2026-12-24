@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { DateRangeForm } from "@/features/admin/DateRangeForm";
 import { Icon, type IconName } from "@/features/admin/icons";
 import { BarChart, Card, EmptyState, fmtDate, fmtMoney, HBars, Notice, PageHeader, Stat, StatusBadge, statusLabel, Table, TestBadge } from "@/features/admin/ui";

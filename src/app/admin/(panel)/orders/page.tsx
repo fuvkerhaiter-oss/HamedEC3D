@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { DateRangeForm } from "@/features/admin/DateRangeForm";
 import { Card, EmptyState, fmtDate, fmtMoney, PageHeader, Pagination, StatusBadge, statusLabel, Table, TestBadge } from "@/features/admin/ui";
 import { resolveRange } from "@/lib/admin/date-range";

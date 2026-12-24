@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Lock, Minus, Plus, RotateCcw, ShoppingCart, Trash2, X } from "lucide-react";
 import { useEffect } from "react";
 import { track } from "@/features/analytics/track";
-import Image from "next/image";
-import { canOptimize } from "@/lib/catalog/image";
+import { MediaImage } from "@/components/MediaImage";
 import { formatMoney } from "@/lib/money";
 import { MARKETS } from "@/lib/markets";
 import { MAX_LINE_QUANTITY } from "@/lib/cart/pricing";
@@ -111,7 +110,7 @@ export function CartDrawer() {
               >
                 {l.imageUrl ? (
                   // 64 px thumbnail: optimized WebP instead of the full-size original
-                  <Image src={l.imageUrl} unoptimized={!canOptimize(l.imageUrl)} alt="" width={64} height={64} className="h-20 w-20 shrink-0 rounded-lg bg-sand object-cover ring-1 ring-line" />
+                  <MediaImage src={l.imageUrl} alt="" width={64} height={64} className="h-20 w-20 shrink-0 rounded-lg bg-sand object-cover ring-1 ring-line" />
                 ) : (
                   <span aria-hidden className={`grid h-20 w-20 shrink-0 place-items-center rounded-lg font-display text-2xl text-ink-soft bg-sand ring-1 ring-line`}>
                     {l.productName.slice(0, 1)}

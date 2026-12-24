@@ -5,7 +5,7 @@
  * deals, giveaways and events, discoveries. `compact` leaves out the history and the "leave" button.
  */
 import { CalendarDays, Check, Compass, Copy, Gift, Sparkles, Tag, Ticket } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { useCart } from "@/features/cart/cart-store";

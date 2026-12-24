@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { flushEmailOutbox } from "@/lib/email/outbox";
 import { leaseUrl, orderUrl, siteUrl } from "@/lib/checkout/order-link";
 import { getSql, type Tx } from "@/lib/db/client";
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
   await db.begin((tx) => handlePaymentWebhook(sim, rawBody, headers, pgWebhookStore(tx as unknown as Tx, { isTest: true })));
   after(() => flushEmailOutbox(db).catch((e) => logError("email flush failed", e)));
   if (leaseId) {
+    expirePublicData(SHOPS_TAG);
     revalidatePath("/store");
     revalidatePath("/rent-a-shop");
     return NextResponse.redirect(`${leaseUrl(siteUrl(req), leaseId)}&paid=1`, 303);

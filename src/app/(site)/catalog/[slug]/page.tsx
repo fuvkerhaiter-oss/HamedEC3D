@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
@@ -16,9 +16,9 @@ import { deliveryRange, type DeliveryRange } from "@/lib/shipping/summary";
 import { listPublishedPages } from "@/lib/storefront/settings";
 import { DEFAULT_OG_IMAGE, categoryPath, productDescription, productLd, productPath, productTitle, siteUrl } from "@/lib/seo/site";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 // None at build time (the build must not depend on the database): each product page is rendered on its first
-// visit, then served from the cache and refreshed at most every 60 s (and right after admin edits).
+// visit, then served from the cache and rebuilt right after every change (lib/cache/public-data).
 export function generateStaticParams(): { slug: string }[] {
   return [];
 }

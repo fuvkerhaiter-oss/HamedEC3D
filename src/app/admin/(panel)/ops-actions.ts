@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { expirePublicData, STOREFRONT_TAG } from "@/lib/cache/public-data";
+import { expirePublicData, STOREFRONT_TAG, CATALOG_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
 import { adminAction, UserError } from "@/lib/admin/guard";
 import { bool, currency, int, money as moneyField, optInt, optMoneyAny, optStr, optUuid, reqStr, str, strList, uuid } from "@/lib/admin/form";
@@ -167,6 +167,7 @@ export const saveCouponAction = adminAction(
 // ───────────────── Reviews ─────────────────
 export const moderateAction = adminAction("reviews.moderate", z.object({ id: uuid, status: z.enum(["approved", "rejected", "hidden", "pending"]) }), async (i, { sql, actor }) => {
   await friendly(() => moderateReview(sql, actor, i.id, i.status));
+  expirePublicData(CATALOG_TAG); // product pages show the approved reviews
   revalidatePath("/admin/reviews");
   return { ok: true };
 });

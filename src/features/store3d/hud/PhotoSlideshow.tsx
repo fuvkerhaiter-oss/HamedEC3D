@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
+import { MediaImage } from "@/components/MediaImage";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type RefObject } from "react";
-import { canOptimize } from "@/lib/catalog/image";
 import type { ProductImage } from "@/lib/catalog/types";
 import { slideLayers, stepIndex } from "./slideshow";
 
@@ -133,7 +132,7 @@ export function PhotoSlideshow({
         const on = i === current;
         return (
           <div key={i} className="absolute inset-0 bg-white transition-opacity duration-700 ease-in-out motion-reduce:transition-none" style={{ opacity: on ? 1 : 0 }} aria-hidden={!on || undefined}>
-            <Image src={g.url} unoptimized={!canOptimize(g.url)} alt={decorative ? "" : g.alt} fill sizes={sizes} className="object-contain" draggable={false} onLoad={() => onLoaded(g.url)} />
+            <MediaImage src={g.url} alt={decorative ? "" : g.alt} fill sizes={sizes} className="object-contain" draggable={false} onLoad={() => onLoaded(g.url)} />
           </div>
         );
       })}

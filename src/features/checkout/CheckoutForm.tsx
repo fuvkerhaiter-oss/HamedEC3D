@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { PricedCart } from "@/lib/cart/pricing";
 import { EU_COUNTRIES, HOME_COUNTRY, MARKETS, type MarketId } from "@/lib/markets";

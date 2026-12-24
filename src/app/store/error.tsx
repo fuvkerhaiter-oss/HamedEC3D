@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 
 /** Shown when the store can't load the catalog (e.g. database unreachable). Details stay in server logs. */
 export default function StoreError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {

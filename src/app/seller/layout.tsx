@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import brandLogo from "@/assets/hero/wego-shiiip-logo.webp";
 import { AccountAuthEntry } from "@/features/auth/AccountAuthEntry";
 import { SellerNav } from "@/features/seller/SellerNav";

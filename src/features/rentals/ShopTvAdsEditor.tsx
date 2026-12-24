@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RowAction } from "@/features/seller/forms";
 import { deleteAdSlideAction, moveAdSlideAction } from "@/app/seller/actions";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export interface AdSlideItem {
   id: string;
@@ -77,7 +78,7 @@ export function ShopTvAdsEditor({ slides, maxSlides, brandName }: { slides: AdSl
               <div key={s.id} className="overflow-hidden rounded-xl bg-sand/50 ring-1 ring-line">
                 <div className="relative aspect-video bg-ink">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.url} alt={`Ad slide ${i + 1}`} className="h-full w-full object-cover" />
+                  <img src={resizedImageUrl(s.url, 256)} alt={`Ad slide ${i + 1}`} className="h-full w-full object-cover" />
                   <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">#{i + 1}</span>
                 </div>
                 <div className="flex items-center justify-between gap-1 px-2.5 py-2">
@@ -110,7 +111,7 @@ export function ShopTvAdsEditor({ slides, maxSlides, brandName }: { slides: AdSl
           <div className="relative aspect-video overflow-hidden rounded-lg bg-[#090c0f]">
             {current ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={current.url} alt="Live TV preview" className="h-full w-full object-cover transition-opacity duration-500" />
+              <img src={resizedImageUrl(current.url, 1080)} alt="Live TV preview" className="h-full w-full object-cover transition-opacity duration-500" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#161b22] to-[#0a0d10] px-4 text-center">
                 <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-amber">{brandName}</p>

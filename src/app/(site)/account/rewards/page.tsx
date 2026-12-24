@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { redirect } from "next/navigation";
 import { AccountNav } from "@/features/account/AccountNav";
 import { ClubBoard } from "@/features/club/ClubBoard";

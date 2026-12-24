@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { bool } from "@/lib/admin/form";
@@ -26,6 +27,7 @@ const uuid = z.string().regex(/^[0-9a-f-]{36}$/, "Invalid id");
 
 /** The 3D store (ISR), the seller area and the super admin's tenant pages. */
 function refresh() {
+  expirePublicData(SHOPS_TAG);
   revalidatePath("/store");
   revalidatePath("/seller", "layout");
   revalidatePath("/admin/rentals/tenants", "layout");

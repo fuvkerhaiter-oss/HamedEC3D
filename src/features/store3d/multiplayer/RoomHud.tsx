@@ -19,6 +19,8 @@ function MicIcon({ off }: { off: boolean }) {
 }
 
 /** Room badge (top-left): who's here, mic toggle (V), my display name. Also owns the connection lifecycle. */
+const AWAY_MS = 3 * 60_000;
+
 export function RoomHud() {
   const { status, message, room, me, members, micOn, micError, local, muted, voiceConsentNeeded } = useNet();
   const locked = useStoreUi((s) => s.locked);
@@ -47,7 +49,25 @@ export function RoomHud() {
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pagehide", stopMultiplayer); // leave the room at once on tab close
+    // A forgotten tab in the background gives its place (and its live connection) back.
+    let away: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    const onVisible = () => {
+      clearTimeout(away);
+      if (document.visibilityState === "hidden") {
+        away = setTimeout(() => {
+          left = useNet.getState().status !== "off";
+          if (left) stopMultiplayer();
+        }, AWAY_MS);
+      } else if (left) {
+        left = false;
+        startMultiplayer();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      clearTimeout(away);
+      document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pagehide", stopMultiplayer);
       stopMultiplayer();

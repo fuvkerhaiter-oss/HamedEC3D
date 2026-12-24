@@ -1,18 +1,6 @@
 import type { NextConfig } from "next";
 import { baseSecurityHeaders, privateHeaders } from "./src/lib/security/headers";
 
-const PUBLIC_MEDIA_BUCKETS = ["products", "product-images"];
-
-function supabaseImagePatterns(): NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> {
-  let host = "*.supabase.co";
-  try {
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL) host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname;
-  } catch {
-    /* malformed URL: keep the generic pattern; check:env reports it */
-  }
-  return PUBLIC_MEDIA_BUCKETS.map((b) => ({ protocol: "https" as const, hostname: host, pathname: `/storage/v1/object/public/${b}/**` }));
-}
-
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Pin the workspace root: a stray lockfile in the user's home directory otherwise confuses Turbopack.
@@ -24,14 +12,17 @@ const nextConfig: NextConfig = {
     const base = baseSecurityHeaders();
     const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }];
     // Big public 3D/audio files (not hashed by the bundler; Next serves /public with max-age=0 by default →
-    // a revalidation round-trip on every visit). Cached 7 days, then revalidated in the background.
-    // To change one of these files, give it a NEW name (e.g. supermarket.v2.glb) and update the registry.
-    const publicAsset = [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }];
+    // a revalidation round-trip on every visit). Browsers keep them for a year, so a returning visitor downloads none
+    // of them again. To change one of these files, give it a NEW name (e.g. trolley.v2.glb) and update the code that
+    // loads it; tests/unit/public-assets.test.ts fails when a file changes under its old name.
+    const publicAsset = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
     return [
       { source: "/:path*", headers: base },
       { source: "/models/:path*", headers: publicAsset },
       { source: "/audio/:path*", headers: publicAsset },
       { source: "/video/:path*", headers: publicAsset },
+      { source: "/images/:path*", headers: publicAsset },
+      { source: "/fonts/:path*", headers: publicAsset },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/order", headers: noReferrer },
       // Token in the URL, but the page has a plain form: "no-referrer" would send "Origin: null" and the CSRF guard
@@ -53,13 +44,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/stats/api/event", destination: `${host}/api/event` }];
   },
   images: {
-    // Only this project's PUBLIC product buckets can be resized (a wildcard would let anyone use our optimizer
-    // as a free proxy for any Supabase project). Private buckets are never routed through the optimizer.
-    remotePatterns: supabaseImagePatterns(),
-    // Product photos are stored under unique, never-reused names (replacing a photo = new name), so optimized
-    // copies can be cached long. Uploads also carry max-age=1y, which the optimizer honors; this is the floor
-    // for legacy files without a header.
-    minimumCacheTTL: 86400,
+    // The hosting's picture resizer has a monthly allowance (5,000 on the free plan). Only the pictures built into the
+    // site use it. Uploaded photos get their sizes from /media (lib/media/url.ts), and nobody else can use it.
+    remotePatterns: [],
+    localPatterns: [], // Next adds the built-in pictures itself
+    minimumCacheTTL: 31536000, // built-in pictures have a new address whenever they change
     // Widths used by our `sizes`; fewer distinct widths = fewer transformations and fewer original fetches.
     deviceSizes: [640, 828, 1080, 1200, 1920],
     imageSizes: [64, 96, 128, 256, 384],

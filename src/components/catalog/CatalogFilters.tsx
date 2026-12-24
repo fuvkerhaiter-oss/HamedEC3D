@@ -1,5 +1,5 @@
 /** Server-rendered filter sidebar, search bar and active-filter chips for /catalog (plain links/forms). */
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import type { ReactNode } from "react";
 import { catalogHref, type CatalogQuery, type CatalogResult } from "@/lib/catalog/query";
 import type { Category } from "@/lib/catalog/types";

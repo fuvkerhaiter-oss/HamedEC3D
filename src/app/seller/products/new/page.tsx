@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ProductForm } from "@/features/seller/forms";
 import { Callout, PageTitle, Panel } from "@/features/seller/ui";
 import { getSql } from "@/lib/db/client";

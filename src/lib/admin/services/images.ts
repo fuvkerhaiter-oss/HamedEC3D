@@ -8,8 +8,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { inTx, type Db } from "../../db/client";
-import { publicStorageUrl } from "../../catalog/source-map";
-import { OBJECT_KEY, type MediaStorage } from "../../media/storage";
+import { LOCAL_MODEL_PREFIX, publicStorageUrl } from "../../catalog/source-map";
+import { MODEL_KEY, OBJECT_KEY, type MediaStorage } from "../../media/storage";
 import type { ProcessedImage } from "../../media/process";
 import { logActivity, type Actor } from "../audit";
 
@@ -173,22 +173,30 @@ export async function deleteImages(db: Db, storage: MediaStorage | null, actor: 
   return removed.length;
 }
 
-/** Removes storage objects no product_images row references, older than `graceMinutes` (in-flight uploads are safe). */
-export async function cleanupOrphans(db: Db, storage: MediaStorage, actor: Actor, graceMinutes = 60): Promise<{ scanned: number; deleted: string[] }> {
-  const objects = await storage.list("");
-  // Shop renters' product photos and logos (lib/tenants) live in the same bucket: they count as referenced too.
-  const referenced = new Set(
-    (
-      await db<{ storage_path: string }[]>`
-        select storage_path from public.product_images where bucket = ${storage.bucket}
-        union all select image_path from public.tenant_products where image_bucket = ${storage.bucket} and image_path is not null
-        union all select logo_path from public.tenant_accounts where logo_bucket = ${storage.bucket} and logo_path is not null`
-    ).map((r) => r.storage_path),
-  );
+/** Every stored file that something on the site still shows. Add new places here BEFORE they start saving files. */
+async function filesInUse(db: Db, storage: MediaStorage): Promise<Set<string>> {
+  // Shop renters' product photos, logos and TV slides (lib/tenants) live in the same bucket as the product photos.
+  const rows = await db<{ path: string }[]>`
+    select storage_path as path from public.product_images where bucket = ${storage.bucket}
+    union all select image_path from public.tenant_products where image_bucket = ${storage.bucket} and image_path is not null
+    union all select logo_path from public.tenant_accounts where logo_bucket = ${storage.bucket} and logo_path is not null
+    union all select image_path from public.tenant_ad_slides where image_bucket = ${storage.bucket}
+    union all select storage_path from public.product_3d_assets`;
+  return new Set(rows.map((r) => (r.path.startsWith(LOCAL_MODEL_PREFIX) ? r.path.slice(LOCAL_MODEL_PREFIX.length) : r.path)));
+}
+
+/**
+ * Deletes files no product or shop uses any more and that are older than the grace period (an upload in progress is
+ * never touched). `actor` null = the weekly automatic run: it stops when far more files than usual would go, because
+ * that points to a wrong database or a forgotten place in filesInUse, not to leftovers.
+ */
+export async function cleanupOrphans(db: Db, storage: MediaStorage, actor: Actor | null, graceMinutes = 60): Promise<{ scanned: number; deleted: string[]; stopped?: string }> {
+  const [objects, inUse] = await Promise.all([storage.list(""), filesInUse(db, storage)]);
   const cutoff = Date.now() - graceMinutes * 60_000;
-  const orphans = objects.filter((o) => !referenced.has(o.key) && OBJECT_KEY.test(o.key) && (o.createdAt?.getTime() ?? 0) < cutoff).map((o) => o.key);
+  const orphans = objects.filter((o) => !inUse.has(o.key) && (OBJECT_KEY.test(o.key) || MODEL_KEY.test(o.key)) && (o.createdAt?.getTime() ?? Infinity) < cutoff).map((o) => o.key);
+  if (!actor && orphans.length > 20 && orphans.length > objects.length / 3) return { scanned: objects.length, deleted: [], stopped: `${orphans.length} of ${objects.length} files look unused; nothing was deleted automatically` };
   if (orphans.length) await storage.remove(orphans);
-  await logActivity(db, actor, { action: "media.cleanup", entity: "product", summary: `Storage cleanup: ${orphans.length} orphaned file(s) removed of ${objects.length}` });
+  if (actor) await logActivity(db, actor, { action: "media.cleanup", entity: "product", summary: `Storage cleanup: ${orphans.length} orphaned file(s) removed of ${objects.length}` });
   return { scanned: objects.length, deleted: orphans };
 }
 

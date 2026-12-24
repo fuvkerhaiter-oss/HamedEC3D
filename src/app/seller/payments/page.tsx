@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { DefaultLinkForm } from "@/features/seller/forms";
 import { Callout, PageTitle, Panel, Pill } from "@/features/seller/ui";
 import { getSql } from "@/lib/db/client";

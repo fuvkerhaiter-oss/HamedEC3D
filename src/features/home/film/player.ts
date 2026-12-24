@@ -1,7 +1,8 @@
 /**
  * Plays the landing page's film by scroll position, forwards and backwards, without the steps of a <video> that has to
  * seek for every picture: frames are decoded ahead of the scroll (WebCodecs), kept for a moment and cross-faded, so
- * even a slow scroll moves on every screen refresh. The film can be watched while it is still downloading.
+ * even a slow scroll moves on every screen refresh. The film can be watched while it is still downloading, and it is
+ * loaded in parts: somebody who leaves at the first picture hasn't downloaded all of it.
  * Browsers without WebCodecs get a <video> that follows as well as it can.
  */
 import { framesWanted } from "./glide";
@@ -9,6 +10,11 @@ import { readFilmIndex, type FilmIndex } from "./mp4";
 
 /** The film is stored at this pace (only the <video> needs to know). */
 const FPS = 24;
+/** Bytes asked for at a time. */
+const PART = 2_000_000;
+/** Until the visitor has seen this many frames, only the next AHEAD frames are loaded; after that, everything. */
+const INTERESTED = 120;
+const AHEAD = 240;
 
 export interface Film {
   readonly el: HTMLElement;
@@ -46,6 +52,10 @@ class DecodedFilm implements Film {
   private bitmapWidth = 0;
   private stuck = 0;
   private closed = false;
+  /** Furthest frame asked for so far. */
+  private seen = 0;
+  /** Set while the download waits for the visitor to go on. */
+  private wake: (() => void) | null = null;
 
   constructor(url: string, private readonly onFail: () => void) {
     this.load(url).catch((e: unknown) => {
@@ -60,23 +70,52 @@ class DecodedFilm implements Film {
   }
 
   private async load(url: string) {
-    const res = await fetch(url, { signal: this.stop.signal });
-    if (!res.ok || !res.body) throw new Error(`film: ${res.status}`);
-    this.data = new Uint8Array(Number(res.headers.get("content-length")) || 1 << 20);
-    const reader = res.body.getReader();
+    for (let total = Infinity; this.got < total && !this.closed; ) {
+      if (this.enough()) {
+        await new Promise<void>((go) => (this.wake = go));
+        continue;
+      }
+      const res = await fetch(url, { signal: this.stop.signal, headers: { Range: `bytes=${this.got}-${this.got + PART - 1}` } });
+      if (!res.ok || !res.body) throw new Error(`film: ${res.status}`);
+      // 206 = the part; 200 = a server that always sends the whole file, from the start.
+      const part = res.status === 206;
+      total = Number(part ? res.headers.get("content-range")?.split("/")[1] : res.headers.get("content-length")) || (part ? 0 : 1 << 20);
+      if (!total) throw new Error("film: size unknown");
+      const before = this.got;
+      await this.receive(res.body.getReader(), part ? this.got : 0, total);
+      if (!part) break;
+      if (this.got === before && !this.closed) throw new Error("film: nothing arrived");
+    }
+    if (!this.index && !this.closed) throw new Error("film: no index");
+  }
+
+  private async receive(reader: ReadableStreamDefaultReader<Uint8Array>, at: number, size: number) {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done || this.closed) break;
-      if (this.got + value.length > this.data.length) {
-        const more = new Uint8Array(Math.max(this.data.length * 2, this.got + value.length));
+      if (done || this.closed) return;
+      if (at + value.length > this.data.length) {
+        const more = new Uint8Array(Math.max(size, this.data.length * 2, at + value.length));
         more.set(this.data.subarray(0, this.got));
         this.data = more;
       }
-      this.data.set(value, this.got);
-      this.got += value.length;
+      this.data.set(value, at);
+      at += value.length;
+      this.got = Math.max(this.got, at);
       if (!this.index) await this.start();
     }
-    if (!this.index && !this.closed) throw new Error("film: no index");
+  }
+
+  /** Enough is there for where the visitor is. */
+  private enough(): boolean {
+    if (!this.index || this.seen >= INTERESTED) return false;
+    const s = this.index.samples[Math.min(this.count - 1, AHEAD)]!;
+    return s.offset + s.size <= this.got;
+  }
+
+  private goOn() {
+    const { wake } = this;
+    this.wake = null;
+    wake?.();
   }
 
   private async start() {
@@ -143,6 +182,8 @@ class DecodedFilm implements Film {
 
   show(at: number, speed: number, width: number) {
     const { index, decoder } = this;
+    this.seen = Math.max(this.seen, at);
+    if (this.wake && !this.enough()) this.goOn();
     if (!index || !decoder || decoder.state !== "configured") return;
     // Only what has been downloaded.
     let last = Math.min(this.count - 1, Math.floor(at) + 160);
@@ -214,6 +255,7 @@ class DecodedFilm implements Film {
     if (this.closed) return;
     this.closed = true;
     this.stop.abort();
+    this.goOn();
     if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
     this.ready.forEach((b) => b.close());
     this.ready.clear();

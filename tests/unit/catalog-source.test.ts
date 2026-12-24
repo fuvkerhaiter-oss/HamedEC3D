@@ -32,8 +32,8 @@ test("maps rows to domain products", () => {
   assert.equal(p.variants[0]!.stockQuantity, 0, "never negative");
   assert.equal(p.variants[1]!.stockQuantity, 7, "quantity - reserved");
   assert.equal(p.asset.heightMeters, 0.28);
-  assert.equal(p.asset.glbUrl, `${URL}/storage/v1/object/public/product-models/oil/bottle.glb`);
-  assert.equal(p.imageUrl, `${URL}/storage/v1/object/public/product-images/my%20photo.jpg`);
+  assert.equal(p.asset.glbUrl, "/media/product-models/oil/bottle.glb", "from our own address (lib/media/url)");
+  assert.equal(p.imageUrl, `${URL}/storage/v1/object/public/product-images/my%20photo.jpg`, "an old name /media doesn't take: straight from storage");
 });
 
 test("no 3D asset → placeholder height and null GLB", () => {

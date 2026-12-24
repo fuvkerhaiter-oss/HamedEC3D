@@ -11,6 +11,7 @@ import { SignPreview } from "./ui";
 import { SignFontPicker, SignFontInput } from "@/features/rentals/SignFontPicker";
 import { DEFAULT_SIGN_FONT } from "@/lib/rentals/sign-fonts";
 import { useUnsavedWarning } from "@/lib/hooks/useUnsavedWarning";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 type Action = (prev: SellerResult | null, fd: FormData) => Promise<SellerResult>;
 
@@ -278,7 +279,7 @@ export function ImageUploader({ target, productId, currentUrl, label, square = t
       <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-sand ring-1 ring-line ${square ? "h-24 w-24" : "h-24 w-32"}`}>
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="" className="h-full w-full object-cover" />
+          <img src={resizedImageUrl(preview, 640)} alt="" className="h-full w-full object-cover" />
         ) : (
           <span className="px-2 text-center text-xs text-ink-soft">No image</span>
         )}

@@ -1,11 +1,11 @@
-# CI: every push and pull request. Needs NO secrets: integration tests start their own throwaway PostgreSQL
+# CI: every pull request and every push to main. Needs NO secrets: integration tests start their own throwaway PostgreSQL
 # (embedded-postgres), the build runs without a database (pages prerender empty and fill in on revalidation),
 # and e2e uses a fresh local database + production build (tools/db/e2e-server.ts).
 name: CI
 
 on:
   push:
-    branches: [main, "launch/**"]
+    branches: [main] # branches are checked through their pull request, so nothing runs twice
   pull_request:
 
 permissions:

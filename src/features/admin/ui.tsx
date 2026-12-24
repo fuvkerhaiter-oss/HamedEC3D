@@ -1,5 +1,5 @@
 /** Server-safe admin UI primitives (brand tokens from globals.css). */
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { formatMoney, isCurrencyCode, money } from "@/lib/money";
 
 export function fmtMoney(amount: number | null | undefined, currency: string | null | undefined): string {

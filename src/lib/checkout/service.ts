@@ -8,6 +8,7 @@ import type { CurrencyCode } from "../money";
 import { getPaymentProvider, paymentProviderStatuses } from "../payments/registry";
 import type { OrderBreakdown, PaymentProvider } from "../payments/types";
 import { publicStorageUrl } from "../catalog/source-map";
+import { absoluteUrl } from "../seo/site";
 import { orderUrl } from "./order-link";
 import { getSetting } from "../admin/services/settings";
 import { legalReadiness, type SellerIdentity } from "../legal/readiness";
@@ -162,7 +163,7 @@ export async function orderBreakdown(db: Db, orderId: string, o: OrderRow): Prom
       name: !i.variant_name || /^default$/i.test(i.variant_name) ? i.product_name : `${i.product_name} — ${i.variant_name}`,
       unitAmount: Number(i.unit_price),
       quantity: Number(i.quantity),
-      imageUrl: i.image && i.bucket ? publicStorageUrl(supabaseUrl, i.bucket, i.image) : null,
+      imageUrl: i.image && i.bucket ? absoluteUrl(publicStorageUrl(supabaseUrl, i.bucket, i.image)) : null, // Stripe needs the full address
     })),
     discount: Number(o.discount_total),
     discountLabel: o.discount_code,
