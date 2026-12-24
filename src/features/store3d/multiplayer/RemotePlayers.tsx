@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Billboard, useGLTF } from "@react-three/drei";
 import { Text } from "../Text";
 import { ASSETS } from "../assets/registry";
+import { MALL_FLOOR_Y } from "../env/mall";
 import { Character, newLife, type Life } from "../avatar/Character";
 import { self } from "../self";
 import { basketSlot, TROLLEY, unitJitter } from "../trolley/geometry";
@@ -87,7 +88,7 @@ function Avatar({ member, trolley, tc, lowPower }: { member: Member; trolley: TH
     g.visible = !!r;
     if (!r) return;
     const [x, y, z, yaw] = r.pose;
-    const feet = y - EYE_HEIGHT;
+    const feet = y - EYE_HEIGHT + MALL_FLOOR_Y; // the floor one sees lies a little above the one one walks on
     const mo = motion.current;
     const dt = Math.min(delta, 0.1);
     if (!placed.current) {

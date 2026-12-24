@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
 import { groundHeightAt, step, type Motion, type Rect, type ShopperShape } from "./collision";
 import type { ControlName } from "./controls";
+import { MALL_FLOOR_Y } from "./env/mall";
 import { analogSpeed, touchInput } from "./input/touch-input";
 import type { Vec3 } from "./layout";
 import { triggerEmote, useNet } from "./multiplayer/net";
@@ -181,7 +182,8 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
     sh.k += ((dancing ? 1 : 0) - sh.k) * (1 - Math.exp(-SHOW.speed * dt));
     if (!dancing && sh.k < 0.004) sh.k = 0;
     sh.away += ((dancing ? openWay(n.rects, m.x, m.z, -Math.sin(yaw.current), -Math.cos(yaw.current), 1.5 + SHOW.away, 0.3) - 1.5 : 0) - sh.away) * (1 - Math.exp(-6 * dt));
-    if (cart.current) cart.current.position.z = -Math.max(0, sh.away);
+    // Seen from outside, its wheels stand on the floor one sees.
+    if (cart.current) cart.current.position.set(0, MALL_FLOOR_Y * sh.k, -Math.max(0, sh.away));
     self.shown = sh.k;
     if (sh.k > 0) {
       const room = openWay(n.rects, m.x, m.z, -forward.x, -forward.z, SHOW.far, 0.16);

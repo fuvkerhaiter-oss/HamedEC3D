@@ -4,6 +4,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
+import { MALL_FLOOR_Y } from "../env/mall";
 import { useNet } from "../multiplayer/net";
 import { self } from "../self";
 import { Character, newLife, type Life } from "./Character";
@@ -25,7 +26,7 @@ export function SelfView({ q, shadow }: { q: number; shadow: boolean }) {
     // Not before the camera has left their head.
     g.visible = self.shown > 0.3;
     if (!g.visible) return;
-    g.position.set(self.x, self.floor, self.z);
+    g.position.set(self.x, self.floor + MALL_FLOOR_Y, self.z);
     g.rotation.y = self.face;
   });
   return <group ref={place} visible={false}>{made && <Character look={look} life={life} q={q} shadow={shadow} />}</group>;

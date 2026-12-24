@@ -28,7 +28,7 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
-Wardrobe, pro dances and champions' stage (branch `launch/club-wardrobe`, owner's OK to go live given on 2026-12-24). See "Characters", "Wardrobe" and "Champions' stage" in `ARCHITECTURE.md`.
+Wardrobe, pro dances and champions' stage: live since 2026-12-24 (PR #3, merge commit 7e3cf0b). Checked on the live site on a computer and in a phone view: 0 errors. Follow-up on branch `fix/shoes-on-the-floor`: the dancer, other shoppers and bots stood 8.8 cm too low (`MALL_FLOOR_Y`). See "Characters", "Wardrobe" and "Champions' stage" in `ARCHITECTURE.md`.
 - 12 outfits, 9 hats, 6 things for the back, 12 dances: simple ones free, the rest by level or points earned (royal costume with crown at 1,000 points, golden set for level 5).
 - Fitting room (F, pause menu, magic mirror in the hall, `/store?wardrobe=1`), dances with G or number keys, seen from outside.
 - Champions' stage at the entrance: the three best members as characters, places 4–10 on the board; only with consent. Admin → Rewards club can take a name off.
