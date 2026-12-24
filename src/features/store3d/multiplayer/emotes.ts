@@ -1,31 +1,43 @@
 /**
- * Expressive multiplayer emotes for shoppers in the shared 3D store.
+ * Dances and gestures of the shoppers. What opens each one is in lib/club/wardrobe.ts, how it moves in avatar/dances.ts.
  * Pure data + validation (safe to share between UI, networking, and 3D avatar animation).
  */
+import { findPiece, piecesOf, type DanceId, type Need } from "@/lib/club/wardrobe";
+import { danceLength } from "../avatar/dances";
 
-export type EmoteId = "dance" | "wave" | "spin" | "cheer" | "dab" | "laugh";
+export type EmoteId = DanceId;
 
 export interface EmoteDef {
   id: EmoteId;
+  /** Number key ("" = only in the tray) and its KeyboardEvent.code, which is the same place on every keyboard. */
   key: string;
+  code: string;
   label: string;
-  /** Short ASCII label for the 3D Billboard above remote avatars (troika default font has no emoji). */
+  /** Short label above other shoppers' heads. */
   badge: string;
+  need: Need;
 }
 
-export const EMOTES: readonly EmoteDef[] = [
-  { id: "dance", key: "1", label: "Disco Dance", badge: "DANCING!" },
-  { id: "wave", key: "2", label: "Big Wave", badge: "WAVING!" },
-  { id: "spin", key: "3", label: "360 Spin", badge: "SPINNING!" },
-  { id: "cheer", key: "4", label: "Cheer", badge: "CHEERING!" },
-  { id: "dab", key: "5", label: "Dab", badge: "DAB!" },
-  { id: "laugh", key: "6", label: "Laugh", badge: "HAHAHA!" },
-];
+const KEYS = "1234567890";
 
-export const EMOTE_DURATION_MS = 4500;
+export const EMOTES: readonly EmoteDef[] = piecesOf("dance").map((p, i) => ({
+  id: p.id as EmoteId,
+  key: KEYS[i] ?? "",
+  code: KEYS[i] ? `Digit${KEYS[i]}` : "",
+  label: p.name,
+  badge: `${p.name.toUpperCase()}!`,
+  need: p.need,
+}));
+
+const LEAST_MS = 4600;
+/** Whole rounds of the dance, for about five seconds or longer. */
+export const emoteMs = (id: EmoteId): number => {
+  const round = danceLength(id) * 1000;
+  return Math.ceil(LEAST_MS / round) * round;
+};
 
 export function cleanEmote(raw: unknown): EmoteId | null {
-  return typeof raw === "string" && EMOTES.some((e) => e.id === raw) ? (raw as EmoteId) : null;
+  return (findPiece("dance", raw)?.id as EmoteId | undefined) ?? null;
 }
 
 export function emoteDef(id: EmoteId): EmoteDef {

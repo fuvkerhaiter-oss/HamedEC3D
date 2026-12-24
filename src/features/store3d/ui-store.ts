@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { Slot } from "@/lib/club/wardrobe";
 
 export type InteractionTarget =
   | { key: string; kind: "product"; productId: string; label: string }
@@ -11,9 +12,15 @@ export type InteractionTarget =
   | { key: "directory"; kind: "directory"; label: string }
   /** The rewards board: opens the club panel (hud/ClubPanel). */
   | { key: "club"; kind: "club"; label: string }
+  /** The mirror in the entrance hall: opens the fitting room. */
+  | { key: "mirror"; kind: "wardrobe"; label: string }
+  /** The champions' stage. */
+  | { key: "champions"; kind: "champions"; label: string }
   | { key: string; kind: "shop"; shopId: string; label: string; rented: boolean }
   /** A shop renter's product on their shelves (wing/TenantProducts). */
   | { key: string; kind: "tenantProduct"; productId: string; shopId: string; label: string };
+
+export type WardrobeTab = Slot | "you" | "champions";
 
 interface StoreUiState {
   /** Player is in control (walking/looking): pointer-locked on desktop, touch controls active on touch. */
@@ -39,7 +46,7 @@ interface StoreUiState {
   directoryOpen: boolean;
   /** Rewards club panel (hud/ClubPanel). */
   clubOpen: boolean;
-  /** A product's 3D view is open in the product panel: the store behind it stops drawing. */
+  /** Something with a 3D picture of its own is open (a product's 3D view, the fitting room): the store behind it stops drawing. */
   modelOpen: boolean;
   /** One-shot jump to a place in the store or mall; Player applies each new `seq` once. */
   teleport: { x: number; z: number; yaw: number; seq: number } | null;
@@ -57,9 +64,11 @@ interface StoreUiState {
   stage: "preview" | "entering" | "play";
   /** Set by the homepage embed: "Leave store" returns to the hero instead of navigating. */
   onLeave: (() => void) | null;
-  /** Shopper is choosing their avatar (Woman / Man) right after entering or from pause menu. */
+  /** The fitting room (wardrobe/FittingRoom): right after entering, and whenever the shopper wants to change. */
   avatarPickerOpen: boolean;
-  /** True once the shopper has picked their avatar this visit. */
+  /** What it opens with; null = the clothes. */
+  wardrobeTab: WardrobeTab | null;
+  /** True once the shopper has been in the fitting room this visit. */
   avatarChosen: boolean;
   setStage: (stage: "preview" | "entering" | "play") => void;
   showToast: (text: string) => void;
@@ -79,12 +88,12 @@ interface StoreUiState {
   openClub: (open: boolean) => void;
   setModelOpen: (open: boolean) => void;
   goTo: (x: number, z: number, yaw: number) => void;
-  openAvatarPicker: (open: boolean) => void;
+  openAvatarPicker: (open: boolean, tab?: WardrobeTab) => void;
   confirmAvatarChoice: () => void;
   reset: () => void;
 }
 
-const initial = { locked: false, touchMode: false, ready: false, built: 0, hallReady: false, mallReady: false, target: null, openProductId: null, openShopId: null, openTenantProduct: null, directoryOpen: false, clubOpen: false, modelOpen: false, teleport: null, toast: null, lockError: null, inspect: false, contextLost: false, stage: "play" as const, onLeave: null, avatarPickerOpen: false, avatarChosen: false };
+const initial = { locked: false, touchMode: false, ready: false, built: 0, hallReady: false, mallReady: false, target: null, openProductId: null, openShopId: null, openTenantProduct: null, directoryOpen: false, clubOpen: false, modelOpen: false, teleport: null, toast: null, lockError: null, inspect: false, contextLost: false, stage: "play" as const, onLeave: null, avatarPickerOpen: false, wardrobeTab: null, avatarChosen: false };
 
 export const LOCK_ERROR_MESSAGE =
   "Your browser didn't allow mouse capture. Wait a second and click again, or shop from the list view.";
@@ -110,7 +119,7 @@ export const useStoreUi = create<StoreUiState>()((set, get) => ({
   openClub: (clubOpen) => set({ clubOpen, target: null }),
   setModelOpen: (modelOpen) => set({ modelOpen }),
   goTo: (x, z, yaw) => set((s) => ({ teleport: { x, z, yaw, seq: (s.teleport?.seq ?? 0) + 1 }, target: null })),
-  openAvatarPicker: (avatarPickerOpen) => set({ avatarPickerOpen }),
+  openAvatarPicker: (avatarPickerOpen, tab) => set({ avatarPickerOpen, wardrobeTab: tab ?? null, target: null }),
   confirmAvatarChoice: () => set({ avatarPickerOpen: false, avatarChosen: true }),
   showToast: (text) => {
     const id = ++toastSeq;

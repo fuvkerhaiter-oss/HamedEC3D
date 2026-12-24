@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ClubBoard } from "@/features/club/ClubBoard";
+import { useStoreUi } from "../ui-store";
 
 /** The rewards club inside the store (R, the rewards board, or the pause menu). */
 export function ClubPanel({ onClose }: { onClose: (resume: boolean) => void }) {
@@ -23,7 +24,13 @@ export function ClubPanel({ onClose }: { onClose: (resume: boolean) => void }) {
           <h2 id="club-title" className="font-display text-2xl sm:text-3xl">Rewards club</h2>
           <button ref={close} type="button" onClick={() => onClose(true)} className="min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-line hover:bg-sand">Back to the store</button>
         </div>
-        <ClubBoard compact />
+        <ClubBoard
+          compact
+          onWardrobe={(tab) => {
+            onClose(false);
+            useStoreUi.getState().openAvatarPicker(true, tab);
+          }}
+        />
       </div>
     </div>
   );

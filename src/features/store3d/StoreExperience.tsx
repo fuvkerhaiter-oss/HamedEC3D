@@ -4,6 +4,7 @@ import Link from "@/components/SmartLink";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { KeyboardControls, PerformanceMonitor, PointerLockControls, useGLTF } from "@react-three/drei";
+import { useChampions } from "@/features/club/champions-store";
 import { ASSETS } from "./assets/registry";
 import { BotShoppers } from "./bots/BotShoppers";
 import { botsEnabled } from "./bots/bots";
@@ -12,7 +13,7 @@ import { STORE_CONFIG, STORE_ENV } from "./env/hall";
 import { MapTracker } from "./map/MapTracker";
 import { RouteGuide } from "./map/RouteGuide";
 import { setNavObstacles } from "./map/route-store";
-import { startFromLink, wantsMap } from "./map/deep-link";
+import { startFromLink, wantsMap, wantsWardrobe } from "./map/deep-link";
 import { MiniMap } from "./hud/MiniMap";
 import { Hud } from "./hud/Hud";
 import { LoadingScreen } from "./hud/LoadingScreen";
@@ -25,6 +26,7 @@ import { PeekTracker } from "./peek/PeekTracker";
 import { buildStoreLayout } from "./layout";
 import { CinematicCamera } from "./CinematicCamera";
 import { Player } from "./Player";
+import { SelfView } from "./avatar/SelfView";
 import { RemotePlayers } from "./multiplayer/RemotePlayers";
 import { RoomHud } from "./multiplayer/RoomHud";
 import { compileAhead } from "./Backstage";
@@ -51,7 +53,7 @@ function InspectCamera() {
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     // Dev-only handle for browser testing (touch input can't be driven by a real thumb in automation).
-    (window as unknown as { __vsw?: unknown }).__vsw = { camera, gl, scene, ui: useStoreUi, registry: interactionRegistry };
+    (window as unknown as { __vsw?: unknown }).__vsw = { camera, gl, scene, ui: useStoreUi, registry: interactionRegistry, champions: useChampions };
     const cam = new URLSearchParams(window.location.search).get("cam");
     if (!cam) return;
     const [x = 0, y = 1.6, z = 0, yaw = 0, pitch = 0] = cam.split(",").map(Number);
@@ -135,6 +137,8 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   // Phones/tablets: render budget decided once at mount (GL context options can't change later).
   // iOS (all browsers there are WebKit) gets the tightest budget: Safari kills a WebGL tab at a much lower
   // memory level than Android Chrome, and iPhones report a 3× pixel ratio.
+  // Before the hall is built, so nobody is dressed twice.
+  useState(() => useChampions.setState({ list: catalog.champions ?? [] }));
   const [ios] = useState(isIOS);
   const [lowPower] = useState(() => ios || isCoarsePrimaryPointer());
   const [maxDpr, setMaxDpr] = useState(ios ? 1.25 : lowPower ? 1.5 : 1.75);
@@ -148,7 +152,10 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const [compiled, setCompiled] = useState(false);
   const onCompiled = useCallback(() => setCompiled(true), []);
   useEffect(() => {
-    if (ready && !embedded && wantsMap(window.location.search)) useStoreUi.getState().openDirectory(true);
+    if (!ready || embedded) return;
+    const tab = wantsWardrobe(window.location.search);
+    if (tab) useStoreUi.getState().openAvatarPicker(true, tab);
+    else if (wantsMap(window.location.search)) useStoreUi.getState().openDirectory(true);
   }, [ready, embedded]);
   const preview = embedded && stage === "preview";
   const playing = !embedded || stage === "play";
@@ -267,7 +274,8 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
               <SceneReady inMall={!!start} onCompiled={onCompiled} />
             </StoreScene>
             <Player spawn={start?.spawn ?? STORE_CONFIG.spawn} spawnYaw={start?.yaw ?? STORE_CONFIG.spawnYaw} obstacles={obstacles} trolley={<Trolley tc={trolleyCatalog} />} />
-            <RemotePlayers tc={trolleyCatalog} />
+            <SelfView q={lowPower ? 0.55 : 0.85} shadow={!lowPower} />
+            <RemotePlayers tc={trolleyCatalog} lowPower={lowPower} />
             {BOTS && playing && <BotShoppers env={STORE_ENV} obstacles={storeObstacles} spawn={BOT_SPAWN} lowPower={lowPower} />}
             <FlightLayer tc={trolleyCatalog} />
             <Interactor />

@@ -8,6 +8,8 @@ import { drawGiveaway, forfeitWinner, saveEvent } from "@/lib/club/events";
 import { CLUB_SETTING } from "@/lib/club/program";
 import { ClubProgram } from "@/lib/club/program-schema";
 import { adjustPoints } from "@/lib/club/service";
+import { CHAMPIONS_TAG, hideFromStage } from "@/lib/club/looks";
+import { expirePublicData } from "@/lib/cache/public-data";
 import { fromDecimalString } from "@/lib/money";
 
 /** Service rules ("the winners are already drawn") become a message for the admin; database errors don't. */
@@ -97,6 +99,14 @@ export const forfeitAction = adminAction("discounts.manage", z.object({ eventId:
   await friendly(() => forfeitWinner(sql, actor, i.eventId, i.userId));
   refresh();
   return { ok: true, message: "This place is free again: draw to fill it." };
+});
+
+/** Takes a name and character off the champions' stage, or allows them back. */
+export const stageAction = adminAction("discounts.manage", z.object({ userId: uuid, hidden: z.enum(["yes", "no"]) }), async (i, { sql, actor }) => {
+  await friendly(() => hideFromStage(sql, actor, i.userId, i.hidden === "yes"));
+  expirePublicData(CHAMPIONS_TAG);
+  revalidatePath("/admin/club");
+  return { ok: true, message: i.hidden === "yes" ? "Taken off the stage." : "Allowed on the stage again." };
 });
 
 export const adjustAction = adminAction(

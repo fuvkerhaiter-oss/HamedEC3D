@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanColor, cleanName, cleanPose, mustMoveOn, ROOM_CAPACITY, type MemberMeta } from "../../src/features/store3d/multiplayer/rooms";
+import { cleanLook, DEFAULT_LOOK } from "../../src/lib/club/wardrobe";
+import { cleanName, cleanPose, mustMoveOn, ROOM_CAPACITY, type MemberMeta } from "../../src/features/store3d/multiplayer/rooms";
 
 const m = (id: string, joinedAt: number): MemberMeta => ({ id, name: id, color: "#000000", joinedAt });
 
@@ -23,7 +24,7 @@ test("rooms: untrusted presence/pose data is sanitized", () => {
   assert.equal(cleanName("  <b>Happy\u0007  Panda</b> "), "bHappy Panda/b");
   assert.equal(cleanName(42), "Shopper");
   assert.equal(cleanName("x".repeat(50)).length, 20);
-  assert.equal(cleanColor("red"), "#e4572e");
+  assert.deepEqual(cleanLook({ outfit: "<b>", hat: 7, color: "red", skin: 99 }), { ...DEFAULT_LOOK });
   assert.deepEqual(cleanPose([1, 2, 3, 0.5]), [1, 2, 3, 0.5]);
   assert.equal(cleanPose([1, 2, "x", 0]), null);
   assert.equal(cleanPose([1e9, 0, 0, 0]), null);

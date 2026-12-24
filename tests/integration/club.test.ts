@@ -7,6 +7,8 @@ import { createOrder, finalizeRefund, transitionOrderInDb } from "../../src/lib/
 import { drawGiveaway, enterGiveaway, forfeitWinner, listPublicEvents, listWinners, purgeOldEntries, saveEvent, type EventInput } from "../../src/lib/club/events";
 import { deleteCustomerData } from "../../src/lib/account/delete";
 import { adjustPoints, clubNumbers, clubStatus, completeQuest, dailySpin, findMember, joinClub, leaveClub, listDeals, redeemReward } from "../../src/lib/club/service";
+import { hideFromStage, listChampions, saveLook, setStageName, stageMembers } from "../../src/lib/club/looks";
+import { DEFAULT_LOOK } from "../../src/lib/club/wardrobe";
 import type { Actor } from "../../src/lib/admin/audit";
 import { IT_ADDRESS, makeAdmin, setupCommerce, startTestDb, variantBySku, type TestDb } from "./helpers";
 
@@ -243,4 +245,59 @@ test("leaving deletes points and entries and stops the vouchers; the browser can
       assert.equal(g!.ok, false, `${role} must not read ${table}`);
     }
   }
+});
+
+test("clothes open with points earned, are checked on the server, and stay when points are spent", async () => {
+  const u = await user("dresser");
+  const royal = { ...DEFAULT_LOOK, outfit: "royal", hat: "crown", back: "mantle", dance: "royal" };
+  assert.equal((await clubStatus(t.sql, u))!.look, null, "nothing chosen yet");
+  await assert.rejects(saveLook(t.sql, u, royal), /Royal Court opens at 1,000 points/);
+  assert.equal((await clubStatus(t.sql, u))!.look, null, "a refused look is not saved");
+  await saveLook(t.sql, u, { ...DEFAULT_LOOK, outfit: "hoodie", junk: "x" });
+  assert.deepEqual((await clubStatus(t.sql, u))!.look, { ...DEFAULT_LOOK, outfit: "hoodie" });
+  await adjustPoints(t.sql, admin, u, 980, "test"); // 20 + 980 = 1,000
+  await saveLook(t.sql, u, royal);
+  await t.sql`insert into public.club_points (user_id, kind, points, available_at, note) values (${u}, 'reward', -900, now(), 'test')`;
+  await saveLook(t.sql, u, royal); // spent points still count for the clothes
+  assert.deepEqual((await clubStatus(t.sql, u))!.look, royal);
+  await assert.rejects(saveLook(t.sql, await user("nonmember", false), DEFAULT_LOOK), /Join the club/);
+});
+
+test("the champions' stage shows only members who chose a name, best first, in clothes they really have", async () => {
+  const [gold, silver, shy] = [await user("gold"), await user("silver"), await user("shy")];
+  await adjustPoints(t.sql, admin, gold, 50_000, "test");
+  await adjustPoints(t.sql, admin, silver, 40_000, "test");
+  await adjustPoints(t.sql, admin, shy, 90_000, "test");
+  assert.deepEqual(await listChampions(t.sql), [], "nobody is shown without asking to be");
+  await saveLook(t.sql, gold, { ...DEFAULT_LOOK, outfit: "legend", hat: "diamond" });
+  assert.equal(await setStageName(t.sql, gold, "  Goldie  "), "Goldie");
+  await setStageName(t.sql, silver, "Sterling");
+  await assert.rejects(setStageName(t.sql, shy, "gOLDIE"), /already has this name/);
+  await assert.rejects(setStageName(t.sql, shy, "www.shop.com"), /Use letters|web address/);
+  let list = await listChampions(t.sql);
+  assert.deepEqual(list.map((c) => [c.name, c.points, c.levelName]), [["Goldie", 50_020, "Legend"], ["Sterling", 40_020, "Legend"]]);
+  assert.equal(list[0]!.look.hat, "diamond");
+  assert.deepEqual(Object.keys(list[0]!).sort(), ["level", "levelName", "look", "name", "points"], "no id, email or date leaves the server");
+  assert.deepEqual((await clubStatus(t.sql, gold))!.stage, { name: "Goldie", hidden: false });
+
+  // Points taken back: the clothes go back too, and so does the place.
+  await adjustPoints(t.sql, admin, gold, -49_000, "correction");
+  list = await listChampions(t.sql);
+  assert.deepEqual(list.map((c) => c.name), ["Sterling", "Goldie"]);
+  assert.equal(list[1]!.look.hat, "none");
+
+  // The shop can take a name down; the member still sees that it happened.
+  await hideFromStage(t.sql, admin, silver, true);
+  assert.deepEqual((await listChampions(t.sql)).map((c) => c.name), ["Goldie"]);
+  assert.deepEqual((await clubStatus(t.sql, silver))!.stage, { name: "Sterling", hidden: true });
+  assert.equal((await stageMembers(t.sql)).find((m) => m.name === "Sterling")?.hidden, true);
+  await setStageName(t.sql, silver, "Sterling Two");
+  assert.deepEqual((await listChampions(t.sql)).map((c) => c.name), ["Goldie"], "a new name doesn't undo it");
+  await hideFromStage(t.sql, admin, silver, false);
+
+  // Off the stage: by choice, by leaving the club, by deleting the account.
+  await setStageName(t.sql, silver, null);
+  assert.equal((await clubStatus(t.sql, silver))!.stage, null);
+  await leaveClub(t.sql, gold);
+  assert.deepEqual(await listChampions(t.sql), []);
 });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { step, type Motion, type ShopperShape } from "../../src/features/store3d/collision";
-import { CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
+import { CHAMPIONS, championsColliders, CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, MIRROR, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
 import { MALL } from "../../src/features/store3d/env/mall";
 import type { Box } from "../../src/features/store3d/env/types";
 import { balloonCat, balloonDog, inPaw, pawCloud } from "../../src/features/store3d/hall/balloons";
@@ -38,6 +38,22 @@ test("walking straight in ends at the golden dog; beside it the way to the mall 
   assert.ok(walkEast(22, HALL.zc).x > MALL.x0 + 1, "through the gate");
 });
 
+test("the champions' stage and the magic mirror greet whoever walks in, one on each side of an open way", () => {
+  const [x, , z] = STORE_CONFIG.spawn;
+  for (const s of [CHAMPIONS, MIRROR]) {
+    // Turned to the doors, and inside the view of a laptop (51° to each side) and close enough to read.
+    assert.ok(Math.abs(s.x + Math.sin(s.yaw) * 5.9 - x) < 0.2 && Math.abs(s.z + Math.cos(s.yaw) * 5.9 - z) < 0.2, "looks at the doors");
+    const p = s.at(0, 1);
+    const angle = (Math.abs(Math.atan2(p.z - z, p.x - x)) * 180) / Math.PI;
+    assert.ok(angle > 12 && angle < 40, `seen at ${angle.toFixed(0)}°`);
+  }
+  assert.ok((CHAMPIONS.z - HALL.zc) * (MIRROR.z - HALL.zc) < 0, "on either side");
+  // The round step of the mirror stands free of the column behind it.
+  assert.ok(MIRROR.stand.z - MIRROR.stand.r >= 0.5, "mirror and column");
+  const m = walkEast(x, z, 6);
+  assert.ok(m.x > 6.5 && Math.abs(m.z - z) < 0.05, "straight on between them");
+});
+
 test("nobody leaves the hall except through the gate", () => {
   for (const z of [HALL.z0 + 0.6, HALL.z1 - 1.6]) assert.ok(walkEast(26.5, z, 20).x < HALL.x1, `z=${z}`);
 });
@@ -49,6 +65,7 @@ test("things in the hall don't stand in each other and stay off the walls", () =
     ["till", CHECKOUT_DESK],
     ["claw", around(CLAW.x, CLAW.z, CLAW.half)],
     ["duck", around(DUCKY.x, DUCKY.z, DUCKY.radius)],
+    ...championsColliders().slice(0, 3).map((b, i): [string, Box] => [`drum ${i + 1}`, { min: [b.min[0] + 0.12, 0, b.min[2] + 0.12], max: [b.max[0] - 0.12, 2, b.max[2] - 0.12] }]),
     ...COLUMNS.map((c, i): [string, Box] => [`column ${i}`, around(c.x, c.z, 0.6)]),
     ...HOUSE_SHELVES.map((f): [string, Box] => [f.id, shelfBox(f)]),
   ];

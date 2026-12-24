@@ -33,10 +33,10 @@ export interface XmasProp {
 export const XMAS_TREE = { x: 23.45, z: -6.05, height: 5, radius: 3.1 } as const;
 /** In front of the window beside the till. */
 export const XMAS_SLEIGH: XmasProp = { x: 1.95, z: -7.35, yaw: -Math.PI / 2 + 0.2, half: [0.9, 1.35] };
-/** Santa left and a snowman right of the way to the dog, both turned to the shopper who just walked in. */
-export const XMAS_SANTA: XmasProp = { x: 4.3, z: -3.7, yaw: -0.87, half: [0.55, 0.55] };
+/** Santa beside the champions' stage and a snowman beside the magic mirror, both turned to the shopper who just walked in. */
+export const XMAS_SANTA: XmasProp = { x: 1.0, z: -4.9, yaw: -0.25, half: [0.55, 0.55] };
 export const XMAS_SNOWMEN: XmasProp[] = [
-  { x: 4.3, z: 5.1, yaw: -2.27, half: [0.5, 0.5] },
+  { x: 4.0, z: 5.6, yaw: -2.27, half: [0.5, 0.5] },
   // By the gate, seen from the avenue as well.
   { x: 33.1, z: -5.7, yaw: -1.1, half: [0.5, 0.5] },
 ];

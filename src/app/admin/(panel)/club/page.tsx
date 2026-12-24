@@ -10,7 +10,8 @@ import { getEmailProvider } from "@/lib/email/provider";
 import { marketCountries } from "@/lib/markets";
 import { toDecimalString } from "@/lib/money";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
-import { adjustAction, drawAction, forfeitAction, saveEventAction, saveProgramAction } from "./actions";
+import { stageMembers } from "@/lib/club/looks";
+import { adjustAction, drawAction, forfeitAction, saveEventAction, saveProgramAction, stageAction } from "./actions";
 
 export const metadata = { title: "Rewards club" };
 
@@ -111,7 +112,7 @@ export default async function ClubAdminPage({ searchParams }: { searchParams: Pr
   await requirePage("discounts.manage");
   const sql = getSql();
   const q = ((await searchParams).q ?? "").trim().slice(0, 254);
-  const [program, numbers, events, { business }, member] = await Promise.all([loadProgram(sql), clubNumbers(sql), listEvents(sql), getStorefrontSettings(), q ? findMember(sql, q) : null]);
+  const [program, numbers, events, { business }, member, stage] = await Promise.all([loadProgram(sql), clubNumbers(sql), listEvents(sql), getStorefrontSettings(), q ? findMember(sql, q) : null, stageMembers(sql)]);
   const status = member?.member ? await clubStatus(sql, member.id, program) : null;
   const rules = rulesTemplate({ seller: business.legalName, address: business.address, contact: business.supportEmail });
   const now = new Date();
@@ -156,6 +157,21 @@ export default async function ClubAdminPage({ searchParams }: { searchParams: Pr
           </Card>
           {!getEmailProvider() && events.some((e) => e.kind === "giveaway") && <Notice tone="warn">Emails aren&apos;t set up, so winners don&apos;t get their message. Tell them yourself, or set up email first.</Notice>}
           <Card title="New giveaway or event"><EventForm rules={rules} /></Card>
+          <Card title={`Champions' stage (${stage.length})`}>
+            <p className="text-sm text-ink-soft">Members who asked to be shown at the entrance of the 3D store. The ten with the most points are listed, the first three stand there as characters. Take a name off if it is offensive or pretends to be someone else.</p>
+            {stage.length > 0 && (
+              <ol className="mt-3 divide-y divide-line text-sm">
+                {stage.map((m) => (
+                  <li key={m.userId} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                    <span><b className="font-semibold">{m.name}</b> <span className="text-ink-soft">{m.levelName} · {m.points.toLocaleString("en")} points</span> {m.hidden && <Badge tone="red">taken off</Badge>}</span>
+                    <ActionForm action={stageAction} inline submitLabel={m.hidden ? "Allow again" : "Take off"} variant="ghost">
+                      <input type="hidden" name="userId" value={m.userId} /><input type="hidden" name="hidden" value={m.hidden ? "no" : "yes"} />
+                    </ActionForm>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
           <Card title="A member's points">
             <form className="flex flex-wrap gap-2"><input name="q" type="email" defaultValue={q} placeholder="customer@email.com" aria-label="Customer email" className="admin-input max-w-xs" /><button className="btn-ghost">Find</button></form>
             {q && !member && <p className="mt-3 text-sm text-ink-soft">No customer account uses this email.</p>}

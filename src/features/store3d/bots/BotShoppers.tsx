@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * 5 demo bot shoppers (dev by default, see `botsEnabled` in ./bots). Same look as other players' avatars
- * (multiplayer/RemotePlayers) plus a little antenna and a "Bot · name" tag so nobody mistakes them for real
+ * 5 demo bot shoppers (dev by default, see `botsEnabled` in ./bots). The same characters as real shoppers
+ * (avatar/Character) plus a little antenna and a "Bot · name" tag so nobody mistakes them for real
  * customers. One useFrame drives all of them; geometry and materials are shared; nothing here touches the
  * cart, orders, stock, prices or the network.
  */
-import { useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { Text } from "../Text";
@@ -16,7 +16,9 @@ import { ASSETS } from "../assets/registry";
 import { Near } from "../Baked";
 import type { Rect } from "../collision";
 import type { EnvLayout } from "../env/types";
-import { ARM, AvatarArm, AvatarHead, AvatarTorso, SHOULDER, TROLLEY_Z } from "../multiplayer/RemotePlayers";
+import { cleanLook, type DanceId, type Look } from "@/lib/club/wardrobe";
+import { Character, newLife, type Life } from "../avatar/Character";
+import { TROLLEY_Z } from "../multiplayer/RemotePlayers";
 import { BOT_COUNT, PERSONAS, botLabel, botPose, buildBotWorld, createBots, newPose, stepBots, type Bot, type BotPose, type BotWorld, type PlayerSpot } from "./bots";
 
 const ANTENNA = {
@@ -24,37 +26,51 @@ const ANTENNA = {
   ball: new THREE.SphereGeometry(0.045, 10, 8),
   stickMat: new THREE.MeshStandardMaterial({ color: "#3a3f3c", roughness: 0.5 }),
 };
-const HEAD_Y = 1.42;
+/** Bots show off the wardrobe: from simple to pro. */
+const WEARS: Partial<Look>[] = [
+  { outfit: "summer", hat: "shades", cut: 2, hair: 4, dance: "cheer" },
+  { outfit: "hoodie", hat: "headphones", cut: 3, hair: 0, skin: 4, dance: "robot" },
+  { outfit: "sport", hat: "cap", hair: 2, dance: "shuffle" },
+  { outfit: "gala", cut: 1, hair: 1, skin: 3, dance: "spin" },
+  { outfit: "explorer", hat: "explorer", back: "pack", cut: 2, hair: 5, dance: "dance" },
+];
 
 type TroikaText = THREE.Mesh & { text: string; sync: () => void };
 
 interface BotRefs {
   root: THREE.Group | null;
   body: THREE.Group | null;
-  armL: THREE.Group | null;
-  armR: THREE.Group | null;
   cart: THREE.Group | null;
   bulb: THREE.Mesh | null;
   say: TroikaText | null;
   said: string;
 }
 
+/** A bot's character. It hands its `Life` to the simulation, which moves it. */
+function BotBody({ look, shadow, at, meet }: { look: Look; shadow: boolean; at: number; meet: (at: number, life: Life) => void }) {
+  const life = useRef<Life>(newLife({ push: true }));
+  useLayoutEffect(() => meet(at, life.current), [meet, at]);
+  return <Character look={look} life={life} q={0.45} shadow={shadow} />;
+}
+
 export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: EnvLayout; obstacles: readonly Rect[]; spawn: [number, number]; lowPower?: boolean }) {
   const { scene } = useGLTF(ASSETS.trolley.url);
   // Mutable simulation state lives in refs and is only touched inside useFrame / ref callbacks.
   const sim = useRef<{ world: BotWorld; bots: Bot[]; pose: BotPose; player: PlayerSpot } | null>(null);
-  const parts = useRef<BotRefs[]>(PERSONAS.slice(0, BOT_COUNT).map(() => ({ root: null, body: null, armL: null, armR: null, cart: null, bulb: null, say: null, said: "" })));
+  const parts = useRef<BotRefs[]>(PERSONAS.slice(0, BOT_COUNT).map(() => ({ root: null, body: null, cart: null, bulb: null, say: null, said: "" })));
+  const lives = useRef<Life[]>([]);
+  const meet = useCallback((at: number, life: Life) => void (lives.current[at] = life), []);
   const looks = useMemo(
     () =>
-      PERSONAS.slice(0, BOT_COUNT).map((p) => {
-        const body = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.55 });
+      PERSONAS.slice(0, BOT_COUNT).map((p, i) => {
+        const look = cleanLook({ ...WEARS[i % WEARS.length], avatar: p.avatar, color: p.color });
         const bulb = new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.8 });
         const trolley = scene.clone(true);
         trolley.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.isMesh) m.castShadow = false; // thin wire: hardly any shadow, but six more trolleys to draw
         });
-        return { body, bulb, trolley };
+        return { look, bulb, trolley };
       }),
     [scene],
   );
@@ -88,14 +104,18 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
         r.root.position.set(b.motion.x, 0, b.motion.z);
         r.root.rotation.y = b.yaw;
       }
+      const l = lives.current[i];
+      if (!l) continue;
+      const dance = b.mode === "dance" ? (looks[i]!.look.dance as DanceId) : b.mode === "spin" || b.mode === "hop" ? "cheer" : null;
+      if (dance && !l.dance) l.time = 0;
+      l.dance = dance;
+      l.push = pose.arms < 0.3;
+      l.speed = Math.hypot(b.motion.vx, b.motion.vz);
       if (r.body) {
-        r.body.position.y = pose.lift;
-        r.body.rotation.set(pose.lean, pose.turn, pose.sway, "YXZ");
+        // The character brings its own steps and jumps; the bot only adds leaning and turning.
+        r.body.position.y = dance ? 0 : pose.lift * 0.4;
+        r.body.rotation.set(-pose.lean * 0.6, pose.turn, dance ? 0 : pose.sway * 0.4, "YXZ");
       }
-      const arm = ARM.tilt + (-0.25 - ARM.tilt) * pose.arms;
-      const flap = pose.arms > 0.3 ? Math.sin(t * 9 + i) * 0.35 * pose.arms : 0;
-      if (r.armL) r.armL.rotation.x = arm + flap;
-      if (r.armR) r.armR.rotation.x = arm - flap;
       if (r.cart) {
         r.cart.rotation.z = Math.sin(t * 9 + i) * 0.012 * pose.rattle;
         r.cart.position.y = Math.abs(Math.sin(t * 17 + i)) * 0.006 * pose.rattle;
@@ -122,22 +142,12 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
     <>
       {looks.map((look, i) => {
         const persona = PERSONAS[i]!;
-        const armX = persona.avatar === "woman" ? 0.21 : 0.24;
         return (
           <group key={persona.name} name="shopper-bot" ref={bind(i, "root")} visible={false}>
             <group ref={bind(i, "body")}>
-              <AvatarTorso avatar={persona.avatar} body={look.body} castShadow={!lowPower} />
-              <group position={[0, HEAD_Y, 0]}>
-                <AvatarHead avatar={persona.avatar} castShadow={!lowPower}>
-                  <mesh geometry={ANTENNA.stick} material={ANTENNA.stickMat} position={[0, 0.26, 0]} />
-                  <mesh ref={bind(i, "bulb")} geometry={ANTENNA.ball} material={look.bulb} position={[0, 0.36, 0]} />
-                </AvatarHead>
-              </group>
-              {[-armX, armX].map((ax) => (
-                <group key={ax} ref={bind(i, ax < 0 ? "armL" : "armR")} position={[ax, SHOULDER.y, SHOULDER.z]} rotation-x={ARM.tilt}>
-                  <AvatarArm avatar={persona.avatar} body={look.body} />
-                </group>
-              ))}
+              <BotBody look={look.look} at={i} meet={meet} shadow={!lowPower} />
+              <mesh geometry={ANTENNA.stick} material={ANTENNA.stickMat} position={[0, 1.8, 0]} />
+              <mesh ref={bind(i, "bulb")} geometry={ANTENNA.ball} material={look.bulb} position={[0, 1.9, 0]} />
               {/* Readable from about 12 m; further away the antenna marks them. */}
               <Near within={14}>
               <Billboard position={[0, 2.08, 0]}>

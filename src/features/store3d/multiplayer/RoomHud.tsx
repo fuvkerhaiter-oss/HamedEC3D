@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { TOUCH_PAUSE_LEFT } from "../hud/TouchControls";
 import { useStoreUi } from "../ui-store";
-import { EMOTES } from "./emotes";
 import { EmoteWheel } from "./EmoteWheel";
 import { ROOM_CAPACITY } from "./rooms";
-import { acceptVoiceNotice, declineVoiceNotice, setAllMuted, setMyAvatar, setMyName, setPeerMuted, startMultiplayer, stopMultiplayer, toggleMic, triggerEmote, useNet } from "./net";
+import { acceptVoiceNotice, declineVoiceNotice, setAllMuted, setMyName, setPeerMuted, startMultiplayer, stopMultiplayer, toggleMic, useNet } from "./net";
 
 function MicIcon({ off }: { off: boolean }) {
   return (
@@ -36,15 +35,6 @@ export function RoomHud() {
       if (e.repeat || t?.closest("input, textarea")) return;
       if (e.code === "KeyV") {
         void toggleMic();
-        return;
-      }
-      if (useStoreUi.getState().stage !== "play" || useStoreUi.getState().inspect) return;
-      const em = EMOTES.find((x) => e.code === `Digit${x.key}` || e.code === `Numpad${x.key}`);
-      if (em) {
-        triggerEmote(em.id);
-        if (useNet.getState().myEmote === em.id) {
-          useStoreUi.getState().showToast(`${em.label}!`);
-        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -156,22 +146,8 @@ export function RoomHud() {
             <span className="shrink-0 text-cream/60">you</span>
           </label>
           <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-cream/70">Avatar</span>
-            <div className="inline-flex rounded-full bg-cream/10 p-0.5">
-              {(["woman", "man"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => setMyAvatar(kind)}
-                  aria-pressed={me.avatar === kind}
-                  className={`rounded-full px-2.5 py-0.5 font-semibold capitalize transition ${
-                    me.avatar === kind ? "bg-amber text-ink" : "text-cream/75 hover:text-cream"
-                  }`}
-                >
-                  {kind}
-                </button>
-              ))}
-            </div>
+            <span className="text-cream/70">This is how they see you</span>
+            <button type="button" onClick={() => useStoreUi.getState().openAvatarPicker(true)} className="rounded-full bg-amber px-2.5 py-1 font-semibold text-ink hover:bg-cream">Change clothes</button>
           </div>
           {members.length > 0 ? (
             <ul className="mt-2 space-y-1">
@@ -209,7 +185,6 @@ export function RoomHud() {
         </div>
       )}
 
-      {/* Single Emote button that opens a radial circle wheel */}
       <EmoteWheel />
     </div>
   );

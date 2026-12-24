@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { interactionRegistry } from "./interactables";
 import { lastHit } from "./trolley/trolley-store";
+import { self } from "./self";
 import { useStoreUi } from "./ui-store";
 
 export const INTERACTION_RANGE = 2.8; // meters
@@ -30,7 +31,7 @@ function castFrom(ndc: THREE.Vector2, camera: THREE.Camera) {
 export function Interactor() {
   useFrame(({ camera }) => {
     const ui = useStoreUi.getState();
-    if (!ui.locked || ui.openProductId) {
+    if (!ui.locked || ui.openProductId || self.shown > 0) {
       if (ui.target) ui.setTarget(null);
       return;
     }

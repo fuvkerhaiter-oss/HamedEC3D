@@ -6,7 +6,9 @@ import { unlockVoiceAudio, useNet } from "../multiplayer/net";
 import { markEntered3d, track } from "@/features/analytics/track";
 import { isMusicMuted, startStoreMusic, subscribeMusicMuted, toggleMusicMuted } from "../music";
 import { getSensitivity, resetTouchInput, SENSITIVITY_LEVELS, setSensitivity, type SensitivityId } from "../input/touch-input";
+import { findPiece } from "@/lib/club/wardrobe";
 import { useStoreUi } from "../ui-store";
+import { wasDressed } from "../wardrobe/wearing";
 
 /** True after the first "Enter": the menu then reads "Paused / Resume" instead of "Welcome in / Enter". */
 let enteredOnce = false;
@@ -38,6 +40,7 @@ const ICON = {
   cart: "M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2M9 20.5h.01M17 20.5h.01",
   map: "M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13",
   gift: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S8.5 7 7.5 5.500A1.8 1.8 0 0 1 10 3.200C11.500 4 12 7 12 7Zm0 0s3.500 0 4.500-1.500A1.8 1.8 0 0 0 14 3.200C12.500 4 12 7 12 7Z",
+  shirt: "M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z",
   music: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
 };
 
@@ -86,8 +89,8 @@ function MusicSwitch() {
   );
 }
 
-function AvatarRow() {
-  const avatar = useNet((s) => s.me.avatar);
+function ClothesRow() {
+  const look = useNet((s) => s.me.look);
   return (
     <button
       type="button"
@@ -95,13 +98,11 @@ function AvatarRow() {
       className="flex w-full items-center justify-between gap-3 rounded-xl px-1 py-1.5 text-left transition hover:bg-[#f7f6f1]"
     >
       <span className="flex items-center gap-3">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f2f1ea] text-sm font-bold text-[#12392b]">
-          {avatar === "woman" ? "W" : "M"}
-        </span>
-        <span className="text-sm font-medium text-[#0d0f0e]">Avatar</span>
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f2f1ea] text-[#12392b]"><Icon d={ICON.shirt} /></span>
+        <span className="text-sm font-medium text-[#0d0f0e]">Your clothes</span>
       </span>
       <span className="rounded-full bg-[#f2f1ea] px-3 py-1 text-xs font-semibold text-[#12392b]">
-        {avatar === "woman" ? "Woman" : "Man"} · Change
+        {findPiece("outfit", look.outfit)?.name} · Change
       </span>
     </button>
   );
@@ -137,7 +138,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
       markEntered3d();
       track("store3d_enter");
     }
-    if (!useStoreUi.getState().avatarChosen) {
+    if (!useStoreUi.getState().avatarChosen && !wasDressed()) {
       useStoreUi.getState().openAvatarPicker(true);
       return;
     }
@@ -179,6 +180,8 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <Row keys={<Key>E</Key>} label="See a product" hint="Details & add to trolley" />
                 <Row keys={<Key>N</Key>} label="Mall map" hint="Pin a place, follow the way" />
                 <Row keys={<Key>R</Key>} label="Rewards" hint="Points, vouchers, giveaways" />
+                <Row keys={<Key>F</Key>} label="Fitting room" hint="Clothes, hats, costumes" />
+                <Row keys={<Key>G</Key>} label="Dance" hint="Or a number key" />
                 <Row keys={<Key>C</Key>} label="Open cart" />
                 <Row keys={<Key>M</Key>} label="Music on / off" />
                 <Row keys={<Key>V</Key>} label="Talk (mic on / off)" hint="With other shoppers in your room" />
@@ -208,7 +211,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
             <h2 className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5b615d] short:mt-4">Settings</h2>
             <div className="mt-2 space-y-2 rounded-2xl bg-white p-2 ring-1 ring-[#ecebe3]">
               <MusicSwitch />
-              <AvatarRow />
+              <ClothesRow />
               {touchMode && (
                 <fieldset className="px-1 pb-1">
                   <legend className="mb-2 text-sm font-medium text-[#0d0f0e]">Look sensitivity</legend>

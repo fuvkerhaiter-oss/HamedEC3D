@@ -13,9 +13,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { localChannel } from "./local-channel";
-import { cleanEmote, EMOTE_DURATION_MS, type EmoteId } from "./emotes";
+import { cleanLook, type Look } from "@/lib/club/wardrobe";
+import { cleanEmote, emoteMs, type EmoteId } from "./emotes";
 import { multiplayerEnabled, VOICE_CONSENT_KEY } from "./rooms";
-import { BASKET_MAX, cleanAvatar, cleanBasket, cleanColor, cleanName, cleanPose, MAX_ROOMS, packBasket, mustMoveOn, packPose, randomColor, randomName, ROOM_CAPACITY, type AvatarKind, type MemberMeta, type Pose } from "./rooms";
+import { BASKET_MAX, cleanBasket, cleanName, cleanPose, MAX_ROOMS, packBasket, mustMoveOn, packPose, randomColor, randomName, ROOM_CAPACITY, type AvatarKind, type MemberMeta, type Pose } from "./rooms";
 
 export type NetStatus = "off" | "connecting" | "online" | "unavailable";
 
@@ -28,7 +29,7 @@ export interface Chan {
   send(msg: { type: "broadcast"; event: string; payload: unknown }): Promise<unknown>;
   remove(): void;
 }
-export interface Member { id: string; name: string; color: string; avatar: AvatarKind; mic: boolean; /** Product ids in their trolley (display only). */ basket: string[] }
+export interface Member { id: string; name: string; /** The character they walk around as; `color` and `avatar` are taken from it. */ look: Look; color: string; avatar: AvatarKind; mic: boolean; /** Product ids in their trolley (display only). */ basket: string[] }
 
 interface NetState {
   status: NetStatus;
@@ -53,11 +54,23 @@ const ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.rand
 const stored = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
+/** My character as this browser remembers it. Someone new gets a colour of their own. */
+function storedLook(): Look {
+  let raw: unknown = null;
+  try {
+    raw = JSON.parse(stored("mm-look") ?? "null");
+  } catch {
+    /* damaged: start again */
+  }
+  return cleanLook(raw ?? { avatar: stored("mm-avatar"), color: stored("mm-color") ?? randomColor() });
+}
+const dressed = (look: Look) => ({ look, color: look.color, avatar: look.avatar });
+
 export const useNet = create<NetState>()(() => ({
   status: "off",
   message: null,
   room: null,
-  me: { id: ID, name: "Shopper", color: "#2e86ab", avatar: cleanAvatar(typeof window !== "undefined" ? stored("mm-avatar") : null), mic: false, basket: [] },
+  me: { id: ID, name: "Shopper", ...dressed(typeof window !== "undefined" ? storedLook() : cleanLook(null)), mic: false, basket: [] },
   members: [],
   local: false,
   micOn: false,
@@ -106,10 +119,9 @@ export function startMultiplayer(): void {
   running = true;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const me = { id: ID, name: cleanName(stored("mm-name") ?? randomName()), color: cleanColor(stored("mm-color") ?? randomColor()), avatar: cleanAvatar(stored("mm-avatar")), mic: false, basket: myBasket };
+  const me = { id: ID, name: cleanName(stored("mm-name") ?? randomName()), ...dressed(useNet.getState().me.look), mic: false, basket: myBasket };
   store("mm-name", me.name);
-  store("mm-color", me.color);
-  store("mm-avatar", me.avatar);
+  store("mm-look", JSON.stringify(me.look));
   useNet.setState({ me });
   localMode = (!url || !key) && process.env.NODE_ENV !== "production" && typeof BroadcastChannel !== "undefined";
   if (((!url || !key) && !localMode) || typeof RTCPeerConnection === "undefined") {
@@ -151,7 +163,7 @@ function leaveRoom() {
 
 function myMeta(): Record<string, unknown> {
   const { me, micOn } = useNet.getState();
-  return { id: ID, name: me.name, color: me.color, avatar: me.avatar, joinedAt, mic: micOn, basket: packBasket(myBasket) };
+  return { id: ID, name: me.name, look: me.look, joinedAt, mic: micOn, basket: packBasket(myBasket) };
 }
 
 function joinRoom(n: number) {
@@ -187,15 +199,15 @@ function joinRoom(n: number) {
 }
 
 function onSync(ch: Chan) {
-  const state = ch.presenceState() as Record<string, Partial<MemberMeta & { avatar: unknown; mic: boolean; basket: unknown }>[]>;
+  const state = ch.presenceState() as Record<string, Partial<MemberMeta & { look: unknown; mic: boolean; basket: unknown }>[]>;
   const all = Object.entries(state).map(([key, metas]) => {
     const m = metas[0]!;
-    return { id: key, name: cleanName(m.name), color: cleanColor(m.color), avatar: cleanAvatar(m.avatar), joinedAt: Number(m.joinedAt) || 0, mic: !!m.mic, basket: cleanBasket(m.basket) };
+    return { id: key, name: cleanName(m.name), ...dressed(cleanLook(m.look)), joinedAt: Number(m.joinedAt) || 0, mic: !!m.mic, basket: cleanBasket(m.basket) };
   });
   if (!all.some((m) => m.id === ID)) return; // my own track hasn't landed yet
   if (mustMoveOn(all, ID, ROOM_CAPACITY)) return joinRoom(roomNo + 1);
   const others = all.filter((m) => m.id !== ID).sort((a, b) => a.joinedAt - b.joinedAt);
-  useNet.setState({ status: "online", message: null, room: roomNo, members: others.map(({ id, name, color, avatar, mic, basket }) => ({ id, name, color, avatar, mic, basket })) });
+  useNet.setState({ status: "online", message: null, room: roomNo, members: others.map(({ id, name, look, color, avatar, mic, basket }) => ({ id, name, look, color, avatar, mic, basket })) });
   const ids = new Set(others.map((m) => m.id));
   for (const id of [...peers.keys()]) if (!ids.has(id)) dropPeer(id);
   for (const id of ids) if (!peers.has(id) && ID < id) void callPeer(id); // lower id makes the offer
@@ -209,11 +221,11 @@ export function setMyName(raw: string): void {
   channel?.track(myMeta()).catch(() => {});
 }
 
-/** Switch my 3D avatar ("woman" | "man", persisted & synced). */
-export function setMyAvatar(avatar: AvatarKind): void {
-  const clean = cleanAvatar(avatar);
-  store("mm-avatar", clean);
-  useNet.setState((s) => ({ me: { ...s.me, avatar: clean } }));
+/** What my character looks like (kept in this browser, shown to the others in my room). What may be worn: ../wardrobe/wearing. */
+export function setMyLook(raw: Look): void {
+  const look = cleanLook(raw);
+  store("mm-look", JSON.stringify(look));
+  useNet.setState((s) => ({ me: { ...s.me, ...dressed(look) } }));
   channel?.track(myMeta()).catch(() => {});
 }
 
@@ -378,7 +390,7 @@ export function triggerEmote(emote: EmoteId | null): void {
     emoteTimer = setTimeout(() => {
       emoteTimer = null;
       useNet.setState({ myEmote: null });
-    }, EMOTE_DURATION_MS);
+    }, emoteMs(next));
   }
   const msg = JSON.stringify({ e: next });
   for (const p of peers.values()) {

@@ -27,6 +27,8 @@ export function interactWithTarget(): boolean {
   else if (ui.target.kind === "product") ui.openProduct(ui.target.productId);
   else if (ui.target.kind === "directory") ui.openDirectory(true);
   else if (ui.target.kind === "club") ui.openClub(true);
+  else if (ui.target.kind === "wardrobe") ui.openAvatarPicker(true);
+  else if (ui.target.kind === "champions") ui.openAvatarPicker(true, "champions");
   else useCart.getState().setOpen(true);
   ui.releaseLock();
   return true;
@@ -35,6 +37,12 @@ export function interactWithTarget(): boolean {
 export function openClubFromStore() {
   const ui = useStoreUi.getState();
   ui.openClub(true);
+  ui.releaseLock();
+}
+
+export function openWardrobeFromStore() {
+  const ui = useStoreUi.getState();
+  ui.openAvatarPicker(true);
   ui.releaseLock();
 }
 

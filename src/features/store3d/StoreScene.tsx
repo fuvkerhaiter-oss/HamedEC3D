@@ -23,6 +23,7 @@ import { Mall, useMallMaterials, useMallPictures } from "./mall/Mall";
 import { ChristmasDecor, ChristmasLights } from "./xmas/ChristmasDecor";
 import { XmasSpeakers } from "./xmas/XmasSpeakers";
 import { CHRISTMAS_ON } from "./env/christmas";
+import type { Champion } from "@/lib/club/wardrobe";
 import type { SupportersWall } from "@/lib/storefront/supporters";
 import type { PublicShop } from "@/features/rentals/format";
 
@@ -33,6 +34,8 @@ export interface StoreCatalog {
   supporters?: SupportersWall;
   /** Rental shop availability + approved brand names (lib/rentals/public); absent = every shop "for rent". */
   shops?: PublicShop[];
+  /** The best members of the club who want to be shown, best first (lib/club/looks); absent = a free stage. */
+  champions?: Champion[];
   /** Saving mode (lib/usage): smaller shelf photos. */
   saver?: boolean;
 }

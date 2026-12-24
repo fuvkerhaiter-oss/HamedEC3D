@@ -3,7 +3,7 @@
  * with DATABASE_URL pointing at that database. Test-only; never touches the dev or hosted DB.
  */
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { startLocalDb } from "./embedded";
@@ -14,6 +14,8 @@ const dbPort = Number(process.env.E2E_DB_PORT ?? 54340);
 // another port can then still get a truly fresh database (E2E_DB_PORT=...).
 const db = await startLocalDb({ name: `e2e-${dbPort}`, port: dbPort, fresh: true });
 console.log(`[e2e] database ready on ${dbPort}`);
+// Public data an earlier build has cached (products of another database) must not end up in these pages.
+rmSync(path.resolve(import.meta.dirname, "..", "..", ".next", "cache", "fetch-cache"), { recursive: true, force: true });
 // Product images go to a throwaway folder (local media driver; no Supabase keys in tests).
 const mediaDir = mkdtempSync(path.join(os.tmpdir(), "mm-e2e-media-"));
 const env = { ...process.env, DATABASE_URL: db.url, NEXT_PUBLIC_SITE_URL: `http://localhost:${port}`, LOCAL_MEDIA_DIR: mediaDir, MEDIA_STORAGE: "local-test-only", SHOW_SAMPLE_PRODUCTS: "true", NEXT_PUBLIC_SUPABASE_URL: "", SUPABASE_SECRET_KEY: "",

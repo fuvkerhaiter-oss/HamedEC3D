@@ -6,7 +6,9 @@ import { CartButton } from "@/components/CartButton";
 import { MarketSwitch } from "@/components/MarketSwitch";
 import { useCart } from "@/features/cart/cart-store";
 import { useClub } from "@/features/club/club-store";
-import { interactWithTarget, openCartFromStore, openClubFromStore } from "../actions";
+import { interactWithTarget, openCartFromStore, openClubFromStore, openWardrobeFromStore } from "../actions";
+import { useNet } from "../multiplayer/net";
+import { followClub } from "../wardrobe/wearing";
 import { getMusicVolume, isMusicMuted, setMusicDucked, setMusicVolume, stopStoreMusic, subscribeMusicMuted, toggleMusicMuted } from "../music";
 import type { Sign } from "../layout";
 import type { StoreCatalog } from "../StoreScene";
@@ -51,6 +53,8 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
         openCartFromStore();
       } else if (e.code === "KeyR") {
         openClubFromStore();
+      } else if (e.code === "KeyF") {
+        openWardrobeFromStore();
       } else if (e.code === "KeyM") {
         toggleMusicMuted();
       }
@@ -58,6 +62,9 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => followClub(), []);
+  const dancing = useNet((s) => s.myEmote !== null);
 
   // The club is loaded once the shopper walks in, so discoveries and the lucky wheel count from the first step.
   const entered = locked && ready;
@@ -91,7 +98,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
 
   return (
     <>
-      {locked && (
+      {locked && !dancing && (
         <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center" aria-hidden>
           <div className={`rounded-full transition-all ${target ? "h-3 w-3 bg-amber ring-4 ring-amber/30" : "h-1.5 w-1.5 bg-white/90 ring-2 ring-black/30"}`} />
         </div>
@@ -111,14 +118,14 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
             ) : (
               <kbd className="rounded-md bg-cream px-2 py-0.5 font-mono text-sm text-ink">E</kbd>
             )}
-            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "directory" ? "Open the mall map" : target.kind === "club" ? "Open your rewards" : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
+            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "directory" ? "Open the mall map" : target.kind === "club" ? "Open your rewards" : target.kind === "wardrobe" ? "Change your clothes" : target.kind === "champions" ? "See the best shoppers" : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
           </div>
         </div>
       )}
 
       {locked && !touchMode && (
         <p className="pointer-events-none fixed bottom-4 left-4 z-10 text-xs text-ink/60">
-          WASD move · Shift run · E interact · N map · R rewards · C cart · M music · V mic · Esc pause
+          WASD move · E interact · N map · R rewards · F clothes · C cart · Esc pause and all keys
         </p>
       )}
 

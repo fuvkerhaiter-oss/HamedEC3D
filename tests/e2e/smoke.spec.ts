@@ -96,8 +96,9 @@ test("3D store loads the trolley GLB and shows the entry overlay", async ({ page
 test.describe("3D store on a phone (touch emulation)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("opens with touch controls: tap to enter, joystick + action buttons, pause", async ({ page }) => {
-    test.setTimeout(120_000);
+  test("opens with touch controls: tap to enter, fitting room, dance, joystick + action buttons, pause", async ({ page }) => {
+    // Drawn without a graphics card, and the avenues are built while the fitting room is open.
+    test.setTimeout(240_000);
     const errors = trackErrors(page);
     await page.goto("/store");
     // The doors open first; then a portrait phone gets the rotate prompt, which can be skipped.
@@ -110,15 +111,28 @@ test.describe("3D store on a phone (touch emulation)", () => {
     await expect(enter).toBeVisible();
 
     await enter.tap();
-    // First visit: pick an avatar (it can be changed later from the pause menu).
-    const picker = page.getByRole("dialog", { name: "Choose your avatar" });
+    // First visit: the fitting room (open again any time with F, from the pause menu or at the mirror).
+    const picker = page.getByRole("dialog", { name: "Fitting room" });
     await expect(picker).toBeVisible();
-    await picker.getByRole("button", { name: /^Start shopping as / }).tap();
+    // Everything can be tried on; what isn't open yet says what it needs and stays in the room.
+    await picker.getByRole("button", { name: /Weekend Hoodie/ }).tap();
+    await picker.getByRole("tab", { name: "Hats" }).tap();
+    await picker.getByRole("button", { name: /Royal Crown/ }).tap();
+    await expect(picker.getByText(/trying on Royal Crown.*1,000 more points/)).toBeVisible();
+    await picker.getByRole("button", { name: "Walk into the store" }).tap();
     await expect(picker).toBeHidden();
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Level the camera" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Open cart, \d+ item/ })).toBeVisible();
     await expect(page.locator(".vsw-stick")).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("mm-look")!) as { outfit: string; hat: string })).toMatchObject({ outfit: "hoodie", hat: "none" });
+    // Dancing: seen from outside, stops with the same button. Pro dances say what they need.
+    await page.getByRole("button", { name: "Dance" }).tap();
+    await page.getByRole("menuitem", { name: /^Champion/ }).tap();
+    await expect(page.getByText(/Champion opens in 2,000 more club points/)).toBeVisible();
+    await page.getByRole("menuitem", { name: /^Disco/ }).tap();
+    await page.getByRole("button", { name: /Disco · stop/ }).tap();
+    await expect(page.getByRole("button", { name: "Dance" })).toBeVisible();
     // Nothing targeted at the spawn point → interact is idle.
     await expect(page.getByRole("button", { name: /Interact \(move closer/ })).toHaveAttribute("aria-disabled", "true");
 
@@ -143,7 +157,7 @@ test("the last button of the home page opens the store too, though the hero is f
   await enter.click();
   // The store takes over the whole window on the same page, ready to walk (or waiting for the first click).
   await expect(page.locator("canvas").last()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("dialog", { name: "Choose your avatar" }).or(page.getByRole("button", { name: /^(Enter the store|Resume shopping)/ })).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("dialog", { name: "Fitting room" }).or(page.getByRole("button", { name: /^(Enter the store|Resume shopping)/ })).first()).toBeVisible({ timeout: 90_000 });
   expect(errors).toEqual([]);
 });
 

@@ -67,6 +67,8 @@ function drawBuilding(ctx: CanvasRenderingContext2D, s: number, tiles: Tile[]) {
   disc(SIGHTS.dog.x, SIGHTS.dog.y, SIGHTS.dog.r + 0.4, PLAN.brand);
   disc(SIGHTS.dog.x, SIGHTS.dog.y, SIGHTS.dog.r * 0.55, PLAN.amber);
   disc(SIGHTS.duck.x, SIGHTS.duck.y, SIGHTS.duck.r * 0.8, PLAN.amber);
+  disc(SIGHTS.champions.x, SIGHTS.champions.y, 1.3, PLAN.brand);
+  disc(SIGHTS.champions.x, SIGHTS.champions.y, 0.7, PLAN.amber);
   disc(SIGHTS.fountain.x, SIGHTS.fountain.y, SIGHTS.fountain.r, "#ffffff");
   disc(SIGHTS.fountain.x, SIGHTS.fountain.y, SIGHTS.fountain.r - 0.7, PLAN.water);
   disc(SIGHTS.gifts.x, SIGHTS.gifts.y, SIGHTS.gifts.r, PLAN.red);

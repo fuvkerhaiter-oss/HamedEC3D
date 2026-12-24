@@ -17,8 +17,7 @@ Live since 2026-12-24 (PR #1, merge commit 086b829; the live database has all up
 - Checks on 2026-12-24: typecheck and lint clean, production build, unit 321, integration 120, e2e 37 passed / 2 skipped (`/pages/terms` is not in the test data; checked by hand with axe, 0 violations).
 - `npm run test:e2e` says "Postgres init script failed" when an interrupted run still holds port 54340: use `E2E_DB_PORT=54344`.
 
-## Current task
-On `launch/usage-optimizer` (no database update needed): stay inside the free plans of Supabase and Vercel. Rules: "Staying inside the hosting plans" in `ARCHITECTURE.md`.
+Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans of Supabase and Vercel. Rules: "Staying inside the hosting plans" in `ARCHITECTURE.md`.
 - Photos and 3D models come from our own `/media/…` address, resized once and then cached; Supabase is only read the first time.
 - No pages loaded in advance (was 11–20 per page view on home, catalog and rent-a-shop; files per first visit 46 → 27, 55 → 26, 45 → 25), pages kept for up to an hour and rebuilt on changes, proxy skipped for anonymous visitors, film in parts, files kept a year by browsers.
 - Only `main` deploys, and only when the website itself changed. CI runs once per push instead of twice.
@@ -26,20 +25,30 @@ On `launch/usage-optimizer` (no database update needed): stay inside the free pl
 - Admin → Limits & savings: bars, warnings, saving mode.
 - Not smaller: the film (a newer format was tried and came out larger; the original frames of this version are gone) and the first 3D store visit (7.6 MB, of which about 3 MB is the Christmas decoration until 7 January).
 - Checks: typecheck and lint clean, production build, unit 333, integration 128, e2e 41 passed / 2 skipped (`/pages/terms` is not in the test data).
-- After it is online: open one uploaded photo and one 3D shelf, then compare the usage pages of Supabase and Vercel after a day.
+- Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
+
+## Current task
+Wardrobe, pro dances and champions' stage (branch `launch/club-wardrobe`, owner's OK to go live given on 2026-12-24). See "Characters", "Wardrobe" and "Champions' stage" in `ARCHITECTURE.md`.
+- 12 outfits, 9 hats, 6 things for the back, 12 dances: simple ones free, the rest by level or points earned (royal costume with crown at 1,000 points, golden set for level 5).
+- Fitting room (F, pause menu, magic mirror in the hall, `/store?wardrobe=1`), dances with G or number keys, seen from outside.
+- Champions' stage at the entrance: the three best members as characters, places 4–10 on the board; only with consent. Admin → Rewards club can take a name off.
+- Migration `20261225000001_club_wardrobe.sql` was run on the live database (Supabase project "Mega") on 2026-12-24, before the new version went online.
+- The privacy texts (EN and FR templates) have a new paragraph about the stage: load them again in Admin → Pages before publishing.
+- Checks on 2026-12-24: typecheck and lint clean, production build, unit 345, integration 130, e2e 41 passed / 2 skipped (`/pages/terms` is not in the test data). Drawing speed in the hall is the same as the live version (measured with and without a slowed processor).
 
 ## Known bugs
 - Live site (checked 2026-12-24): checkout closed until the seller data is entered (Next steps 2).
 - Usage numbers for Vercel in the admin are estimates from our visitor log; Supabase downloads can't be measured from inside the app.
 - First visit to the 3D store takes about 8–9 s on a fast computer (second visit about 4 s): the browser builds about 100 material programs. Real phones not measured, only emulated ones.
+- "VAT included" is fixed text on product pages, cart, 3D store, homepage and guides: wrong if the seller turns out to be VAT exempt (art. 293 B). Make it follow Settings before selling.
 - Product photos stand on boxes until real `.glb` models are uploaded.
 - Licences UNKNOWN: trolley, Christmas models, store music (`ASSET_INVENTORY.md`).
 - Safari and Firefox were not tested; the hero film has a `<video>` fallback for browsers without WebCodecs.
 
 ## Next steps
 Before going live, in this order (owner decisions marked ★):
-1. ★ French Stripe account (the current one is Italian and can't be moved): live keys, webhook `/api/webhooks/stripe` with all events listed in `INTEGRATION_GUIDE.md`, one test order, then `STRIPE_ALLOW_LIVE=true`.
-2. ★ Seller data in Admin → Settings (SIRET, VAT number or 293 B exemption, email, phone, mediator), Kbis must cover online retail and renting out shop space; a lawyer reviews the texts, then publish them.
+1. ★ Stripe account of the French seller ("Musicarium", it replaces the old Italian one; its business description and website must also name WEGO SHIIIP): live keys, webhook `/api/webhooks/stripe` with all events listed in `INTEGRATION_GUIDE.md`, one test order, then `STRIPE_ALLOW_LIVE=true`.
+2. ★ Seller data in Admin → Settings (SIRET, VAT number or 293 B exemption, email, phone, mediator), Kbis must cover online retail, SaaS and renting out shop space (guide to send to the seller: `docs/legal/fr/Guide-Kbis-WEGO-SHIIIP.pdf`, only on the owner's computer because this repository is public); a lawyer reviews the texts, then publish them.
 3. ★ Shipping zones and prices; real products with photos.
 4. ★ Vercel Pro before taking real payments: Vercel's terms allow the free plan only for personal or non-commercial use.
 5. Check that `/admin/launch` shows the row "Database" green.
