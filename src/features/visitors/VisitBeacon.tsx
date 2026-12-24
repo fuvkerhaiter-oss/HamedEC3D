@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const ENDPOINT = "/api/visit";
-const PING_MS = 120_000; // "online now" = seen in the last 5 min: two pings cover it at half the DB writes of 1/min
+const PING_MS = 240_000; // "online now" = seen in the last 5 min, so a ping every 4 min is enough. Each one is a server call.
 
 function send(payload: Record<string, unknown>) {
   const body = JSON.stringify(payload);
@@ -17,8 +17,8 @@ function send(payload: Record<string, unknown>) {
 }
 
 /**
- * First-party visitor log (no cookies, no third party): one beacon per page view and a ping every minute
- * while the tab is visible. Staff pages (/admin, /dev) are never sent. See app/api/visit/route.ts.
+ * First-party visitor log (no cookies, no third party): one beacon per page view and a ping every 4 minutes
+ * while the tab is visible and somebody is using it (a forgotten open tab sends nothing). Staff pages (/admin, /dev) are never sent. See app/api/visit/route.ts.
  */
 export function VisitBeacon() {
   const pathname = usePathname();
@@ -41,10 +41,20 @@ export function VisitBeacon() {
 
   useEffect(() => {
     if (pathname && /^\/(admin|dev)(\/|$)/.test(pathname)) return;
+    let used = false;
+    const use = () => {
+      used = true;
+    };
+    const signs = ["pointermove", "pointerdown", "keydown", "scroll", "touchstart"] as const;
+    signs.forEach((e) => window.addEventListener(e, use, { passive: true }));
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") send({ t: "ping" });
+      if (used && document.visibilityState === "visible") send({ t: "ping" });
+      used = false;
     }, PING_MS);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      signs.forEach((e) => window.removeEventListener(e, use));
+    };
   }, [pathname]);
 
   return null;

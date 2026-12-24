@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TrackView } from "@/features/analytics/TrackView";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
@@ -9,8 +9,8 @@ import { getCatalog, type CatalogData } from "@/lib/catalog/source";
 import { petCategory } from "@/lib/catalog/pet-categories";
 import { DEFAULT_OG_IMAGE, categoryPath, isIndexable, itemListLd, metaDescription, siteUrl } from "@/lib/seo/site";
 
-// Same caching as the product pages: rendered on first visit, refreshed at most every 60 s and after admin edits.
-export const revalidate = 60;
+// Same caching as the product pages: rendered on first visit, rebuilt after every change.
+export const revalidate = 3600;
 export function generateStaticParams(): { slug: string }[] {
   return [];
 }

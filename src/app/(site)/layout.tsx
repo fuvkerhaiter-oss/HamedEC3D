@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { MobileNav } from "@/components/MobileNav";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import brandLogo from "@/assets/hero/wego-shiiip-logo.webp";
 import { CartButton } from "@/components/CartButton";
 import { MarketSwitch } from "@/components/MarketSwitch";

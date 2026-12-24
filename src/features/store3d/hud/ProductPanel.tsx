@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { canOptimize } from "@/lib/catalog/image";
+import { MediaImage } from "@/components/MediaImage";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import { track } from "@/features/analytics/track";
@@ -83,7 +82,7 @@ export function ProductPanel({
           ) : gallery.length > 1 ? (
             <PhotoSlideshow key={product.id} images={gallery} sizes="(min-width: 768px) 50vw, 100vw" controls keyTarget={dialog} />
           ) : product.imageUrl ? (
-            <Image src={product.imageUrl} unoptimized={!canOptimize(product.imageUrl)} alt={product.name} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-contain" />
+            <MediaImage src={product.imageUrl} alt={product.name} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-contain" />
           ) : (
             <div className="flex h-full min-h-44 flex-col items-center justify-center gap-2 p-6 text-center text-ink-soft sm:min-h-56">
               <span className="font-display text-6xl text-ink/30" aria-hidden>{product.name.slice(0, 1)}</span>

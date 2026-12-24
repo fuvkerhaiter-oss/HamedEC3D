@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { purgeRateLimitBuckets } from "@/lib/rate-limit";
 import { expireStalePendingOrders } from "@/lib/checkout/service";
-import { CATALOG_TAG, expirePublicData } from "@/lib/cache/public-data";
+import { cleanupOrphans } from "@/lib/admin/services/images";
+import { CATALOG_TAG, expirePublicData, SHOPS_TAG, STOREFRONT_TAG } from "@/lib/cache/public-data";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { purgeOldEntries } from "@/lib/club/events";
 import { getSql, isDbConfigured } from "@/lib/db/client";
@@ -13,6 +14,9 @@ import { syncSupplierOrders } from "@/lib/fulfillment/tracking-sync";
 import { getPaymentProvider } from "@/lib/payments/registry";
 import { queueRentalReminders } from "@/lib/rentals/service";
 import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
+import { getMediaStorage } from "@/lib/media/storage";
+import { purgeHelperRows } from "@/lib/usage/cleanup";
+import { updateUsage } from "@/lib/usage/watch";
 import { purgeOldVisits } from "@/lib/visitors/service";
 
 export const dynamic = "force-dynamic";
@@ -48,14 +52,28 @@ export async function GET(req: Request) {
   const rentalReminders = await step("rental-reminders", () => queueRentalReminders(db)); // rentals ending within 7 days
   const trialReminders = await step("trial-reminders", () => queueTrialReminders(db)); // free trials ending within 3 days
   const rentalsClosed = await step("close-unpaid-rentals", () => closeUnpaidRentals(db));
+  if (rentalsClosed) expirePublicData(SHOPS_TAG);
   const visitsPurged = await step("visit-retention", () => purgeOldVisits(db)); // visitor log retention (privacy policy)
   const clubEntriesPurged = await step("giveaway-retention", () => purgeOldEntries(db)); // see the giveaway rules
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
+  const helperRows = await step("helper-rows", () => purgeHelperRows(db)); // bots' visits, old sessions, logs and alerts
+  // Sundays: files no product or shop uses any more (a day of grace; stops by itself when the result looks wrong).
+  const files = new Date().getUTCDay() !== 0 ? null : await step("unused-files", async () => {
+    const out: Record<string, unknown> = {};
+    for (const kind of ["images", "models"] as const) {
+      const storage = getMediaStorage(process.env, kind);
+      const r = storage && (await cleanupOrphans(db, storage, null, 24 * 60));
+      if (r) out[kind] = r.stopped ?? `${r.deleted.length} of ${r.scanned} removed`;
+    }
+    return out;
+  });
+  const usage = await step("usage-watch", () => updateUsage(db)); // after the cleaning: warns before a plan limit is reached
+  if (usage?.changed) expirePublicData(STOREFRONT_TAG);
   const emails = await step("email-outbox", () => flushEmailOutbox(db, 100));
   const financials = await step("payment-financials", () => syncMissingPaymentFinancials(db, (id) => getPaymentProvider(id))); // Stripe fees
 
   return NextResponse.json(
-    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, clubEntriesPurged, rateBuckets, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
+    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, clubEntriesPurged, rateBuckets, helperRows, files, usage: usage && { saver: usage.saver, items: usage.items.map((i) => `${i.id} ${Math.round(i.share * 100)}%`) }, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
     { status: failed.length ? 500 : 200 },
   );
 }

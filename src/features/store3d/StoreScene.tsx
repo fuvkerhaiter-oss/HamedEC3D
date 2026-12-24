@@ -33,6 +33,8 @@ export interface StoreCatalog {
   supporters?: SupportersWall;
   /** Rental shop availability + approved brand names (lib/rentals/public); absent = every shop "for rent". */
   shops?: PublicShop[];
+  /** Saving mode (lib/usage): smaller shelf photos. */
+  saver?: boolean;
 }
 
 const center = (b: Box) => b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];
@@ -82,7 +84,7 @@ export function StoreScene({ env, layout, catalog, lowPower = false, inMall = fa
       {catalog.products.map((p) => {
         const placements = layout.items[p.id];
         return placements ? (
-          <ShelfProduct key={`${p.id}-${placements.length}`} product={p} placements={placements} runs={layout.runs[p.id]} color={colorOf(p)} lowPower={lowPower} />
+          <ShelfProduct key={`${p.id}-${placements.length}`} product={p} placements={placements} runs={layout.runs[p.id]} color={colorOf(p)} lowPower={lowPower} smallPhotos={lowPower || !!catalog.saver} />
         ) : null;
       })}
       <PriceTags tags={layout.priceTags} productById={productById} />
@@ -168,14 +170,14 @@ function Blocker({ box }: { box: Box }) {
 }
 
 /** A product on its shelves: its real 3D model when it has one and the shopper is near, photo boxes otherwise. */
-function ShelfProduct({ product: p, placements, runs, color, lowPower }: { product: Product; placements: ItemPlacement[]; runs?: ShelfRun[]; color: string; lowPower: boolean }) {
+function ShelfProduct({ product: p, placements, runs, color, lowPower, smallPhotos }: { product: Product; placements: ItemPlacement[]; runs?: ShelfRun[]; color: string; lowPower: boolean; smallPhotos: boolean }) {
   const near = useNearShelf(runs, !!p.asset.glbUrl);
   const highlighted = useStoreUi((s) => s.target?.key === `product:${p.id}`);
   const [standing, setStanding] = useState(false);
   return (
     <group>
       <ProductInstances product={p} placements={placements} color={color} hidden={standing} />
-      {p.imageUrl && !standing && <ProductPhotoFaces url={resizedImageUrl(p.imageUrl, lowPower ? 256 : 640)} placements={placements} maxSize={lowPower ? 256 : 512} />}
+      {p.imageUrl && !standing && <ProductPhotoFaces url={resizedImageUrl(p.imageUrl, smallPhotos ? 256 : 640)} placements={placements} maxSize={lowPower ? 256 : 512} />}
       {near && runs && p.asset.glbUrl && <ShelfModels url={p.asset.glbUrl} heightM={p.asset.heightMeters} runs={runs} lowPower={lowPower} highlighted={highlighted} onReady={setStanding} />}
     </group>
   );

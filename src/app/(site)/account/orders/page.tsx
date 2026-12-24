@@ -1,7 +1,7 @@
 import { KeyRound, Mail, Package, Truck } from "lucide-react";
 import { IconTile } from "@/components/IconTile";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { AccountNav } from "@/features/account/AccountNav";
 import { getAuthUser } from "@/lib/supabase/server";
 import { listCustomerOrders, verifyHistoryToken } from "@/lib/checkout/order-history";

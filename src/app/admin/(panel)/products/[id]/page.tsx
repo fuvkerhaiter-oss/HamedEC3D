@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, fmtMoney, Notice, PageHeader, SampleBadge, StatusBadge } from "@/features/admin/ui";

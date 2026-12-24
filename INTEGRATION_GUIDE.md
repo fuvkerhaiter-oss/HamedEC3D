@@ -25,7 +25,7 @@ npm run test:unit
 ## Product images (Admin → Products → Image Manager)
 - Stored in Supabase Storage bucket **`products`** as `{product-id}/{uuid}.webp`; `product_images` keeps only path + metadata (main flag, order, size, dimensions). Created by migration `20261122000001_product_image_management.sql` (public read; no client write policies — the server writes with `SUPABASE_SECRET_KEY` after the admin's `products.edit` check).
 - Needs `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SECRET_KEY` in `.env.local` / Vercel. Then verify once: upload an image in the admin and open it in the catalog (the Supabase path has not been exercised against your project yet).
-- Uploads: JPEG/PNG/WebP/AVIF, validated from the bytes with sharp, EXIF-rotated, downsized to max 2400 px, re-encoded to WebP (metadata stripped). Oversized files are also compressed in the browser before upload.
+- Uploads: JPEG/PNG/WebP/AVIF, validated from the bytes with sharp, EXIF-rotated, downsized to max 2000 px and about 400 KB, re-encoded to WebP (metadata stripped). Oversized files are also compressed in the browser before upload.
 - Without Supabase keys, development saves images on this computer (`%LOCALAPPDATA%megamarket-media`, served by `/api/media`); those are NOT migrated automatically to Supabase. Production refuses uploads until Storage is configured.
 
 ## Local database (development / tests)

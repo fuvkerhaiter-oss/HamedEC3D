@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Bot, CircleHelp, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { ActivityTabs } from "@/features/admin/ActivityTabs";
 import { AutoRefresh } from "@/features/admin/AutoRefresh";

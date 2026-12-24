@@ -6,7 +6,7 @@
  */
 import { cache } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { CATALOG_TAG, cachedPublic } from "../cache/public-data";
+import { CATALOG_TAG, cachedPublic, retrySoon } from "../cache/public-data";
 import { createCatalogReader, MOCK_CATEGORIES, MOCK_PRODUCTS } from "./mock-catalog";
 import { mapProductRow, PRODUCT_SELECT, type ProductRow } from "./source-map";
 import { loadCatalogSql } from "./sql-source";
@@ -54,7 +54,7 @@ async function loadCatalog(variantIds?: readonly string[]): Promise<CatalogData>
   return { categories, products, source: "supabase" };
 }
 
-// The published catalog is public data: one backend read per PUBLIC_DATA_TTL_S (or per admin edit), shared by
+// The published catalog is public data: one backend read per change (at most PUBLIC_DATA_TTL_S old), shared by
 // every visitor, instead of one per page view / metadata call / sitemap hit.
 const loadCatalogCached = cachedPublic("catalog-v1", CATALOG_TAG, async () => {
   const data = await loadCatalog();
@@ -71,6 +71,7 @@ export const getCatalog = cache(async (): Promise<CatalogData> => {
     // products and fill in on their first revalidation. Never mock data in a production build.
     if (process.env.NEXT_PHASE === "phase-production-build" && isDbUnreachable(err)) {
       console.warn("[catalog] database not reachable during build — prerendering without products; pages refresh on revalidation.");
+      await retrySoon();
       return { categories: [], products: [], source: "database" };
     }
     // Production must surface DB failures. In development (local DB not running) keep the storefront usable.

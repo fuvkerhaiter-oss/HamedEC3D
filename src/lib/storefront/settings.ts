@@ -57,6 +57,8 @@ export interface StorefrontSettings {
   business: PublicBusiness;
   /** 3D store supporters wall (edited in /admin/supporters). */
   supporters: SupportersWall;
+  /** Saving mode (Admin → Limits & savings): lighter pages while a monthly allowance is nearly used up. */
+  saver: boolean;
 }
 
 const EMPTY_HOME: HomeContent = { heroEyebrow: "", heroTitle: "", heroSubtitle: "", announcement: "" };
@@ -64,27 +66,28 @@ const EMPTY_HOME: HomeContent = { heroEyebrow: "", heroTitle: "", heroSubtitle: 
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.slice(0, max) : "");
 
 async function loadStorefrontSettings(): Promise<StorefrontSettings> {
-  if (!isDbConfigured()) return { home: EMPTY_HOME, business: publicBusiness(null, null), supporters: EMPTY_SUPPORTERS };
-  try {
-    const rows = await getSql()<{ key: string; value: unknown }[]>`
-      select key, value from public.store_settings where key in ('storefront.home', 'store.seller', 'store.support_email', ${SUPPORTERS_KEY})`;
-    const map = new Map(rows.map((r) => [r.key, r.value]));
-    const home = (map.get("storefront.home") ?? {}) as Record<string, unknown>;
-    return {
-      home: {
-        heroEyebrow: str(home.heroEyebrow, 80),
-        heroTitle: str(home.heroTitle, 120),
-        heroSubtitle: str(home.heroSubtitle, 400),
-        announcement: str(home.announcement, 200),
-      },
-      business: publicBusiness(map.get("store.seller"), map.get("store.support_email")),
-      supporters: normalizeSupporters(map.get(SUPPORTERS_KEY)),
-    };
-  } catch (err) {
-    logFallback("storefront settings unavailable", err);
-    return { home: EMPTY_HOME, business: EMPTY_BUSINESS, supporters: EMPTY_SUPPORTERS };
-  }
+  if (!isDbConfigured()) return { home: EMPTY_HOME, business: publicBusiness(null, null), supporters: EMPTY_SUPPORTERS, saver: false };
+  const rows = await getSql()<{ key: string; value: unknown }[]>`
+    select key, value from public.store_settings where key in ('storefront.home', 'store.seller', 'store.support_email', 'usage.state', ${SUPPORTERS_KEY})`;
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const home = (map.get("storefront.home") ?? {}) as Record<string, unknown>;
+  return {
+    home: {
+      heroEyebrow: str(home.heroEyebrow, 80),
+      heroTitle: str(home.heroTitle, 120),
+      heroSubtitle: str(home.heroSubtitle, 400),
+      announcement: str(home.announcement, 200),
+    },
+    business: publicBusiness(map.get("store.seller"), map.get("store.support_email")),
+    supporters: normalizeSupporters(map.get(SUPPORTERS_KEY)),
+    saver: (map.get("usage.state") as { saver?: unknown } | undefined)?.saver === true,
+  };
 }
+
+const settingsFallback = (err: unknown): StorefrontSettings => {
+  logFallback("storefront settings unavailable", err);
+  return { home: EMPTY_HOME, business: EMPTY_BUSINESS, supporters: EMPTY_SUPPORTERS, saver: false };
+};
 
 export interface PublishedPage {
   slug: string;
@@ -104,16 +107,12 @@ export const getPublishedPage = cache(async (slug: string): Promise<PublishedPag
 
 async function loadPublishedPages(): Promise<{ slug: string; title: string; updatedAt: string | null }[]> {
   if (!isDbConfigured()) return [];
-  try {
-    // updatedAt as text: the shared cache stores JSON (a Date would come back as a string anyway).
-    return await getSql()<{ slug: string; title: string; updatedAt: string | null }[]>`
-      select slug, title, to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "updatedAt" from public.cms_pages where status = 'published' and published_body is not null order by title`;
-  } catch {
-    return [];
-  }
+  // updatedAt as text: the shared cache stores JSON (a Date would come back as a string anyway).
+  return await getSql()<{ slug: string; title: string; updatedAt: string | null }[]>`
+    select slug, title, to_char(published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "updatedAt" from public.cms_pages where status = 'published' and published_body is not null order by title`;
 }
 
 // Public, identical for every visitor and read by the site layout on every page: shared server cache,
 // expired immediately by the admin content/settings/page actions (expirePublicData(STOREFRONT_TAG)).
-export const getStorefrontSettings = cache(cachedPublic("storefront-settings-v3", STOREFRONT_TAG, loadStorefrontSettings));
-export const listPublishedPages = cache(cachedPublic("published-pages-v1", STOREFRONT_TAG, loadPublishedPages));
+export const getStorefrontSettings = cache(cachedPublic("storefront-settings-v4", STOREFRONT_TAG, loadStorefrontSettings, { fallback: settingsFallback }));
+export const listPublishedPages = cache(cachedPublic("published-pages-v1", STOREFRONT_TAG, loadPublishedPages, { fallback: () => [] }));

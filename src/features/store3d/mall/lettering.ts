@@ -9,7 +9,7 @@ import { type ShopUnit } from "../env/shops";
 import { TRIAL_DAYS } from "@/lib/rentals/trial";
 import { signFont } from "@/lib/rentals/sign-fonts";
 import type { PublicShop } from "@/features/rentals/format";
-import { canOptimize, resizedImageUrl } from "@/lib/catalog/image";
+import { resizedImageUrl } from "@/lib/catalog/image";
 import { drawCartoonText } from "./cartoon-text";
 import type { UvRect } from "./kit";
 import { paw } from "./textures";
@@ -300,7 +300,7 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
     img.crossOrigin = "anonymous";
     img.onload = () => done(img);
     img.onerror = () => done(null);
-    img.src = canOptimize(url) ? resizedImageUrl(url, 256) : url;
+    img.src = resizedImageUrl(url, 256);
   });
 }
 

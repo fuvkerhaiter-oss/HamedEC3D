@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { BulkBar, BulkProvider, SelectAll, SelectedIds, SelectRow } from "@/features/admin/BulkTable";
 import { Badge, Card, EmptyState, fmtDate, fmtMoney, PageHeader, Pagination, SampleBadge, StatusBadge, Table, CsvLink } from "@/features/admin/ui";

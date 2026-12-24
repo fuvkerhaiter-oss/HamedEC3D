@@ -45,7 +45,7 @@ test("catalog mapping: main image first, then gallery order; storage URL per buc
     ],
   } as unknown as ProductRow;
   const p = mapProductRow(row, "https://abc.supabase.co");
-  assert.equal(p.imageUrl, "https://abc.supabase.co/storage/v1/object/public/products/p/a.webp");
+  assert.equal(p.imageUrl, "/media/products/p/a.webp");
   assert.deepEqual(p.gallery!.map((g) => g.url.split("/").slice(-2).join("/")), ["p/a.webp", "product-images/legacy.jpg", "p/b.webp"]);
   assert.equal(p.gallery![1]!.alt, "Prod", "alt falls back to the product name");
   assert.equal(publicStorageUrl("", "local", "a/b.webp"), "/api/media/a/b.webp");

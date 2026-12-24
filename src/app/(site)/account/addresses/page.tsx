@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { AccountNav } from "@/features/account/AccountNav";
 import { redirect } from "next/navigation";
 import { getAuthUser } from "@/lib/supabase/server";

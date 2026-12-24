@@ -41,6 +41,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/launch", label: "Launch readiness", hint: "What is left before the shop can sell", icon: "settings", permission: "admins.manage", group: "Setup" },
   { href: "/admin/content", label: "Website text", hint: "Homepage banner and pages like Terms", icon: "text", permission: "content.manage", group: "Setup" },
   { href: "/admin/settings", label: "Shop settings", hint: "Shop name, taxes, invoice details", icon: "settings", permission: "settings.manage", group: "Setup" },
+  { href: "/admin/usage", label: "Limits & savings", hint: "How full your Supabase and Vercel plans are, and the saving mode", icon: "chart", permission: "settings.manage", group: "Setup" },
   { href: "/admin/supporters", label: "Supporters wall", hint: "Names on the 3D “supported us from the beginning” board", icon: "star", permission: "admins.manage", group: "Setup" },
   { href: "/admin/admins", label: "Team & logins", hint: "Who can sign in to this admin", icon: "team", permission: "admins.manage", group: "Setup" },
   { href: "/admin/security", label: "Security", hint: "Two-factor sign-in for your admin account", icon: "settings", permission: "dashboard.view", group: "Setup" },
@@ -142,6 +143,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   "/admin/settings": {
     what: "Basic information about your business: shop name, contact email, company details for invoices, and tax rates.",
     steps: ["Fill in your company details once — they are printed on invoices.", "Add the tax (VAT) rate for each country you sell to. Ask your accountant if unsure.", "Change your own password at the bottom."],
+  },
+  "/admin/usage": {
+    what: "Supabase (database and files) and Vercel (the website itself) each include a fixed amount per month. This page shows how much of it you use, before they ask you to upgrade.",
+    steps: ["Look at the bars: green is fine, yellow means keep an eye on it, red means act.", "Leave the saving mode on Automatic: near a limit the website gets lighter by itself.", "If files or the database fill up, use “Clean up now”.", "If you pay for a bigger plan, choose it here so the bars are right."],
   },
   "/admin/rentals": {
     what: "Brands rent the 40 shops of the 3D mall from the public “Rent a shop” page. A booking becomes paid only when Stripe confirms the payment; the tenant gets a confirmation email and a reminder 7 days before the end.",

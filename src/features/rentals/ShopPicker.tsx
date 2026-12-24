@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useMemo } from "react";
 import { MallPlan } from "@/features/mall-plan/MallPlan";
 import { fmtDay, type PublicShop } from "./format";

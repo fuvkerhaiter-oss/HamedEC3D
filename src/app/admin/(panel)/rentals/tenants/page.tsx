@@ -1,9 +1,10 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Badge, Card, EmptyState, fmtDate, fmtMoney, PageHeader, Stat, Table } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";
 import { getSql } from "@/lib/db/client";
 import { shopLabel } from "@/lib/rentals/service";
 import { listTenants, mediaUrl } from "@/lib/tenants/service";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export const metadata = { title: "Shop tenants" };
 export const dynamic = "force-dynamic";
@@ -56,7 +57,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
                     <div className="flex items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-line" style={{ background: t.accent_color }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : <b className="text-xs text-ink">{t.brand_name.slice(0, 2).toUpperCase()}</b>}
+                        {logo ? <img src={resizedImageUrl(logo, 96)} alt="" className="h-full w-full object-cover" /> : <b className="text-xs text-ink">{t.brand_name.slice(0, 2).toUpperCase()}</b>}
                       </span>
                       <div className="min-w-0">
                         <Link href={`/admin/rentals/tenants/${t.id}`} className="font-semibold hover:underline">{t.brand_name}</Link>

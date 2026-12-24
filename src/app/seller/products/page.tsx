@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { fmtPrice } from "@/features/rentals/format";
 import { RowAction } from "@/features/seller/forms";
 import { Callout, PageTitle, Panel, Pill } from "@/features/seller/ui";
@@ -7,6 +7,7 @@ import { requireSeller } from "@/lib/tenants/access";
 import { linkHost } from "@/lib/tenants/payment-links";
 import { listProducts, MAX_PRODUCTS, mediaUrl } from "@/lib/tenants/service";
 import { moveProductAction, productStatusAction } from "../actions";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export const metadata = { title: "Products" };
 
@@ -47,7 +48,7 @@ export default async function SellerProductsPage({ searchParams }: { searchParam
                   <span className="w-6 text-center text-xs font-semibold text-ink-soft tabular-nums">{i + 1}</span>
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-sand ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {img ? <img src={img} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[10px] text-ink-soft">No photo</span>}
+                    {img ? <img src={resizedImageUrl(img, 256)} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[10px] text-ink-soft">No photo</span>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link href={`/seller/products/${p.id}`} className="font-semibold hover:underline">{p.title}</Link>

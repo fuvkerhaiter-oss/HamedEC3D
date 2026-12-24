@@ -22,6 +22,7 @@ async function friendly<T>(fn: () => Promise<T>): Promise<T> {
 const refresh = () => {
   revalidatePath("/admin/club");
   revalidatePath("/club");
+  revalidatePath("/"); // the homepage explains the points
 };
 
 /** Rows of repeated inputs; a row without a name/points is an empty line of the form. */

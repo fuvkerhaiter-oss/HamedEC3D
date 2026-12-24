@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TrackView } from "@/features/analytics/TrackView";
 import { searchResultsBucket } from "@/lib/analytics/events";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActiveFilterChips, CatalogSearchBar, countActiveFilters, FilterPanel } from "@/components/catalog/CatalogFilters";
 import { FilterDrawer, MarketParamSync, SortSelect } from "@/components/catalog/CatalogControls";
 import { ProductCard } from "@/components/ProductCard";

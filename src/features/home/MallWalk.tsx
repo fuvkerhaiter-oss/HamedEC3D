@@ -11,7 +11,7 @@
  * one camera path, so they swap without a jump.
  */
 import { getImageProps } from "next/image";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import gateTall from "@/assets/home/mall/gate-tall.webp";
 import gateWide from "@/assets/home/mall/gate-wide.webp";
@@ -98,6 +98,7 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
   company: boolean;
   catalog: StoreCatalog;
 }) {
+  const saver = !!catalog.saver; // still pictures instead of the film
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
   const still = useRef<HTMLDivElement>(null);
@@ -123,7 +124,7 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
       const next: RoofPicture = mq.matches ? "tall" : "wide";
       setKind(next);
       setBox(roofBox(next, el.clientWidth, el.clientHeight));
-      setPlain(calm.matches || net?.saveData === true || /(^|-)[23]g$/.test(net?.effectiveType ?? ""));
+      setPlain(calm.matches || saver || net?.saveData === true || /(^|-)[23]g$/.test(net?.effectiveType ?? ""));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -133,7 +134,7 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
       ro.disconnect();
       calm.removeEventListener("change", measure);
     };
-  }, []);
+  }, [saver]);
 
   // The visitor's first move starts the downloads.
   useEffect(() => {

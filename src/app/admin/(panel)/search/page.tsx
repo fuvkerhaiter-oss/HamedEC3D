@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Card, EmptyState, fmtMoney, PageHeader, StatusBadge } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";
 import { listOrders } from "@/lib/admin/services/orders";

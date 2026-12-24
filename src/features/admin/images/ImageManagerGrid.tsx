@@ -1,10 +1,11 @@
 "use client";
 /** Image Manager grid: quick upload/replace/delete per product, selection for bulk removal, bulk upload by file name. */
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { bulkDeleteImagesAction, deleteImageAction, matchFilesAction } from "@/app/admin/(panel)/products/image-actions";
 import { ACCEPT, compressIfNeeded, inspectImage, uploadWithProgress } from "./client-image";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export interface GridRow {
   id: string;
@@ -165,7 +166,7 @@ export function ImageManagerGrid({ rows, canEdit }: { rows: GridRow[]; canEdit: 
             <div className="relative">
               {r.primaryUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- admin preview of storage objects
-                <img src={r.primaryUrl} alt={r.name} className="aspect-square w-full rounded-xl bg-sand object-cover" loading="lazy" />
+                <img src={resizedImageUrl(r.primaryUrl, 256)} alt={r.name} className="aspect-square w-full rounded-xl bg-sand object-cover" loading="lazy" />
               ) : (
                 <div className="grid aspect-square w-full place-items-center rounded-xl bg-sand text-center text-xs text-ink-soft">No image</div>
               )}

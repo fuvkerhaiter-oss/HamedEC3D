@@ -1,16 +1,15 @@
 "use client";
 /** Product page body: image gallery (main image first, admin-defined order) + options + add to cart. */
-import Image from "next/image";
+import { MediaImage } from "@/components/MediaImage";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/features/analytics/track";
 import { useCart } from "@/features/cart/cart-store";
-import { canOptimize } from "@/lib/catalog/image";
 import { priceIn, stockStatus, type Product } from "@/lib/catalog/types";
 import { MARKETS } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
 import { OrderingNotice } from "@/features/checkout/OrderingNotice";
 import { formatDeliveryRange, type DeliveryRange } from "@/lib/shipping/summary";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ImageZoom } from "./ImageZoom";
 import { ModelButton, ModelViewer } from "@/features/model-viewer/ModelButton";
 
@@ -68,7 +67,7 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
             <ModelViewer url={product.asset.glbUrl} name={product.name} />
           ) : current ? (
             <button type="button" onClick={() => setZoom(true)} aria-label={`Zoom photo: ${current.alt || product.name}`} className="absolute inset-0 cursor-zoom-in">
-              <Image key={current.url} src={current.url} unoptimized={!canOptimize(current.url)} alt={current.alt || product.name} fill priority sizes="(min-width: 1200px) 580px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
+              <MediaImage key={current.url} src={current.url} alt={current.alt || product.name} fill priority sizes="(min-width: 1200px) 580px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
             </button>
           ) : (
             <div className="grid h-full place-items-center text-center">
@@ -85,7 +84,7 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
               <li key={g.url}>
                 <button type="button" onClick={() => setActive(i)} aria-label={`Show photo ${i + 1}`} aria-current={i === active}
                   className={`relative block h-20 w-20 overflow-hidden rounded-xl ring-2 transition ${i === active ? "ring-amber" : "ring-transparent hover:ring-ink/20"}`}>
-                  <Image src={g.url} unoptimized={!canOptimize(g.url)} alt="" fill sizes="80px" className="object-cover" />
+                  <MediaImage src={g.url} alt="" fill sizes="80px" className="object-cover" />
                 </button>
               </li>
             ))}

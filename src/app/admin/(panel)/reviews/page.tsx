@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, fmtDate, PageHeader, StatusBadge } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";

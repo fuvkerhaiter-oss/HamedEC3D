@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { canOptimize } from "@/lib/catalog/image";
+import { MediaImage } from "@/components/MediaImage";
+import Link from "@/components/SmartLink";
 import { useState } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import { priceIn, stockStatus, type Product } from "@/lib/catalog/types";
@@ -31,9 +30,8 @@ export function ProductCard({ product, categoryName, priority = false }: { produ
     <article aria-labelledby={titleId} className="vsw-card group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-line hover:ring-ink/25">
       <div className="relative aspect-square overflow-hidden bg-sand">
         {product.imageUrl ? (
-          <Image
+          <MediaImage
             src={product.imageUrl}
-            unoptimized={!canOptimize(product.imageUrl)}
             alt={product.name}
             fill
             priority={priority}

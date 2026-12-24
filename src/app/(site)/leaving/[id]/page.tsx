@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { leaveInfo } from "@/lib/tenants/service";

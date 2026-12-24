@@ -19,5 +19,5 @@ export async function GET() {
       logError("checkout status failed", e);
     }
   }
-  return NextResponse.json({ open }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" } });
+  return NextResponse.json({ open }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600" } });
 }

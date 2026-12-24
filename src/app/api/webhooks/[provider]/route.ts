@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { CATALOG_TAG, expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { flushEmailOutbox } from "@/lib/email/outbox";
 import { getSql, isDbConfigured, type Tx } from "@/lib/db/client";
 import { pgWebhookStore } from "@/lib/payments/pg-store";
@@ -22,10 +23,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
     const result = await getSql().begin((tx) => handlePaymentWebhook(provider, raw, req.headers, pgWebhookStore(tx as unknown as Tx, { isTest: provider.isSandbox })));
     if (result.status === "rental" && result.changed) {
       // The 3D store's shop signs and the rental page's availability.
+      expirePublicData(SHOPS_TAG);
       revalidatePath("/store");
       revalidatePath("/rent-a-shop");
       revalidatePath("/");
     }
+    if (result.status === "processed") expirePublicData(CATALOG_TAG); // a failed or expired payment puts its items back in stock
     after(async () => {
       // After the response: run the fulfillment job this payment queued (cron is the backstop if this is cut short).
       if (result.status === "processed" && result.orderStatus === "paid") await processDueFulfillmentJobs(getSql(), { limit: 2 }).catch((e) => logError("fulfillment kick failed", e));

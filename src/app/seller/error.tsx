@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 
 /** A shop-dashboard page failed to load. The digest matches the server-log line; details are never shown. */
 export default function SellerPageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

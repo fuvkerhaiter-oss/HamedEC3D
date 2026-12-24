@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { getCatalog } from "@/lib/catalog/source";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
 import { loadPublicShops } from "@/lib/rentals/public";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { StoreClient } from "@/features/store3d/StoreClient";
 import { categoryPath, isIndexable, productPath } from "@/lib/seo/site";
 
@@ -12,10 +12,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/store" },
 };
 // Cached page (ISR, like the homepage): served from the CDN without waking a server function or the database,
-// refreshed at most every 60 s and right after admin edits (catalog-actions revalidatePath). If the database
+// refreshed right after every change (lib/cache/public-data) and at least once an hour. If the database
 // can't be used during `next build`, it is prerendered without products and fills in on the first refresh
 // (lib/catalog/source). Runtime errors go to ./error.tsx and never replace a good cached page.
-export const revalidate = 60;
+export const revalidate = 3600;
 // Game viewport: edge-to-edge (notches handled with safe-area insets), no pinch/double-tap zoom while playing.
 export const viewport: Viewport = {
   themeColor: "#111513",
@@ -47,7 +47,7 @@ export default async function StorePage() {
           <p>The 3D store needs JavaScript and WebGL. <Link href="/catalog">Shop the same products in the catalog</Link>.</p>
         </div>
       </noscript>
-      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops }} />
+      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops, saver: settings.saver }} />
     </>
   );
 }

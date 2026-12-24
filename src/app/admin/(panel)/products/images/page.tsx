@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { ImageManagerGrid } from "@/features/admin/images/ImageManagerGrid";
 import { EmptyState, Notice, PageHeader, Pagination } from "@/features/admin/ui";

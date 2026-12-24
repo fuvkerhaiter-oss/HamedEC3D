@@ -47,6 +47,18 @@ tests/unit, tests/e2e
 - `features/home/MallWalk.tsx`: a film of the mall that follows the scroll. `film/player.ts` decodes frames ahead of the scroll (WebCodecs, `<video>` as fallback) while the file is still downloading, `film/glide.ts` smooths the motion. One still picture at first paint, the film loads after the visitor's first move; reduced motion and data saver get pictures only.
 - `BrandShop` / `ShopStage`: type a brand, see it on a real 3D shop. `PracticeWheel`: the club's wheel without points.
 
+## Staying inside the hosting plans
+Rules that keep Supabase and Vercel usage low. Breaking one usually costs more than any feature saves.
+- **Files**: visitors never load from Supabase. Uploaded photos, logos, TV slides and 3D models come from `/media/[w<width>/]<bucket>/<key>` (`lib/media/url.ts`, `deliver.ts`): resized once, then kept by the CDN and the browser. Use `MediaImage` or `resizedImageUrl`, never a storage address. Names are never reused, so nothing has to be cleared.
+- **`public/`**: kept for a year by browsers. A changed file needs a new name (`tests/unit/public-assets.test.ts`).
+- **Pages and data** (`lib/cache/public-data.ts`): kept for an hour or longer and rebuilt when something changes. Every action that changes public data must call `expirePublicData(...)` with the right tag.
+- **Links**: `@/components/SmartLink`, never `next/link` (lint rule; it loaded 11–20 other pages per view): pages load ahead only when the visitor points at a link.
+- **`src/proxy.ts`** runs only for the API, signed-in areas, sent forms and visitors with a sign-in cookie.
+- **Film**: loaded in 2 MB parts, only as far as the visitor scrolls (`film/player.ts`).
+- **Uploads**: photos become WebP, at most 2000 px / about 400 KB (shop renters 1600 px / about 220 KB). New places that store files must be added to `filesInUse` (`lib/admin/services/images.ts`), or the weekly cleanup deletes their files.
+- **Deployments**: only `main` deploys, and not when only documents, tests or tools changed (`vercel.json`, `tools/ops/needs-deploy.mjs`).
+- **Watch** (`lib/usage`, Admin → Limits & savings): measured every night after the cleaning; warnings from 70 %, saving mode from 80 % of a visitor limit (no film, smaller shelf photos), uploads stop at 95 % of the file storage.
+
 ## Markets
 - Seller based in France (`HOME_COUNTRY`); sells to EU-27 (EUR, VAT-inclusive prices) and USA (USD, tax-exclusive). `src/lib/markets.ts`.
 - Tax rates live in `tax_rates` (per country / US state) and must be confirmed by the accountant (EU OSS, US nexus). Stripe Tax is an alternative later.

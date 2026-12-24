@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbLd, siteUrl } from "@/lib/seo/site";
 

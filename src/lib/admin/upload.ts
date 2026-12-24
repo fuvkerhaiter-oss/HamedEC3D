@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { clientIp, requireApi } from "./guard";
 import { ImageError, saveUploadedImage, toView } from "./services/images";
 import { getMediaStorage, mediaStatus } from "../media/storage";
+import { storageFull } from "../usage/watch";
 import { ImageValidationError, MAX_UPLOAD_BYTES, processProductImage } from "../media/process";
 
 /** Rejects cross-site POSTs (the session cookie is SameSite=Strict too). */
@@ -51,6 +52,8 @@ export async function handleImageUpload(req: Request, resolveProduct: (fd: FormD
   if (!(file instanceof File)) return json(400, { error: "No file" });
   const target = await resolveProduct(fd, file);
   if ("error" in target) return json(404, { error: target.error });
+  const full = await storageFull(auth.sql);
+  if (full) return json(507, { error: full });
   try {
     const img = await processProductImage(Buffer.from(await file.arrayBuffer()));
     const alt = String(fd.get("alt") ?? "").slice(0, 200);

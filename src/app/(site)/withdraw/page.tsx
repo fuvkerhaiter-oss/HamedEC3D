@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { verifyOrderToken } from "@/lib/checkout/order-link";
 import { getSql, isDbConfigured } from "@/lib/db/client";

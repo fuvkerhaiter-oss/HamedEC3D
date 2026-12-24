@@ -1,6 +1,6 @@
 "use client";
 /** Admin chrome: sidebar with plain-language menu (collapsible on desktop, drawer on mobile), breadcrumbs, search, alerts, page guide. */
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";

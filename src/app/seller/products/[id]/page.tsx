@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { fmtPrice } from "@/features/rentals/format";
 import { ImageUploader, ProductForm, RowAction } from "@/features/seller/forms";
@@ -10,6 +10,7 @@ import { requireSeller } from "@/lib/tenants/access";
 import { linkHost } from "@/lib/tenants/payment-links";
 import { getOwnProduct, mediaUrl } from "@/lib/tenants/service";
 import { deleteProductAction } from "../../actions";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export const metadata = { title: "Edit product" };
 
@@ -53,7 +54,7 @@ export default async function EditProductPage({ params, searchParams }: { params
             <div className="overflow-hidden rounded-2xl ring-1 ring-line">
               <div className="aspect-square bg-sand">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {img ? <img src={img} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-ink-soft">Add a photo</div>}
+                {img ? <img src={resizedImageUrl(img, 640)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-ink-soft">Add a photo</div>}
               </div>
               <div className="p-4">
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: ctx.tenant.accent_color === "#ffffff" ? undefined : ctx.tenant.accent_color }}>{ctx.tenant.brand_name}</p>

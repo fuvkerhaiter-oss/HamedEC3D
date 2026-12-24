@@ -1,5 +1,5 @@
 /** Building blocks of the shop renter dashboard (/seller). Server-safe (no hooks). */
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { signFont, signText } from "@/lib/rentals/sign-fonts";
 
 export function PageTitle({ title, description, actions, eyebrow }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; eyebrow?: string }) {

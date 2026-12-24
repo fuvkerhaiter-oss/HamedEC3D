@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import avenue from "@/assets/home/mall/avenue.webp";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { RentShop } from "@/features/rentals/RentShop";
 import { fmtDay } from "@/features/rentals/format";
@@ -14,7 +14,7 @@ import { MALL_ROOM } from "@/features/store3d/env/mall";
 import { loadPublicShops } from "@/lib/rentals/public";
 import { countryOptions } from "@/lib/storefront/supporters";
 
-export const dynamic = "force-dynamic"; // live availability
+export const dynamic = "force-dynamic"; // ?shop= and ?cancelled=; the shops themselves come from the shared cache
 export const metadata: Metadata = {
   title: "Rent a shop in the 3D mall",
   description: "Open your brand's own shop inside the WEGO SHIIIP 3D mall: 40 shops on two avenues, one step from the entrance hall. Try it free for 7 days, then pay monthly or yearly. Cancel online.",

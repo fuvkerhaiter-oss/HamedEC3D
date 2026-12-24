@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { Badge, Card, Notice, PageHeader } from "@/features/admin/ui";
 import { buildStoreLayout } from "@/features/store3d/layout";
 import { STORE_ENV, shelfPlace } from "@/features/store3d/env/hall";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { unlockVoiceAudio, useNet } from "../multiplayer/net";
 import { markEntered3d, track } from "@/features/analytics/track";

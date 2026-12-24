@@ -5,7 +5,7 @@ export const ACCEPT = "image/webp,image/jpeg,image/png,image/avif";
 const TYPES = new Set(ACCEPT.split(","));
 export const MAX_SOURCE_BYTES = 25 * 1024 * 1024; // what we accept from disk before compression
 export const MAX_SEND_BYTES = 10 * 1024 * 1024; // server limit
-const MAX_EDGE = 2400;
+const MAX_EDGE = 2000;
 const MIN_EDGE = 100;
 
 export interface Inspected {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { verifyOrderToken } from "@/lib/checkout/order-link";
 import { getCustomerOrder, STATUS_LABEL } from "@/lib/checkout/order-view";

@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
 import { adminAction, UserError } from "@/lib/admin/guard";
 import { bool, optStr, reqStr, str, uuid } from "@/lib/admin/form";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/rentals/service";
 
 const refresh = () => {
+  expirePublicData(SHOPS_TAG);
   revalidatePath("/admin/rentals");
   revalidatePath("/store");
   revalidatePath("/rent-a-shop");

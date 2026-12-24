@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { redirect } from "next/navigation";
 import { CheckCircle2, CircleAlert, CircleX } from "lucide-react";
 import { ActionForm } from "@/features/admin/ActionForm";

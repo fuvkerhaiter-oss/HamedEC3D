@@ -3,7 +3,7 @@ import { DateRangeForm } from "@/features/admin/DateRangeForm";
 import { BarChart, Card, Field, fmtDate, fmtMoney, HBars, Notice, PageHeader, Stat, Table, CsvLink } from "@/features/admin/ui";
 import { resolveRange } from "@/lib/admin/date-range";
 import { requirePage } from "@/lib/admin/guard";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { dailySeries, listExpenses, orderFinancials, orderStatusCounts, profitReport, salesByCountry, topProducts } from "@/lib/admin/services/finance";
 import { getSql } from "@/lib/db/client";
 import { addExpenseAction, deleteExpenseAction } from "../ops-actions";

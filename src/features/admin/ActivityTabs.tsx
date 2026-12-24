@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 
 /** Tabs on Change history: admin changes (everyone with activity.view) and the visitor log (super admins). */
 export function ActivityTabs({ active, showVisitors }: { active: "changes" | "visitors"; showVisitors: boolean }) {

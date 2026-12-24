@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { siteUrl, verifyLeaseToken } from "@/lib/checkout/order-link";
 import { checkoutProvider, checkoutUnavailableReason } from "@/lib/checkout/service";
 import { getSql } from "@/lib/db/client";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
     } else {
       const user = await getAuthUser().catch(() => null);
       result = await startRentalCheckout(db, { kind: "new", booking: parsed.data, userId: user?.id ?? null }, { provider, siteUrl: siteUrl(req) });
+      expirePublicData(SHOPS_TAG);
       revalidatePath("/rent-a-shop"); // the shop now shows as "being booked"
       revalidatePath("/");
     }

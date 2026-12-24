@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { fmtDay } from "@/features/rentals/format";
 import { OpenToggle } from "@/features/seller/forms";
 import { ShareShop } from "./ShareShop";

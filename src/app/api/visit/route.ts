@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { ADMIN_COOKIE } from "@/lib/admin/guard";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { logError } from "@/lib/log";
+import { isCrossSiteRequest } from "@/lib/security/headers";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { anonymizeIp, cleanPath, geoFromHeaders, isTrackedPath, parseUserAgent, referrerHost, visitorKey } from "@/lib/visitors/parse";
 import { recordHeartbeat, recordPageView } from "@/lib/visitors/service";
@@ -12,12 +13,12 @@ const done = () => new Response(null, { status: 204, headers: { "Cache-Control":
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
 /**
- * Visitor log beacon (features/visitors/VisitBeacon.tsx): one call per page view, plus a "ping" every 2 minutes
- * while the tab is visible. IP, device and country are read here on the server, never trusted from the body.
+ * Visitor log beacon (features/visitors/VisitBeacon.tsx): one call per page view, plus a "ping" every 4 minutes
+ * while the tab is visible and used. IP, device and country are read here on the server, never trusted from the body.
  * Always answers 204 so the endpoint reveals nothing. Staff (admin cookie) are not counted.
  */
 export async function POST(req: Request) {
-  if (!isDbConfigured()) return done();
+  if (!isDbConfigured() || isCrossSiteRequest(req.method, "/api/visit", req.headers)) return done(); // (the proxy doesn't run here)
   const ip = clientIp(req);
   if (rateLimited(`visit:${ip}`, 90, 60_000)) return done();
   if ((await cookies()).get(ADMIN_COOKIE)) return done();

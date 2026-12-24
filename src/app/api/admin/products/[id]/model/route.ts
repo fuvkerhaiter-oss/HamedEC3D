@@ -4,6 +4,7 @@ import { json, refreshProductPages, sameOrigin } from "@/lib/admin/upload";
 import { logError } from "@/lib/log";
 import { MAX_MODEL_BYTES, ModelError } from "@/lib/media/glb";
 import { getMediaStorage, mediaStatus } from "@/lib/media/storage";
+import { storageFull } from "@/lib/usage/watch";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return json(404, { error: "Unknown product" });
   if (Number(req.headers.get("content-length") ?? 0) > MAX_MODEL_BYTES + 64 * 1024) return json(413, { error: `File is larger than ${MAX_MODEL_BYTES / 1024 / 1024} MB` });
+  const full = await storageFull(auth.sql);
+  if (full) return json(507, { error: full });
   try {
     const fd = await req.formData();
     const file = fd.get("file");

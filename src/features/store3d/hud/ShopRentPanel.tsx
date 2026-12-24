@@ -7,6 +7,7 @@ import { fmtDay, fmtPrice, shopWhere, type PublicShop } from "@/features/rentals
 import { quoteAll } from "@/lib/rentals/pricing";
 import { TRIAL_DAYS } from "@/lib/rentals/trial";
 import { shopSize, SHOP_UNITS } from "../env/shops";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 /** In-store panel for a rental shop: what it is, the launch prices, and a link to book it. */
 export function ShopRentPanel({ shopId, shops, onClose }: { shopId: string; shops?: PublicShop[]; onClose: (resume: boolean) => void }) {
@@ -40,7 +41,7 @@ export function ShopRentPanel({ shopId, shops, onClose }: { shopId: string; shop
             <div className="flex items-center gap-4">
               {store.logoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={store.logoUrl} alt="" className="h-16 w-16 rounded-2xl bg-white object-cover" />
+                <img src={resizedImageUrl(store.logoUrl, 256)} alt="" className="h-16 w-16 rounded-2xl bg-white object-cover" />
               )}
               <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">{unit.label} · Open</p>

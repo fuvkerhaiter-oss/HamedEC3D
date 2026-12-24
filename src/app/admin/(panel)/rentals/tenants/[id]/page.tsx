@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, BarChart, Card, fmtDate, fmtMoney, Field, inputCls, Notice, PageHeader, Stat, Table } from "@/features/admin/ui";
@@ -13,6 +13,7 @@ import { currentLease, getTenant, listProducts, mediaUrl, paidUntil, tenantLease
 import { DoorStyleEditor } from "@/features/rentals/DoorStyleEditor";
 import { doorStyleFrom } from "@/lib/rentals/door-style";
 import { tenantDoorAction, tenantFeeAction, tenantNoteAction, tenantProductHideAction, tenantSuspendAction } from "../actions";
+import { resizedImageUrl } from "@/lib/catalog/image";
 
 export const metadata = { title: "Shop tenant" };
 export const dynamic = "force-dynamic";
@@ -74,7 +75,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
                         <div className="flex items-center gap-3">
                           <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-sand ring-1 ring-line">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {img && <img src={img} alt="" className="h-full w-full object-cover" />}
+                            {img && <img src={resizedImageUrl(img, 256)} alt="" className="h-full w-full object-cover" />}
                           </span>
                           <div className="min-w-0">
                             <p className="font-semibold">{p.title}</p>
@@ -139,7 +140,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
             <div className="flex items-center gap-3">
               <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl ring-1 ring-line" style={{ background: t.accent_color }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : <b>{t.brand_name.slice(0, 2).toUpperCase()}</b>}
+                {logo ? <img src={resizedImageUrl(logo, 256)} alt="" className="h-full w-full object-cover" /> : <b>{t.brand_name.slice(0, 2).toUpperCase()}</b>}
               </span>
               <div className="text-sm">
                 <p className="font-semibold">{t.brand_name}</p>
