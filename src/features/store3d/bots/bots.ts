@@ -8,7 +8,7 @@
  * Per-frame work (`stepBots`) allocates nothing; paths are (re)planned only when a bot picks a new goal.
  */
 import { resolve, step, type Motion, type Rect, type ShopperShape } from "../collision";
-import { CLAW, DUCKY, LUCKY_WHEEL, STAGE } from "../env/hall";
+import { CHAMPIONS, CLAW, DUCKY, LUCKY_WHEEL, STAGE } from "../env/hall";
 import type { EnvLayout } from "../env/types";
 import type { AvatarKind } from "../multiplayer/rooms";
 import { TROLLEY } from "../trolley/geometry";
@@ -315,6 +315,7 @@ export function buildBotWorld(env: EnvLayout, rects: readonly Rect[], seed: [num
     { x: STAGE.x, z: STAGE.z, r: STAGE.r },
     { x: CLAW.x, z: CLAW.z, r: CLAW.half },
     { x: DUCKY.x, z: DUCKY.z, r: DUCKY.radius },
+    { ...CHAMPIONS.at(0, 0.7), r: 1.6 },
   ]) {
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;

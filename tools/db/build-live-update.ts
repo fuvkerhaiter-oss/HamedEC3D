@@ -18,6 +18,7 @@ export const LIVE_UPDATES = [
   { file: "20261209000001_launch_signups.sql", missing: "to_regclass('public.launch_signups') is null" },
   { file: "20261218000001_rental_trials.sql", missing: "to_regclass('public.shop_lease_payments') is null" },
   { file: "20261223000001_rewards_club.sql", missing: "to_regclass('public.club_entries') is null" },
+  { file: "20261225000001_club_wardrobe.sql", missing: "not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'club_members' and column_name = 'stage_name')" },
 ] as const;
 const COPY = "backup_20261224";
 const COPIED = ["categories", "store_sections", "shop_leases", "discounts"];

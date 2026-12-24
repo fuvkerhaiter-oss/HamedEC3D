@@ -4,7 +4,7 @@
  */
 import type { PublicShop } from "@/features/rentals/format";
 import { CHRISTMAS_ON, XMAS_TREE } from "@/features/store3d/env/christmas";
-import { CLAW, DUCKY, HALL, ENTRANCE as DOORS, LUCKY_WHEEL, POTS, STAGE, STORE_ENV, SUPPORTERS_STAND, UPDATES_DISPLAY } from "@/features/store3d/env/hall";
+import { CHAMPIONS, CLAW, DUCKY, HALL, ENTRANCE as DOORS, LUCKY_WHEEL, POTS, STAGE, STORE_ENV, SUPPORTERS_STAND, UPDATES_DISPLAY } from "@/features/store3d/env/hall";
 import { AVENUES, BENCH, BENCHES, BONE_MONUMENT, COURT_TREES, COURTS, DIRECTORIES, FOUNTAIN, GARDEN_BEDS, GIFTS, MALL, PARK, PAW_MONUMENT, TREE_RINGS, unitLook } from "@/features/store3d/env/mall";
 import { SHOP_UNITS, intoStore, wallOf, type ShopUnit } from "@/features/store3d/env/shops";
 import { signColor } from "@/features/store3d/wing/sign-color";
@@ -106,6 +106,7 @@ export const KIOSKS = DIRECTORIES.map((d) => ({ x: d.x, y: d.z }));
 export const SIGHTS = {
   dog: { x: STAGE.x, y: STAGE.z, r: STAGE.r },
   duck: { x: DUCKY.x, y: DUCKY.z, r: DUCKY.radius },
+  champions: { x: CHAMPIONS.at(0, 0.8).x, y: CHAMPIONS.at(0, 0.8).z },
   fountain: { x: FOUNTAIN.x, y: FOUNTAIN.z, r: FOUNTAIN.r },
   gifts: { x: GIFTS.x, y: GIFTS.z, r: GIFTS.r },
   paw: { x: PAW_MONUMENT.x, y: PAW_MONUMENT.z },

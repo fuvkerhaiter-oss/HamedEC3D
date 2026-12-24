@@ -10,6 +10,9 @@
  *          │     │     │     │        ╰───────╯│        │                      │               │
  *   z 10.7 └─────┴─────┴ duck┴── W3 ──┴── W4 ──┴ wheel ─┴── supporters ────────┴── what's new ─┘
  *
+ * The first two columns of the dome greet whoever walks in: left the champions' stage (the best shoppers of the club),
+ * right the magic mirror with the shopper's own character.
+ *
  * Pure data + math (no three.js), shared by the renderer (mall/Hall), collisions, the maps, the bots and tests.
  */
 import { CHRISTMAS_ON, christmasColliders } from "./christmas";
@@ -118,6 +121,22 @@ export function updatesDisplayCollider(): Box {
 export const CLAW = { x: bayX(5), z: -8.1, half: 0.9 } as const;
 export const DUCKY = { x: 5.9, z: 8.6, radius: 1.45 } as const;
 
+/** A spot in front of a column, turned to the doors: local x runs to the right of someone looking at it, z towards them. */
+const beforeColumn = (i: number) => {
+  const { x, z } = COLUMNS[i]!;
+  const yaw = Math.atan2(STORE_CONFIG.spawn[0] - x, STORE_CONFIG.spawn[2] - z);
+  return { x, z, yaw, at: (lx: number, lz: number) => ({ x: x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z: z - lx * Math.sin(yaw) + lz * Math.cos(yaw) }) };
+};
+/** The champions' stage: three drums (first place in the middle) before a round-topped board. */
+export const CHAMPIONS = {
+  ...beforeColumn(4),
+  drumR: 0.43,
+  drums: [{ x: 0, z: 1.04, h: 0.6 }, { x: -0.92, z: 0.96, h: 0.4 }, { x: 0.92, z: 0.96, h: 0.26 }],
+  board: { width: 2.8, z: 0.52, y0: 0.42, spring: 3.72, top: 4.5 },
+} as const;
+/** The magic mirror: shows the shopper's own character, opens the fitting room. */
+export const MIRROR = { ...beforeColumn(3), stand: { z: 1.02, r: 0.52, h: 0.2 }, width: 1.5, z0: 0.54, top: 2.95 } as const;
+
 /** Big lit plan of the mall on the south wall by the gate (E opens the map). */
 export const WALL_PLAN = { x: 29.9, y: 3.0, z: HALL.z0, w: 5.6, h: 3.5 } as const;
 
@@ -157,11 +176,20 @@ function hallFixtures(): Box[] {
     CHECKOUT_DESK,
     around(CLAW.x, CLAW.z, CLAW.half, CLAW.half, 2.5),
     around(DUCKY.x, DUCKY.z, DUCKY.radius, DUCKY.radius, 2.5),
+    ...championsColliders(),
+    ...[-0.5, 0.5].map((lx) => { const p = MIRROR.at(lx, MIRROR.z0); return around(p.x, p.z, 0.3, 0.3, 3); }),
+    (() => { const p = MIRROR.at(0, MIRROR.stand.z); return around(p.x, p.z, MIRROR.stand.r, MIRROR.stand.r, 2); })(),
     supportersStandCollider(),
     luckyWheelCollider(),
     updatesDisplayCollider(),
     ...POTS.map((p) => around(p.x, p.z, 0.5, 0.5, 2)),
   ];
+}
+
+export function championsColliders(): Box[] {
+  const { at, drums, drumR, board } = CHAMPIONS;
+  const spots = [...drums.map((d) => ({ ...at(d.x, d.z), r: drumR })), ...[-1.05, 0, 1.05].map((lx) => ({ ...at(lx, board.z), r: 0.34 }))];
+  return spots.map((p) => around(p.x, p.z, p.r, p.r, 3));
 }
 
 /** Footprint of a niche. */

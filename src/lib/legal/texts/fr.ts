@@ -146,7 +146,7 @@ Commandes : nom, email, adresse de livraison, téléphone éventuel, produits ac
 
 Compte client et connexion : email, historique de commandes. Base légale : contrat. Conservation : jusqu'à la suppression du compte, puis 3 ans.
 
-Club de fidélité (uniquement si vous y adhérez) : date d'adhésion et règles acceptées, points et leur motif, niveau, bons de réduction et, pour les jeux, pays de résidence et résultat du tirage. Base légale : contrat (règles du club). Conservation : jusqu'à votre départ du club ou la suppression du compte ; participations aux jeux : 6 mois après le tirage.
+Club de fidélité (uniquement si vous y adhérez) : date d'adhésion et règles acceptées, points et leur motif, niveau, bons de réduction, tenue de votre personnage dans la boutique 3D et, pour les jeux, pays de résidence et résultat du tirage. Base légale : contrat (règles du club). Conservation : jusqu'à votre départ du club ou la suppression du compte ; participations aux jeux : 6 mois après le tirage. Podium des champions (uniquement si vous le demandez) : le nom que vous choisissez, votre personnage, votre niveau et vos points sont visibles par tous les visiteurs. Base légale : consentement, retirable à tout moment dans la cabine d'essayage de la boutique 3D ; le nom est alors effacé.
 
 Paiement : traité par Stripe ; nous ne recevons jamais vos données de carte. Base légale : contrat.
 

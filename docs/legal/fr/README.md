@@ -4,7 +4,7 @@ Drafts built from the Kbis (104 924 493 R.C.S. Melun, issued 15/05/2026). They a
 accountant review them before publishing.
 
 ## Before publishing
-1. **Update the Kbis activity** (formalites.entreprises.gouv.fr): add online retail of pet products, rental of online shop space to brands, trade name "WEGO SHIIIP" and domain wegoshiiip.com. Until this is done, do not open checkout.
+1. **Update the Kbis activity** (formalites.entreprises.gouv.fr): add online retail, SaaS, rental of online shop space to brands, trade name "WEGO SHIIIP" and domain wegoshiiip.com. Steps, costs and the text to copy: `Guide-Kbis-WEGO-SHIIIP.pdf` (on the owner's computer, not in this public repository) in this folder. Until this is done, do not open checkout.
 2. **Stripe account in the seller's own name** (Aymen Bensalem EI), opened by him. His bank account receives the money and he declares the revenue.
 3. A written agreement between him and the person running the site (e.g. a service contract invoiced to him).
 4. Fill every `[BRACKET]`: SIRET, VAT number or "TVA non applicable, art. 293 B du CGI", contact email and phone, consumer mediator (sign up with one, e.g. CM2C or Medicys), return costs (customer or seller), US return window, publication date. Delete the Plausible sentence if analytics is not used.

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteCustomerData } from "@/lib/account/delete";
+import { expirePublicData } from "@/lib/cache/public-data";
+import { CHAMPIONS_TAG } from "@/lib/club/looks";
 import { logError } from "@/lib/log";
 import { createAdminClient, createClient, getAuthUser } from "@/lib/supabase/server";
 import { getSql, isDbConfigured } from "@/lib/db/client";
@@ -16,7 +18,10 @@ export async function POST() {
   const userId = user.id;
   if (await rateLimitedShared(`account-delete:${userId}`, 3, 60 * 60_000)) return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
 
-  if (isDbConfigured()) await deleteCustomerData(getSql(), userId);
+  if (isDbConfigured()) {
+    await deleteCustomerData(getSql(), userId);
+    expirePublicData(CHAMPIONS_TAG); // off the champions' stage at once
+  }
 
   // The sign-in itself (email address, Google link) lives in Supabase Auth.
   const admin = createAdminClient();

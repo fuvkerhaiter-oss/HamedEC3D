@@ -49,14 +49,6 @@ export function cleanName(raw: unknown): string {
 
 export type AvatarKind = "woman" | "man";
 
-export function cleanAvatar(raw: unknown): AvatarKind {
-  return raw === "woman" ? "woman" : "man";
-}
-
-export function cleanColor(raw: unknown): string {
-  return typeof raw === "string" && /^#[0-9a-f]{6}$/i.test(raw) ? raw : AVATAR_COLORS[0]!;
-}
-
 /** Pose wire format: [x, y, z, yaw] rounded to cm / centi-radians. */
 export type Pose = [number, number, number, number];
 export function cleanPose(raw: unknown): Pose | null {

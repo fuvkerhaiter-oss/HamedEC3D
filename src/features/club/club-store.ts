@@ -4,11 +4,14 @@
 import { create } from "zustand";
 import type { ClubData } from "@/lib/club/types";
 import type { QuestId } from "@/lib/club/program";
+import type { Champion } from "@/lib/club/wardrobe";
 
 type Doing =
   | { do: "join"; accept: true }
   | { do: "leave" }
   | { do: "redeem"; reward: string; currency: "EUR" | "USD" }
+  | { do: "stage"; name: string; agree: true }
+  | { do: "unstage" }
   | { do: "enter"; eventId: string; country: string; adult: true };
 
 interface ClubState {
@@ -20,7 +23,7 @@ interface ClubState {
   message: string | null;
   set: (data: ClubData) => void;
   load: () => Promise<void>;
-  act: (what: Doing, busy: string) => Promise<{ ok: boolean; code?: string }>;
+  act: (what: Doing, busy: string) => Promise<{ ok: boolean; code?: string; champions?: Champion[] }>;
   /** A place found in the mall; returns the points it gave (0 = already counted, not a member, signed out). */
   quest: (id: QuestId) => Promise<number>;
   /** The lucky wheel's points for today; 0 = none (already spun, not a member, signed out). */
@@ -63,14 +66,14 @@ export const useClub = create<ClubState>()((set, get) => ({
     set({ busy, error: null, message: null });
     try {
       const r = await fetch("/api/club", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(what) });
-      const json = (await r.json()) as { error?: string; message?: string; code?: string; club?: ClubData };
+      const json = (await r.json()) as { error?: string; message?: string; code?: string; club?: ClubData; champions?: Champion[] };
       if (!r.ok || !json.club) {
         set({ busy: null, error: json.error ?? "Something went wrong. Please try again." });
         return { ok: false };
       }
       loadSeq++; // an older answer still on its way must not overwrite this one
       set({ busy: null, data: json.club, message: json.message ?? null, loading: false });
-      return { ok: true, code: json.code };
+      return { ok: true, code: json.code, champions: json.champions };
     } catch {
       set({ busy: null, error: "Network problem. Check your connection and try again." });
       return { ok: false };

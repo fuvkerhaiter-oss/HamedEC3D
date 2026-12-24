@@ -88,7 +88,7 @@ function Badge({ place, x, y, fill, children }: { place: string; x: number; y: n
 /** Floors, shelves, plants and names: never changes. */
 const Building = memo(function Building() {
   const rooms = [FLOORS.hall, FLOORS.gate, FLOORS.golden, FLOORS.garden, ...FLOORS.courts];
-  const { dog, duck, fountain, gifts, paw, bone, wheel, supporters, updates, tree } = SIGHTS;
+  const { dog, duck, champions, fountain, gifts, paw, bone, wheel, supporters, updates, tree } = SIGHTS;
   return (
     <>
       {/* Outer walls: every room a little larger in the wall colour, then the floors on top. */}
@@ -119,6 +119,10 @@ const Building = memo(function Building() {
         <ellipse cx={0.1} cy={0.3} rx={0.85} ry={0.55} fill={PLAN.amber} />
         <circle cx={-0.45} cy={-0.35} r={0.42} fill={PLAN.amber} />
         <path d="M-.82 -.42L-1.2 -.25L-.8 -.12Z" fill="#f07a1a" />
+      </g>
+      <g data-place="champions" style={{ cursor: "pointer" }} transform={`translate(${champions.x} ${champions.y})`}>
+        <circle r={1.5} fill={PLAN.brand} stroke="#e2c472" strokeWidth={0.25} />
+        <path d="M-.85 .5L-1 -.45L-.45 -.05L0 -.75L.45 -.05L1 -.45L.85 .5Z" fill={PLAN.amber} />
       </g>
       <g data-place="dog" style={{ cursor: "pointer" }}>
         <circle cx={dog.x + 0.2} cy={dog.y + 0.3} r={dog.r + 0.5} fill="#000" opacity={0.12} />

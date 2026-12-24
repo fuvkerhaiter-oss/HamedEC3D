@@ -24,7 +24,9 @@ import { LuckyWheel } from "../wing/LuckyWheel";
 import { PrizeClawMachine } from "../wing/PrizeClawMachine";
 import { SupportersBoard } from "../wing/SupportersBoard";
 import { UpdatesBoard } from "../wing/UpdatesBoard";
+import { Champions } from "./Champions";
 import { Ducky } from "./Ducky";
+import { Mirror } from "./Mirror";
 import { balloonCat, balloonDog, pawCloud } from "./balloons";
 import { buildHall, hallCeiling } from "./hall-building";
 
@@ -51,6 +53,8 @@ export function Hall({ mats, pictures, lowPower, supporters, products3d }: { mat
         <MallTitle />
       </Suspense>
       <PlanTarget />
+      <Champions lowPower={lowPower} />
+      <Mirror lowPower={lowPower} />
       <Ducky />
       <PrizeClawMachine />
       <UpdatesBoard center={[UPDATES_DISPLAY.x, 0, UPDATES_DISPLAY.z]} products3d={products3d} />

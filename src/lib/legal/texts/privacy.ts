@@ -52,9 +52,10 @@ Why: so you can follow your orders without creating an account. We send a secure
 Legal basis: contract (art. 6(1)(b)).
 
 Rewards club
-Data, only if you join: the date you joined and the club rules you accepted, your points with their reason (orders, places you discovered in the 3D store, lucky wheel), your level, your vouchers, and, if you enter a giveaway, your country of residence and whether you won.
+Data, only if you join: the date you joined and the club rules you accepted, your points with their reason (orders, places you discovered in the 3D store, lucky wheel), your level, your vouchers, what your character in the 3D store wears, and, if you enter a giveaway, your country of residence and whether you won.
 Why: to run the club you asked for: count your points and level, give you vouchers, draw and contact giveaway winners.
 Legal basis: performance of the club rules you accepted (art. 6(1)(b)). Your level only sets how many points you earn and which offers you see; it has no other effect on you.
+Champions' stage, only if you ask for it: we show the name you choose for it, your character, your level and your points to everyone who visits the store and the website. Legal basis: your consent (art. 6(1)(a)). You can step off at any time in the fitting room of the 3D store; your name is then deleted. Use a nickname, not your full name.
 You can leave the club at any time on the Rewards page. Your points and their history are then deleted.
 
 Product reviews
@@ -123,7 +124,7 @@ You can ask us for a copy of the safeguards used for a transfer at [PRIVACY EMAI
 We keep data only as long as we need it, then delete or anonymise it.
 • Orders, invoices and payment records: [10] years from the end of the year of the order, as required by French accounting law (art. L.123-22 of the Commercial Code).
 • Customer-service messages: [2] years after the matter is closed, or longer if needed for an open warranty or legal claim.
-• Rewards club: until you leave the club or delete your account. Giveaway entries: 6 months after the draw; the winners' names stay with our accounting records.
+• Rewards club: until you leave the club or delete your account. Your name on the champions' stage: until you step off. Giveaway entries: 6 months after the draw; the winners' names stay with our accounting records.
 • Reviews and supporter-wall entries: until you ask us to remove them or we stop showing them.
 • Marketing consent and the list of people who unsubscribed: until you withdraw consent, then only your email on a "do not contact" list so we respect your choice.
 • Server and security logs: [30] days, unless needed to investigate an attack.

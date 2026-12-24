@@ -12,5 +12,11 @@ export function startFromLink(search: string): { spawn: Vec3; yaw: number } | nu
   return place ? { spawn: [place.x, 1, place.z], yaw: place.yaw } : null;
 }
 
+/** /store?wardrobe=1 opens the fitting room, /store?wardrobe=champions the champions' stage in it. */
+export const wantsWardrobe = (search: string): "outfit" | "champions" | null => {
+  const v = new URLSearchParams(search).get("wardrobe");
+  return v === null ? null : v === "champions" ? "champions" : "outfit";
+};
+
 /** /store?map=1 opens with the mall map. */
 export const wantsMap = (search: string): boolean => new URLSearchParams(search).get("map") === "1";

@@ -4,19 +4,21 @@
  * The rewards club, the same everywhere (club page, account, 3D store panel): join, points and level, vouchers, member
  * deals, giveaways and events, discoveries. `compact` leaves out the history and the "leave" button.
  */
-import { CalendarDays, Check, Compass, Copy, Gift, Sparkles, Tag, Ticket } from "lucide-react";
+import { CalendarDays, Check, Compass, Copy, Crown, Gift, Sparkles, Tag, Ticket } from "lucide-react";
 import Link from "@/components/SmartLink";
 import { useEffect, useState } from "react";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { useCart } from "@/features/cart/cart-store";
 import { bonusText, QUEST_IDS, QUESTS } from "@/lib/club/program";
 import type { ClubCode, ClubData, ClubStatus, PublicEvent } from "@/lib/club/types";
+import { findPiece, nextPieces, pointsFor, type Slot } from "@/lib/club/wardrobe";
 import { useClub } from "./club-store";
 import { cash, countryName, day, eventWhen, offText, termsText } from "./format";
 
 const CARD = "rounded-2xl bg-white p-5 ring-1 ring-line sm:p-6";
 
-export function ClubBoard({ initial, compact = false }: { initial?: ClubData; compact?: boolean }) {
+/** `onWardrobe`: inside the store the fitting room opens right there instead of through a link. */
+export function ClubBoard({ initial, compact = false, onWardrobe }: { initial?: ClubData; compact?: boolean; onWardrobe?: (tab?: "champions") => void }) {
   const data = useClub((s) => s.data) ?? initial ?? null;
   const loading = useClub((s) => s.loading);
   const error = useClub((s) => s.error);
@@ -43,6 +45,7 @@ export function ClubBoard({ initial, compact = false }: { initial?: ClubData; co
       {status ? <Level status={status} data={data} /> : program.enabled && <Join data={data} />}
 
       {status && <Vouchers status={status} data={data} />}
+      {program.enabled && <Wardrobe status={status} program={program} onOpen={onWardrobe} />}
       <Deals deals={data.deals} member={!!status} levels={program.levels.map((l) => l.name)} />
       <Events events={data.events} status={status} />
       {program.enabled && program.questPoints > 0 && <Quests done={status?.quests ?? []} points={program.questPoints} program={program} member={!!status} compact={compact} />}
@@ -56,6 +59,44 @@ function Title({ icon: Icon, children }: { icon: typeof Gift; children: React.Re
     <h2 className="flex items-center gap-2.5 font-display text-xl">
       <Icon aria-hidden className="h-5 w-5 text-brand" strokeWidth={2} /> {children}
     </h2>
+  );
+}
+
+/** Clothes and dances for the character in the 3D store: what opens next, and the champions' stage. */
+function Wardrobe({ status, program, onOpen }: { status: ClubStatus | null; program: ClubData["program"]; onOpen?: (tab?: "champions") => void }) {
+  const next = nextPieces(status?.earned ?? 0, program);
+  const at = (slot: Slot, id: string) => pointsFor(findPiece(slot, id)!, program).toLocaleString("en");
+  const button = "inline-flex min-h-11 items-center rounded-full px-5 text-sm font-semibold transition";
+  return (
+    <section className={CARD}>
+      <Title icon={Crown}>Your character</Title>
+      <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+        {status ? "The points you earn open clothes, costumes and dances for your character in the 3D store. Spending points never takes them away." : "Members open clothes, costumes and dances for their character in the 3D store with the points they earn."}
+      </p>
+      {!status ? (
+        <p className="mt-3 text-sm">
+          <b className="font-semibold">{at("outfit", "explorer")} points</b> open the explorer outfit, <b className="font-semibold">{at("hat", "crown")}</b> the royal costume with its crown.
+        </p>
+      ) : next ? (
+        <p className="mt-3 text-sm">
+          <b className="font-semibold">{next.missing.toLocaleString("en")} more points</b> open {next.pieces.map((p) => p.name).join(", ")}.
+        </p>
+      ) : <p className="mt-3 text-sm font-semibold">Everything in the wardrobe is yours.</p>}
+      {status?.stage && <p className="mt-1 text-sm">On the champions&apos; stage as <b className="font-semibold">{status.stage.name}</b>{status.stage.hidden ? " (taken down by the shop)" : ""}.</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {onOpen ? (
+          <>
+            <button type="button" onClick={() => onOpen()} className={`${button} bg-ink text-white hover:bg-brand`}>Open the fitting room</button>
+            <button type="button" onClick={() => onOpen("champions")} className={`${button} ring-1 ring-line hover:bg-sand`}>Champions&apos; stage</button>
+          </>
+        ) : (
+          <>
+            <Link href="/store?wardrobe=1" className={`${button} bg-ink text-white hover:bg-brand`}>Open the fitting room</Link>
+            <Link href="/store?wardrobe=champions" className={`${button} ring-1 ring-line hover:bg-sand`}>Champions&apos; stage</Link>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

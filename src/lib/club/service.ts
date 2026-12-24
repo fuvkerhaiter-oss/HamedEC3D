@@ -10,6 +10,7 @@ import { logError } from "../log";
 import type { CurrencyCode } from "../money";
 import { CLUB_SETTING, CLUB_TERMS_VERSION, levelOf, levelProgress, pointsForOrder, QUEST_IDS, type ClubProgram, type ClubReward, type LevelProgress, type QuestId } from "./program";
 import { programFrom } from "./program-schema";
+import { cleanLook, type Look } from "./wardrobe";
 
 export class ClubError extends Error {
   override name = "ClubError";
@@ -24,6 +25,9 @@ interface Totals {
   earned: number;
   available: number;
   pending: number;
+  look: unknown;
+  stage_name: string | null;
+  stage_hidden: boolean;
 }
 /**
  * null = not a member. Vouchers bought with points don't lower the level. The clock is read when the query runs, not
@@ -31,7 +35,7 @@ interface Totals {
  */
 async function totals(db: Db, userId: string): Promise<Totals | null> {
   const [row] = await db<Totals[]>`
-    select m.joined_at,
+    select m.joined_at, m.look, m.stage_name, m.stage_hidden,
            coalesce(sum(p.points) filter (where p.kind <> 'reward'), 0)::int as earned,
            coalesce(sum(p.points) filter (where p.available_at <= c.t), 0)::int as available,
            coalesce(sum(p.points) filter (where p.available_at > c.t), 0)::int as pending
@@ -226,6 +230,10 @@ export interface ClubStatus extends LevelProgress {
   /** The lucky wheel already gave its points today. */
   spunToday: boolean;
   vouchers: ClubCode[];
+  /** What their character wears; null = nothing saved yet. */
+  look: Look | null;
+  /** The name they chose for the champions' stage; `hidden` = taken down by the shop. */
+  stage: { name: string; hidden: boolean } | null;
   history: { points: number; kind: string; note: string; createdAt: string; availableAt: string }[];
 }
 export async function clubStatus(db: Db, userId: string, program?: ClubProgram): Promise<ClubStatus | null> {
@@ -248,6 +256,8 @@ export async function clubStatus(db: Db, userId: string, program?: ClubProgram):
     spunToday: played.some((q) => q.kind === "spin"),
     quests: played.map((q) => q.ref).filter((q): q is QuestId => (QUEST_IDS as string[]).includes(q)),
     vouchers,
+    look: t.look && Object.keys(t.look).length ? cleanLook(t.look) : null,
+    stage: t.stage_name ? { name: t.stage_name, hidden: t.stage_hidden } : null,
     history: history.map((h) => ({ points: h.points, kind: h.kind, note: h.note, createdAt: h.created_at.toISOString(), availableAt: h.available_at.toISOString() })),
   };
 }

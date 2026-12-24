@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/SmartLink";
 import park from "@/assets/home/mall/park.webp";
+import wardrobe from "@/assets/club/wardrobe.webp";
 import claw from "@/assets/home/mall/claw.webp";
 import duck from "@/assets/home/mall/duck.webp";
 import { cash } from "@/features/club/format";
@@ -24,6 +25,8 @@ import { LAUNCH_PROMO, promoActive, quotePlan, type RentalPlanId } from "@/lib/r
 import { getStorefrontSettings } from "@/lib/storefront/settings";
 import { PET_CATEGORIES } from "@/lib/catalog/pet-categories";
 import { getCatalog } from "@/lib/catalog/source";
+import { getChampions } from "@/lib/club/looks";
+import { findPiece, pointsFor } from "@/lib/club/wardrobe";
 import { JsonLd } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { categoryPath, isIndexable, organizationLd, siteUrl, websiteLd } from "@/lib/seo/site";
@@ -75,7 +78,7 @@ const FAQ = [
 ];
 
 export default async function HomePage() {
-  const [{ home, supporters, saver }, { categories, products }, shops, club] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram()]);
+  const [{ home, supporters, saver }, { categories, products }, shops, club, champions] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram(), getChampions()]);
   const freeShops = shops.filter((s) => s.state === "available").length;
   const site = siteUrl();
   const now = new Date();
@@ -104,7 +107,7 @@ export default async function HomePage() {
         freeText={shopsFreeText(freeShops, shops.length)}
         company={multiplayerEnabled()}
         shops={shops.map((s) => ({ id: s.id, label: s.label.replace("SHOP", "Shop"), where: s.where, size: `${s.widthM} by ${s.depthM} metres`, brand: s.state === "rented" ? s.brand : null, free: s.state === "available" }))}
-        catalog={{ categories, products, supporters, shops, saver }}
+        catalog={{ categories, products, supporters, shops, champions, saver }}
       />
 
       {/* Brands: type a name, see it on a real shop of the mall. Prices are the ones the checkout charges. */}
@@ -214,6 +217,14 @@ export default async function HomePage() {
                 <Link href="/club" className="btn-yellow min-h-14 px-7 text-lg">Join the club</Link>
                 <Link href="/store?at=wheel" className="font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]">Find the wheel in 3D</Link>
               </div>
+            </div>
+            <div className="border-t-2 border-dashed border-white/30 pt-10 lg:col-span-2 lg:grid lg:grid-cols-[1fr_1.9fr] lg:items-end lg:gap-10">
+              <div className="lg:pb-10">
+                <h3 className="text-balance font-display text-[clamp(2rem,3.4vw,3.4rem)] font-extrabold leading-[0.94] tracking-[-0.035em]">Hoodie on day one. Crown at {pointsFor(findPiece("hat", "crown")!, club).toLocaleString("en")} points.</h3>
+                <p className="mt-4 max-w-md text-pretty text-lg leading-relaxed text-white/90">Your points dress your character in the 3D store, too. The three best members can stand at the entrance for everyone to see.</p>
+                <Link href="/store?wardrobe=1" className="mt-6 inline-block text-lg font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]">Try the costumes on</Link>
+              </div>
+              <Image src={wardrobe} alt="Five characters from the 3D store: in a hoodie, as an explorer, as a rock star, in a royal gown with a crown, and in gold with wings" sizes="(min-width: 1024px) 62vw, 100vw" className="mt-8 h-auto w-full lg:mt-0" />
             </div>
           </div>
         </section>

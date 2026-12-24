@@ -251,12 +251,38 @@ $update$;
 end if;
 end $step$;
 
+-- ═════════ 20261225000001_club_wardrobe.sql ═════════
+do $step$ begin
+if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'club_members' and column_name = 'stage_name') then
+execute $update$
+-- Rewards club wardrobe (lib/club/wardrobe.ts, lib/club/looks.ts): what a member's character wears, and the champions'
+-- stage in the entrance hall. A member is on the stage only after choosing a name for it (stage_name); taking the name
+-- away, leaving the club or deleting the account takes them off. Additive only, no existing data is modified.
+--
+-- Rollback (manual, if ever needed):
+--   drop index if exists public.club_members_stage;
+--   alter table public.club_members drop column look, drop column stage_name, drop column stage_since, drop column stage_hidden;
+
+alter table public.club_members
+  add column look jsonb not null default '{}' check (jsonb_typeof(look) = 'object' and octet_length(look::text) <= 600),
+  -- The name everyone sees in the entrance hall. null = not on the stage.
+  add column stage_name text check (char_length(stage_name) between 2 and 20),
+  -- When they agreed to be shown.
+  add column stage_since timestamptz,
+  -- Taken down by the shop (Admin → Rewards club).
+  add column stage_hidden boolean not null default false,
+  add constraint club_members_stage_agreed check ((stage_name is null) = (stage_since is null));
+create index club_members_stage on public.club_members (user_id) where stage_name is not null and not stage_hidden;
+$update$;
+end if;
+end $step$;
+
 -- Tell the Supabase command line these are done (only where it kept track of the earlier ones).
 do $history$ begin
 if to_regclass('supabase_migrations.schema_migrations') is not null then
   execute $update$
   insert into supabase_migrations.schema_migrations (version, name)
-  select v.version, v.name from (values ('20261208000001', 'pet_categories'), ('20261209000001', 'launch_signups'), ('20261218000001', 'rental_trials'), ('20261223000001', 'rewards_club')) as v(version, name)
+  select v.version, v.name from (values ('20261208000001', 'pet_categories'), ('20261209000001', 'launch_signups'), ('20261218000001', 'rental_trials'), ('20261223000001', 'rewards_club'), ('20261225000001', 'club_wardrobe')) as v(version, name)
    where exists (select 1 from supabase_migrations.schema_migrations where version = '20261207000001')
   on conflict (version) do nothing
   $update$;
@@ -273,6 +299,8 @@ union all
 select 'database' as what, 'rental_trials' as name, case when to_regclass('public.shop_lease_payments') is null then 'MISSING' else 'done' end as result
 union all
 select 'database' as what, 'rewards_club' as name, case when to_regclass('public.club_entries') is null then 'MISSING' else 'done' end as result
+union all
+select 'database' as what, 'club_wardrobe' as name, case when not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'club_members' and column_name = 'stage_name') then 'MISSING' else 'done' end as result
 union all
 select 'booking', shop_id || ' ' || reference, status || ' until ' || coalesce(to_char(ends_at, 'YYYY-MM-DD'), '?')
   from public.shop_leases
