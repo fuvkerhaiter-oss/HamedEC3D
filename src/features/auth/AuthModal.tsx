@@ -233,6 +233,7 @@ export function AuthModal() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
+      data-auth-modal
     >
       <div className="vsw-fade-in absolute inset-0 bg-ink/50 backdrop-blur-[2px]" onClick={closeAuth} aria-hidden="true" />
 

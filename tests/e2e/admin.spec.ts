@@ -195,3 +195,25 @@ test("only product editors may upload images", async ({ page }) => {
   expect(r2.status()).toBe(401);
   await anon.close();
 });
+
+test("launch readiness: super admin sees every check (closed on a fresh database); support is refused", async ({ page, browser }) => {
+  await signIn(page, SUPER);
+  await page.goto("/admin/launch");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Launch readiness");
+  await expect(page.getByTestId("launch-summary")).toContainText("Online ordering is closed");
+  for (const id of ["seller", "legal-pages", "shipping", "payments", "checkout", "products", "analytics", "alerts", "mfa", "multiplayer", "christmas-music", "licences"]) {
+    await expect(page.locator(`[data-check="${id}"]`)).toHaveCount(1);
+  }
+  await expect(page.locator('[data-check="checkout"]')).toHaveAttribute("data-status", "fail");
+  await expect(page.locator('[data-check="seller"]')).toHaveAttribute("data-status", "fail");
+  // Same answer as the public health check.
+  const health = await (await page.request.get("/api/health")).json();
+  expect(health.checkout).toBe(false);
+
+  const ctx = await browser.newContext();
+  const other = await ctx.newPage();
+  await signIn(other, SUPPORT);
+  await other.goto("/admin/launch");
+  await expect(other).toHaveURL(/\/admin\/forbidden/);
+  await ctx.close();
+});

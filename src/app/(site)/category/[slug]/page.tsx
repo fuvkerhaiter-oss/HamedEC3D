@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { getCatalog, type CatalogData } from "@/lib/catalog/source";
+import { petCategory } from "@/lib/catalog/pet-categories";
 import { DEFAULT_OG_IMAGE, categoryPath, isIndexable, itemListLd, metaDescription, siteUrl } from "@/lib/seo/site";
 
 // Same caching as the product pages: rendered on first visit, refreshed at most every 60 s and after admin edits.
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data = load(await getCatalog(), (await params).slug);
   if (!data) return { title: "Category" };
   const { category, products, indexable } = data;
-  const description = metaDescription(category.description?.trim() || fallbackIntro(category.name, products));
+  // Owner-written intro first, then the factual default from the shared pet category config, then a generated factual line.
+  const description = metaDescription(category.description?.trim() || petCategory(category.slug)?.metaDescription || fallbackIntro(category.name, products));
   return {
     title: `${category.name} · Shop Online`,
     description,

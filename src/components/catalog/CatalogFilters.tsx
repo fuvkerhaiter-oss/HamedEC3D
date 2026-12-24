@@ -70,7 +70,7 @@ function CheckLink({ href, checked, label, count }: { href: string; checked: boo
         {label}
         {checked && <span className="sr-only"> (selected, select to remove)</span>}
       </span>
-      <span className="font-mono text-[11px] text-ink-soft/70">{count}</span>
+      <span className="font-mono text-[11px] text-ink-soft">{count}</span>
     </Link>
   );
 }
@@ -103,7 +103,7 @@ export function FilterPanel({ query, result, activeCount }: { query: CatalogQuer
                   className={`flex items-center justify-between rounded-md px-2 py-1.5 transition ${on ? "bg-brand font-semibold text-white" : c.count === 0 ? "text-ink-soft/50 hover:bg-sand" : "text-ink-soft hover:bg-sand hover:text-ink"}`}
                 >
                   <span>{c.name}</span>
-                  <span className={`font-mono text-[11px] ${on ? "text-white/70" : "text-ink-soft/70"}`}>{c.count}</span>
+                  <span className={`font-mono text-[11px] ${on ? "text-white/85" : "text-ink-soft"}`}>{c.count}</span>
                 </Link>
               </li>
             );

@@ -6,6 +6,7 @@ import { MARKETS } from "@/lib/markets";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { loadCouponForCode } from "@/lib/admin/services/coupons";
 import { logError } from "@/lib/log";
+import { getAuthUser } from "@/lib/supabase/server";
 import { clientIp, rateLimited, rateLimitedShared } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
         const lines = await Promise.all(cart.lines.map(async (l) => ({
           productId: l.productId, categoryId: (await reader.getVariant(l.variantId))?.product.categoryId ?? "", lineTotal: l.lineTotal.amount,
         })));
-        const { result } = await loadCouponForCode(getSql(), parsed.data.couponCode, { currency: market.currency, now: new Date(), lines });
+        const { result } = await loadCouponForCode(getSql(), parsed.data.couponCode, { currency: market.currency, now: new Date(), lines }, null, (await getAuthUser())?.id);
         if (result.ok) {
           cart = await priceCart(parsed.data.lines, reader, { ...opts, discount: result.discount });
           coupon = { code: result.discount.code, applied: true, message: "Code applied." };

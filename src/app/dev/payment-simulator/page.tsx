@@ -12,7 +12,7 @@ export default async function PaymentSimulator({ searchParams }: { searchParams:
   const { order = "", session = "" } = await searchParams;
   const leaseId = order.startsWith("lease_") ? order.slice(6) : null;
   const [o] = leaseId && /^[0-9a-f-]{36}$/i.test(leaseId)
-    ? await getSql()<{ order_number: string; total: number; currency: CurrencyCode }[]>`select 'rental ' || reference as order_number, amount as total, currency from public.shop_leases where id = ${leaseId}`
+    ? await getSql()<{ order_number: string; total: number; currency: CurrencyCode }[]>`select 'rental ' || reference || case when hold_amount is null then '' else ' · card check (hold, not a payment)' end as order_number, coalesce(hold_amount, amount) as total, currency from public.shop_leases where id = ${leaseId}`
     : /^[0-9a-f-]{36}$/i.test(order)
       ? await getSql()<{ order_number: string; total: number; currency: CurrencyCode }[]>`select order_number, total, currency from public.orders where id = ${order}`
       : [];

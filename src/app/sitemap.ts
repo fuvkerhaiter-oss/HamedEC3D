@@ -23,6 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${site}/`, changeFrequency: "weekly", priority: 1, ...(catalogUpdated ? { lastModified: catalogUpdated } : {}) },
     { url: `${site}/catalog`, changeFrequency: "daily", priority: 0.9, ...(catalogUpdated ? { lastModified: catalogUpdated } : {}) },
     { url: `${site}/store`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${site}/rent-a-shop`, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${site}/club`, changeFrequency: "weekly", priority: 0.6 },
     ...categories
       .map((c) => ({ c, items: live.filter((p) => p.categoryId === c.id) }))
       .filter(({ items }) => items.length > 0)
@@ -37,6 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(GUIDES.length ? [{ url: `${site}/guides`, changeFrequency: "weekly" as const, priority: 0.5 }] : []),
     ...GUIDES.map((g) => ({ url: `${site}/guides/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.5, lastModified: g.updated })),
     { url: `${site}/contact`, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${site}/about`, changeFrequency: "monthly", priority: 0.4 },
     ...pages.map((p) => ({ url: `${site}/pages/${p.slug}`, changeFrequency: "monthly" as const, priority: 0.3, ...(p.updatedAt ? { lastModified: p.updatedAt } : {}) })),
   ];
 }

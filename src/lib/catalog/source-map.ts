@@ -8,7 +8,7 @@ export const DEFAULT_PLACEHOLDER_HEIGHT_M = 0.25;
 export const PRODUCT_SELECT =
   "id,slug,name,description,status,is_mock,category_id,brand,seo_title,seo_description,updated_at," +
   "product_variants(id,sku,name,attributes,is_active,sort_order,variant_prices(currency,amount),inventory(quantity,reserved))," +
-  "product_3d_assets(storage_path,height_m,is_primary)," +
+  "product_3d_assets(storage_path,height_m,triangle_count,is_primary)," +
   "product_images(storage_path,alt,sort_order,bucket,is_primary,width,height)," +
   "product_shelf_placements(face_id,priority,hidden_in_store)";
 
@@ -37,13 +37,15 @@ export interface ProductRow {
     variant_prices: { currency: string; amount: number | string }[];
     inventory: One<{ quantity: number; reserved: number }>;
   }[];
-  product_3d_assets: { storage_path: string; height_m: number | string; is_primary: boolean }[];
+  product_3d_assets: { storage_path: string; height_m: number | string; triangle_count?: number | null; is_primary: boolean }[];
   product_images: { storage_path: string; alt: string; sort_order: number; bucket?: string; is_primary?: boolean; width?: number | null; height?: number | null }[];
   product_shelf_placements?: One<{ face_id: string | null; priority: number; hidden_in_store: boolean }>;
 }
 
 /** Images stored by the development media driver (no Supabase keys) are served by /api/media. */
 export const LOCAL_MEDIA_BUCKET = "local";
+/** Start of product_3d_assets.storage_path for models saved by that driver (the table has no bucket column). */
+export const LOCAL_MODEL_PREFIX = "local:";
 
 export function publicStorageUrl(supabaseUrl: string, bucket: string, path: string): string {
   if (path.toLowerCase().startsWith("https://")) return path; // externally hosted media (admin "image URL")
@@ -51,6 +53,9 @@ export function publicStorageUrl(supabaseUrl: string, bucket: string, path: stri
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${encoded}`;
 }
+
+export const modelUrl = (supabaseUrl: string, path: string) =>
+  path.startsWith(LOCAL_MODEL_PREFIX) ? publicStorageUrl(supabaseUrl, LOCAL_MEDIA_BUCKET, path.slice(LOCAL_MODEL_PREFIX.length)) : publicStorageUrl(supabaseUrl, "product-models", path);
 
 /** Pure mapping from PostgREST rows to domain products (unit tested). */
 export function mapProductRow(row: ProductRow, supabaseUrl: string): Product {
@@ -80,7 +85,8 @@ export function mapProductRow(row: ProductRow, supabaseUrl: string): Product {
     imageUrl: gallery[0]?.url ?? null,
     gallery,
     asset: {
-      glbUrl: asset ? publicStorageUrl(supabaseUrl, "product-models", asset.storage_path) : null,
+      glbUrl: asset ? modelUrl(supabaseUrl, asset.storage_path) : null,
+      triangles: asset?.triangle_count ?? null,
       heightMeters: asset ? Number(asset.height_m) : DEFAULT_PLACEHOLDER_HEIGHT_M,
     },
     variants: row.product_variants

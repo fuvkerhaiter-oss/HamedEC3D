@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { fmtDay } from "@/features/rentals/format";
 import { OpenToggle } from "@/features/seller/forms";
+import { ShareShop } from "./ShareShop";
 import { Callout, Panel, PageTitle, Pill, SignPreview, StatCard } from "@/features/seller/ui";
 import { SHOP_UNITS } from "@/features/store3d/env/shops";
 import { shopWhere } from "@/features/rentals/format";
@@ -49,7 +50,7 @@ export default async function SellerOverview() {
         actions={
           <>
             <Link href="/seller/products/new" className="btn-primary px-5 py-2.5">+ Add product</Link>
-            <a href="/store" target="_blank" rel="noopener" className="btn-ghost px-5 py-2.5">Open the 3D store<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" /></a>
+            <a href={lease ? `/store?shop=${lease.shop_id}` : "/store"} target="_blank" rel="noopener" className="btn-ghost px-5 py-2.5">{lease ? "Visit my shop in 3D" : "Open the 3D store"}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" /></a>
           </>
         }
       />
@@ -124,6 +125,11 @@ export default async function SellerOverview() {
         </div>
 
         <div className="space-y-6">
+          {lease && (
+            <Panel title="Your shop's own link" description="It opens the 3D mall right in front of your door. Put it in your bio, your emails and your posts.">
+              <ShareShop url={`${(process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "")}/store?shop=${lease.shop_id}`} />
+            </Panel>
+          )}
           <Panel title="Your shop">
             <div id="open" className="space-y-4">
               <SignPreview name={signName} accent={tenant.accent_color} fontId={tenant.sign_font} pending={!signApproved} />

@@ -23,7 +23,7 @@ function supabaseOrigins(env: Env): string[] {
  * and forms that post data away. 'unsafe-inline' for scripts is needed by Next's inline bootstrap without
  * per-request nonces (which would force every page to render dynamically); injected markup still cannot load
  * any external script. 'wasm-unsafe-eval' = meshopt/draco WebAssembly decoders of the 3D store.
- * cdn.jsdelivr.net = troika (3D text) fallback-font data; www.gstatic.com = drei's Draco decoder.
+ * cdn.jsdelivr.net = troika (3D text) data for letters our own font lacks (e.g. ★, other alphabets); www.gstatic.com = drei's Draco decoder.
  */
 export function contentSecurityPolicy(env: Env = process.env): string {
   const dev = env.NODE_ENV !== "production";

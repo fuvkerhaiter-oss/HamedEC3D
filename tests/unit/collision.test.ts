@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rectsFromBoxes, resolve, step, type Motion, type ShopperShape } from "../../src/features/store3d/collision";
-import { SUPERMARKET, STORE_CONFIG } from "../../src/features/store3d/env/supermarket";
+import { STORE_ENV, STORE_CONFIG } from "../../src/features/store3d/env/hall";
 import { TROLLEY } from "../../src/features/store3d/trolley/geometry";
 
 const SHAPE: ShopperShape = {
@@ -41,15 +41,15 @@ test("the trolley in front collides too, and turning into a shelf pushes the sho
   assert.ok(n.x < 2 - 0.98 - 0.4, `pushed back so the trolley fits (${n.x.toFixed(2)})`);
 });
 
-test("the real store layout: spawn point is free and the aisle is walkable", () => {
-  const rects = rectsFromBoxes([...SUPERMARKET.walls, ...SUPERMARKET.fixtures]);
-  assert.equal(rects.length, SUPERMARKET.walls.length + SUPERMARKET.fixtures.length);
+test("the real store layout: spawn point is free and there is room to walk in", () => {
+  const rects = rectsFromBoxes([...STORE_ENV.walls, ...STORE_ENV.fixtures]);
+  assert.equal(rects.length, STORE_ENV.walls.length + STORE_ENV.fixtures.length);
   const [x, , z] = STORE_CONFIG.spawn;
   const m: Motion = { x, z, vx: 0, vz: 0 };
   assert.ok(free(m, STORE_CONFIG.spawnYaw, rects), "spawn is not inside a fixture");
-  // Push forward (+x) for 3 s: moves along the aisle and stays out of every fixture.
+  // Push forward (+x) for 3 s: moves into the hall and stays out of every fixture.
   m.vx = 2.2;
   for (let i = 0; i < 180; i++) step(m, STORE_CONFIG.spawnYaw, STORE_CONFIG.spawnYaw, 1 / 60, SHAPE, rects);
-  assert.ok(m.x > x + 3, `walked down the aisle (${(m.x - x).toFixed(2)} m)`);
+  assert.ok(m.x > x + 3, `walked into the hall (${(m.x - x).toFixed(2)} m)`);
   assert.ok(free(m, STORE_CONFIG.spawnYaw, rects));
 });

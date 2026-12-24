@@ -4,7 +4,6 @@ import { checkPaymentLink, linkHost, providerOf } from "../../src/lib/tenants/pa
 import { ProductInput, ProfileInput } from "../../src/lib/tenants/schema";
 import { DOOR_GAP, productSlots, shopColliders, unitFrame, wallsWithDoorGaps } from "../../src/features/store3d/env/shop-interior";
 import { SHOP_DOOR, SHOP_UNITS } from "../../src/features/store3d/env/shops";
-import { STORE_ENV } from "../../src/features/store3d/env/supermarket";
 import { MAX_PRODUCTS } from "../../src/lib/tenants/service";
 import type { Box } from "../../src/features/store3d/env/types";
 
@@ -62,15 +61,18 @@ test("product slots: enough for the product limit, inside each shop's room, faci
 
 test("open shop: a walk-through gap in the wall exactly at the door, room and fittings block", () => {
   const u = SHOP_UNITS[0]!;
-  const walls = wallsWithDoorGaps(STORE_ENV.walls, [u]);
-  const doorway: Box = { min: [u.x - DOOR_GAP / 2 + 0.05, 0, Math.min(8.07, 8.74) - 0.1], max: [u.x + DOOR_GAP / 2 - 0.05, 2, 8.8] };
+  const [lo, hi] = [Math.min(u.planes.inner, u.planes.outer), Math.max(u.planes.inner, u.planes.outer)];
+  const wall: Box = { min: [u.roomX0, 0, lo], max: [u.roomX1, 4, hi] };
+  const walls = wallsWithDoorGaps([wall], [u]);
+  const doorway: Box = { min: [u.x - DOOR_GAP / 2 + 0.05, 0, lo - 0.1], max: [u.x + DOOR_GAP / 2 - 0.05, 2, hi + 0.05] };
   assert.ok(!walls.some((w) => w.min[1] < 1 && overlaps(w, doorway)), "nothing blocks the doorway");
   assert.ok(DOOR_GAP < SHOP_DOOR.width, "the glass side lites stay closed");
   // Closed shops keep their wall: the same doorway is blocked without the gap.
-  assert.ok(STORE_ENV.walls.some((w) => w.min[1] < 1 && overlaps(w, doorway)));
+  assert.ok(overlaps(wall, doorway));
   const room = shopColliders(u);
   assert.ok(!room.some((b) => overlaps(b, doorway)), "room colliders leave the doorway open");
   // Something blocks the room's far end and its sides.
-  assert.ok(room.some((b) => b.min[2] > 30));
+  const back = u.planes.outer + (u.side === "N" ? 1 : -1) * (u.depth - 0.5);
+  assert.ok(room.some((b) => (u.side === "N" ? b.max[2] > back : b.min[2] < back)));
   assert.ok(room.some((b) => b.max[0] < u.roomX0 + 0.2) && room.some((b) => b.min[0] > u.roomX1 - 0.2));
 });

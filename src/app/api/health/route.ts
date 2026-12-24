@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
-import { loadShippingZones } from "@/lib/admin/services/shipping";
-import { checkoutUnavailableReason, legalBlocker } from "@/lib/checkout/service";
+import { checkoutOpen } from "@/lib/checkout/service";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { logError } from "@/lib/log";
-import { marketCountries } from "@/lib/markets";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
-import { shippingCoverage } from "@/lib/shipping/quote";
 
 export const dynamic = "force-dynamic";
 
@@ -33,10 +30,9 @@ export async function GET(req: Request) {
     } catch (e) {
       logError("health: database check failed", e);
     }
-    if (db && !checkoutUnavailableReason()) {
+    if (db) {
       try {
-        const [legal, zones] = await timeout(Promise.all([legalBlocker(sql, { ...process.env, NODE_ENV: "production" }), loadShippingZones(sql)]), 3000, "health checkout");
-        checkout = !legal && shippingCoverage(zones, marketCountries()).some((c) => c.shippable);
+        checkout = await timeout(checkoutOpen(sql), 3000, "health checkout");
       } catch (e) {
         logError("health: checkout readiness check failed", e);
       }

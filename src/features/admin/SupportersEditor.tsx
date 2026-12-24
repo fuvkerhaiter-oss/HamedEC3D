@@ -109,7 +109,7 @@ export function SupportersEditor({ initial }: { initial: SupportersWall }) {
           {rows.length > 6 && <input aria-label="Search people" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or country" className="admin-input ml-auto max-w-xs" />}
         </div>
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-line px-4 py-8 text-center text-sm text-ink-soft">No names yet. The board in the 3D store says “First supporters coming soon” until you add some.</p>
+          <p className="rounded-xl border border-line px-4 py-8 text-center text-sm text-ink-soft">No names yet. The board in the 3D store says “The first names go here” until you add some.</p>
         ) : (
           <div className="max-h-[32rem] overflow-auto rounded-xl border border-line">
             <table className="w-full text-sm">

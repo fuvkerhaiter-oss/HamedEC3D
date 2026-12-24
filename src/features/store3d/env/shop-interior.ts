@@ -1,7 +1,7 @@
 /**
  * Layout of a rental shop's room (pure data + math, no three.js): the unit's local frame, the room box, where the
  * gondolas, wall shelving, counter, podiums and brand plinth stand, the product slots on the gondola shelves, and
- * the walk-blocking boxes used when a rented shop is open to shoppers. Shared by wing/RentalShops (rendering),
+ * the walk-blocking boxes used when a rented shop is open to shoppers. Shared by mall/shop-kit (rendering),
  * wing/TenantProducts, StoreExperience (collisions) and tests.
  *
  * Local frame: origin at the door's centre on the wall's inner face, +z into the store, +x to the right when facing
@@ -19,8 +19,8 @@ export interface UnitFrame {
   /** Room extent in local x. */
   rx0: number;
   rx1: number;
-  /** Local x span of the room's own front (where no store wall stands in front of it). */
-  front?: [number, number];
+  /** Room depth behind the wall. */
+  depth: number;
 }
 
 export function unitFrame(u: ShopUnit): UnitFrame {
@@ -31,7 +31,7 @@ export function unitFrame(u: ShopUnit): UnitFrame {
   const lx = (x: number) => (flip ? u.x - x : x - u.x);
   const span = (a: number, b: number): [number, number] => [Math.min(lx(a), lx(b)), Math.max(lx(a), lx(b))];
   const [rx0, rx1] = span(u.roomX0, u.roomX1);
-  return { position: [u.x, 0, wall.inner], rotationY: flip ? Math.PI : 0, t, rx0, rx1, front: u.frontWall && span(...u.frontWall) };
+  return { position: [u.x, 0, wall.inner], rotationY: flip ? Math.PI : 0, t, rx0, rx1, depth: u.depth };
 }
 
 export function toWorld(f: UnitFrame, [x, y, z]: V3): V3 {
@@ -48,21 +48,36 @@ export function roomDims(f: UnitFrame) {
   const xl = f.rx0 + PARTITION;
   const xr = f.rx1 - PARTITION;
   const zf = -f.t;
-  return { xl, xr, cx: (xl + xr) / 2, w: xr - xl, zf, zb: zf - SHOP_ROOM.depth, h: SHOP_ROOM.height };
+  return { xl, xr, cx: (xl + xr) / 2, w: xr - xl, zf, zb: zf - f.depth, h: SHOP_ROOM.height };
 }
 
 /** Side of the room the checkout counter goes to: the one with more floor beside the door (−1 left, +1 right). */
 export const counterSide = (f: UnitFrame) => (-f.rx0 >= f.rx1 ? -1 : 1);
 
-/** Checkout counter centre (local) and the side it's on. */
+/** Rooms narrower than this have their counter along the side wall, so the way in stays free. */
+const WIDE_ROOM = 14;
+
+/** Checkout counter: centre (local), the side it's on and its half sizes. */
 export function counterLayout(f: UnitFrame) {
-  const { xl, xr, zf } = roomDims(f);
+  const { xl, xr, w, zf } = roomDims(f);
   const cs = counterSide(f);
-  return { cs, ccx: cs < 0 ? xl + 2.6 : xr - 2.6, ccz: zf - 2.4 };
+  if (w < WIDE_ROOM) return { cs, ccx: cs < 0 ? xl + 1.0 : xr - 1.0, ccz: zf - 2.7, hx: 0.42, hz: 1.2, narrow: true };
+  return { cs, ccx: cs < 0 ? xl + 2.6 : xr - 2.6, ccz: zf - 2.4, hx: 1.55, hz: 0.45, narrow: false };
 }
 
 /** Brand wall panel at the back of a room (local): width, bottom, top. */
-export const brandPanel = (w: number) => ({ pw: Math.min(12, w - 5), y0: 0.9, y1: 4.2 });
+export const brandPanel = (w: number) => ({ pw: w < WIDE_ROOM ? w - 2.6 : Math.min(12, w - 5), y0: 0.9, y1: 4.2 });
+
+/** Mall shops: display plinths behind the two shop windows (local boxes: x range, z range, height). */
+export function windowPlinths(f: UnitFrame) {
+  const { xl, xr, w, zf } = roomDims(f);
+  if (w >= WIDE_ROOM) return [];
+  const door = SHOP_DOOR.width / 2 + 0.45;
+  return [
+    { x0: xl + 0.15, x1: -door, z0: zf - 0.95, z1: zf - 0.1, h: 0.42 },
+    { x0: door, x1: xr - 0.15, z0: zf - 0.95, z1: zf - 0.1, h: 0.42 },
+  ];
+}
 
 /** The podium trio on the free side of the door (opposite the counter), when there's room for it. */
 export function podiumLayout(f: UnitFrame) {
@@ -88,16 +103,15 @@ export function shelvingRun(f: UnitFrame) {
 
 // ───────────────────────────── gondolas ─────────────────────────────
 
-/** Gondola run R2 of supermarket.glb (layout "runs"): copied into the rooms (wing/RentalShops). */
-export const GONDOLA_SRC = { minX: 3.6, maxX: 10.25, minY: 0.02, maxY: 2.45, minZ: 0.04, maxZ: 1.23 } as const;
-export const GONDOLA_LEN = GONDOLA_SRC.maxX - GONDOLA_SRC.minX;
+/** Length of one gondola run. */
+export const GONDOLA_LEN = 6.65;
 /** Gondola centre lines (local x offsets from the room's centre): 2.2 m aisles, 2.4 m to the wall shelving. */
-export const gondolaOffsets = (roomWidth: number) => (roomWidth >= 16 ? [-5.1, -1.7, 1.7, 5.1] : roomWidth >= 8.5 ? [-2.9, 0, 2.9] : [-1.05, 1.05]);
+export const gondolaOffsets = (roomWidth: number) => (roomWidth >= 16 ? [-5.1, -1.7, 1.7, 5.1] : roomWidth >= 11 ? [-2.9, 0, 2.9] : roomWidth >= 8.5 ? [-1.7, 1.7] : [-1.05, 1.05]);
 const GONDOLA_FRONT = 5.5; // free floor between the wall and the gondolas (entrance, counter, podiums)
 /** Gondola rows front to back (distance of each row's centre from the wall's outer face), 2 m cross aisle. */
-export function gondolaRows(): number[] {
+export function gondolaRows(depth: number = SHOP_ROOM.depth): number[] {
   const rows: number[] = [];
-  for (let z = GONDOLA_FRONT; z + GONDOLA_LEN <= SHOP_ROOM.depth - 3; z += GONDOLA_LEN + 2) rows.push(z + GONDOLA_LEN / 2);
+  for (let z = GONDOLA_FRONT; z + GONDOLA_LEN <= depth - 3; z += GONDOLA_LEN + 2) rows.push(z + GONDOLA_LEN / 2);
   return rows;
 }
 
@@ -108,11 +122,11 @@ export function gondolaRows(): number[] {
 export function gondolaCenters(f: UnitFrame): { x: number; z: number; row: number }[] {
   const { cx, w } = roomDims(f);
   const offs = [...gondolaOffsets(w)].sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
-  return gondolaRows().flatMap((r, row) => offs.map((o) => ({ x: cx + o, z: -f.t - r, row })));
+  return gondolaRows(f.depth).flatMap((r, row) => offs.map((o) => ({ x: cx + o, z: -f.t - r, row })));
 }
 
 /** One gondola's shelving faces in its own (copied-run) terms, from the store layout (R2S/R2N). */
-const GONDOLA = {
+export const GONDOLA = {
   /** Half depth: front edge of each face from the gondola's centre line. */
   half: 0.542,
   /** Bay centres along the run (from its centre) and bay width. */
@@ -195,14 +209,14 @@ export function shopColliders(u: ShopUnit): Box[] {
   for (const c of gondolaCenters(f)) boxes.push(worldBox(f, c.x - 0.6, c.x + 0.6, c.z - GONDOLA_LEN / 2, c.z + GONDOLA_LEN / 2));
   const run = shelvingRun(f);
   boxes.push(worldBox(f, xl, xl + 0.5, run.z1, run.z0), worldBox(f, xr - 0.5, xr, run.z1, run.z0));
-  const { cs, ccx, ccz } = counterLayout(f);
-  boxes.push(worldBox(f, ccx - 1.55, ccx + 1.55, ccz - 0.45, ccz + 0.45));
-  boxes.push(cs < 0 ? worldBox(f, xl, xl + 0.6, ccz - 1.1, ccz + 1.5) : worldBox(f, xr - 0.6, xr, ccz - 1.1, ccz + 1.5));
+  const { cs, ccx, ccz, hx, hz, narrow } = counterLayout(f);
+  boxes.push(worldBox(f, ccx - hx, ccx + hx, ccz - hz, ccz + hz));
+  if (!narrow) boxes.push(cs < 0 ? worldBox(f, xl, xl + 0.6, ccz - 1.1, ccz + 1.5) : worldBox(f, xr - 0.6, xr, ccz - 1.1, ccz + 1.5));
   const pod = podiumLayout(f);
   if (pod.show) for (const p of pod.items) boxes.push(worldBox(f, p.x - p.r, p.x + p.r, p.z - p.r, p.z + p.r));
+  for (const p of windowPlinths(f)) boxes.push(worldBox(f, p.x0, p.x1, p.z0, p.z1));
   const { pw } = brandPanel(w);
   boxes.push(worldBox(f, cx - pw / 2, cx + pw / 2, zb, zb + 1.0));
-  if (f.front) boxes.push(worldBox(f, f.front[0], f.front[1], zf - 0.85, zf));
   return boxes;
 }
 

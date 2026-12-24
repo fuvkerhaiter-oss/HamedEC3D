@@ -7,7 +7,9 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import * as THREE from "three";
-import { RoundedBox, Text } from "@react-three/drei";
+import { RoundedBox } from "@react-three/drei";
+import { Text } from "../Text";
+import { Baked } from "../Baked";
 import { useImageTexture } from "./image-texture";
 
 function useFallbackScreen(brand: string | null, accent: string): THREE.CanvasTexture | null {
@@ -147,6 +149,7 @@ export function ShopTv({
 
   return (
     <group position={position} rotation-y={rotationY}>
+      <Baked>
       {/* ceiling support poles & flange plates */}
       {ceilingY !== undefined &&
         [-width * 0.3, width * 0.3].map((px, i) => (
@@ -174,6 +177,7 @@ export function ShopTv({
       <RoundedBox args={[width + 0.08, h + 0.08, 0.07]} radius={0.025} smoothness={2} position={[0, 0, 0]}>
         <meshStandardMaterial color="#111418" metalness={0.65} roughness={0.26} />
       </RoundedBox>
+      </Baked>
 
       <TvFace w={width} h={h} zDir={1} activeUrl={activeUrl} fallback={fallback} slidesCount={slides.length} idx={idx} />
       {doubleSided && <TvFace w={width} h={h} zDir={-1} activeUrl={activeUrl} fallback={fallback} slidesCount={slides.length} idx={idx} />}

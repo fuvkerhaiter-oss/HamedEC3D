@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, fmtMoney, Notice, PageHeader, SampleBadge, StatusBadge } from "@/features/admin/ui";
-import { SUPERMARKET, STORE_CONFIG } from "@/features/store3d/env/supermarket";
+import { STORE_ENV, shelfPlace } from "@/features/store3d/env/hall";
 import { requirePage } from "@/lib/admin/guard";
 import { listCategories, categoryTree } from "@/lib/admin/services/catalog-admin";
 import { getProductDetail, publishProblems, type VariantDetail } from "@/lib/admin/services/products";
@@ -11,6 +11,8 @@ import { listSuppliers } from "@/lib/admin/services/suppliers";
 import { getSql } from "@/lib/db/client";
 import { marginBps } from "@/lib/finance/profit";
 import { ProductImageManager } from "@/features/admin/images/ProductImageManager";
+import { ProductModel } from "@/features/admin/ProductModel";
+import { modelUrl } from "@/lib/catalog/source-map";
 import { listImages, toView } from "@/lib/admin/services/images";
 import { mediaStatus } from "@/lib/media/storage";
 import { toDecimalString } from "@/lib/money";
@@ -99,6 +101,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const can = (x: Parameters<typeof session.permissions.has>[0]) => session.permissions.has(x);
   const showCosts = can("products.costs");
   const images = p ? await listImages(sql, p.id) : [];
+  const model = detail?.assets.find((a) => a.is_primary) ?? null;
 
   return (
     <>
@@ -245,14 +248,17 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                   <Field label="Which shelf" hint="“Automatic” puts it next to the other products of its category. Most of the time, keep Automatic.">
                     <select name="faceId" defaultValue={detail!.placement?.face_id ?? ""} className="admin-input">
                       <option value="">Automatic (recommended)</option>
-                      {SUPERMARKET.faces.map((f) => <option key={f.id} value={f.id}>{f.id}{(STORE_CONFIG.benchmarkFaces as readonly string[]).includes(f.id) ? " (benchmark aisle)" : ""}</option>)}
+                      {STORE_ENV.faces.map((f) => <option key={f.id} value={f.id}>{f.id} ({shelfPlace(f.id)})</option>)}
                     </select>
                   </Field>
                   <Field label="Position on the shelf" hint="Bigger number = shown earlier. Leave 0 if unsure."><input name="priority" type="number" min={-1000} max={1000} defaultValue={detail!.placement?.priority ?? 0} className="admin-input font-mono" /></Field>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="hiddenInStore" defaultChecked={detail!.placement?.hidden_in_store} className="h-4 w-4" /> Don&apos;t show it on the 3D shelves (still sold in the online shop)</label>
                 </fieldset>
               </ActionForm>
-              <p className="mt-3 text-xs text-ink-soft">3D model: {detail!.assets.find((a) => a.is_primary) ? `added (${detail!.assets[0]!.height_m} m tall)` : "none yet — a box with the product photo is shown on the shelf."}</p>
+            </Card>
+
+            <Card title="3D model">
+              <ProductModel productId={p.id} name={p.name} canEdit={can("products.edit") && !p.deleted_at} model={model ? { url: modelUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", model.storage_path), heightM: Number(model.height_m), triangles: model.triangle_count, bytes: model.file_bytes } : null} />
             </Card>
 
             {can("products.delete") && !p.deleted_at && (

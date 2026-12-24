@@ -51,8 +51,10 @@ export interface PaymentEvent {
   /**
    * payment.attempt_failed: one card attempt was declined; the hosted checkout lets the customer retry, so the order stays open.
    * payment.expired: the checkout session expired unpaid → the order is cancelled and its stock released.
+   * hold.authorized: a card check (TrialBilling.createHoldSession) passed; nothing was charged.
+   * subscription.*: shop rentals with automatic payments (lib/rentals/trials.ts).
    */
-  type: "payment.succeeded" | "payment.failed" | "payment.attempt_failed" | "payment.expired" | "refund.succeeded" | "refund.updated" | "payment.disputed";
+  type: "hold.authorized" | "subscription.paid" | "subscription.payment_failed" | "subscription.changed" | "payment.succeeded" | "payment.failed" | "payment.attempt_failed" | "payment.expired" | "refund.succeeded" | "refund.updated" | "payment.disputed";
   /** null when the provider event doesn't carry it (e.g. refunds); resolved via providerPaymentId. */
   orderId: string | null;
   providerPaymentId: string;
@@ -64,6 +66,9 @@ export interface PaymentEvent {
   dispute?: { id: string; status: string; reason: string } | null;
   /** payment.attempt_failed: provider's reason (e.g. "Your card was declined."). */
   failureMessage?: string | null;
+  /** subscription.* only. */
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
   /** refund.updated only: the provider refund and its current status. */
   refund?: { providerRefundId: string; status: ProviderRefundStatus; localRefundId?: string | null };
 }
@@ -91,6 +96,30 @@ export interface VerifiedPayment {
   balance: BalanceFigures | null;
 }
 
+export interface SubscriptionState {
+  id: string;
+  status: "trialing" | "active" | "past_due" | "ended";
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: Date;
+}
+
+/** Card check (authorise, then release) + subscription with a free trial. Only providers that support it have it. */
+export interface TrialBilling {
+  /** Hosted page that authorises `hold` on the customer's card and saves the card. Never captures. */
+  createHoldSession(input: Pick<CreateSessionInput, "orderId" | "customerEmail" | "successUrl" | "cancelUrl" | "idempotencyKey" | "expiresInSeconds"> & { hold: Money; label: string; notice: string }): Promise<PaymentSession>;
+  getHold(paymentId: string): Promise<{ status: "authorized" | "released" | "other"; amount: Money; customerId: string | null; paymentMethodId: string | null }>;
+  /** Idempotent. */
+  releaseHold(paymentId: string): Promise<void>;
+  startSubscription(input: { orderId: string; customerId: string; paymentMethodId: string; amount: Money; interval: "month" | "year"; trialEnd: Date; label: string; idempotencyKey: string }): Promise<SubscriptionState>;
+  getSubscription(id: string): Promise<SubscriptionState>;
+  getInvoice(id: string): Promise<{ paid: boolean; amount: Money; paymentId: string | null }>;
+  setCancelAtPeriodEnd(id: string, cancel: boolean): Promise<SubscriptionState>;
+  /** Ends it now, without further payments. Idempotent. */
+  cancelSubscription(id: string): Promise<void>;
+  /** Provider page where the customer changes the card and sees receipts. */
+  billingPortalUrl(customerId: string, returnUrl: string): Promise<string>;
+}
+
 export class WebhookVerificationError extends Error {
   override name = "WebhookVerificationError";
 }
@@ -99,6 +128,7 @@ export interface PaymentProvider {
   readonly id: string;
   /** True for sandbox/simulator providers. Live checkout must refuse these. */
   readonly isSandbox: boolean;
+  readonly trials?: TrialBilling;
   createSession(input: CreateSessionInput): Promise<PaymentSession>;
   /**
    * Verify signature over the RAW request body, then parse. Throws WebhookVerificationError.

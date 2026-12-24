@@ -20,8 +20,8 @@ const verification: Metadata["verification"] = {
 // inherited by pages that forget theirs and point them all at the homepage). Share image: app/opengraph-image.jpg.
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: `${SITE_NAME} · Online Store & Interactive 3D Supermarket`, template: `%s · ${SITE_NAME}` },
-  description: "Shop real products online at WEGO SHIIIP, by list or by walking an interactive 3D supermarket in your browser. Prices in EUR and USD, delivered across the EU and the USA.",
+  title: { default: `${SITE_NAME} · Online Pet Store & 3D Store`, template: `%s · ${SITE_NAME}` },
+  description: "WEGO SHIIIP is an online pet store: products for dogs, cats and their families. Shop by list or walk our interactive 3D store in your browser. Prices in EUR and USD, delivered across the EU and the USA.",
   applicationName: SITE_NAME,
   formatDetection: { telephone: false, address: false, email: false },
   openGraph: {
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     locale: "en",
     title: `${SITE_NAME} · Happy Family, Happy Animals`,
-    description: "Shop real products online, or walk an interactive 3D supermarket in your browser. Delivered across the EU and the USA.",
+    description: "Pet products for dogs, cats and their families. Shop online or walk our interactive 3D pet store in your browser. Delivered across the EU and the USA.",
   },
   twitter: { card: "summary_large_image" },
   ...(Object.keys(verification).length ? { verification } : {}),

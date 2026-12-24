@@ -5,6 +5,7 @@ import { checkoutUnavailableReason } from "@/lib/checkout/service";
 import { getSql } from "@/lib/db/client";
 import { clientIp, rateLimitedShared } from "@/lib/rate-limit";
 import { logError } from "@/lib/log";
+import { getAuthUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
     shipTo: { country: b.country, region: b.region, fullName: "", line1: "", city: "", postalCode: "" },
     email: "",
     couponCode: b.couponCode,
+    // Members-only and personal codes depend on who is signed in (read from the session, never from the request).
+    userId: b.couponCode ? ((await getAuthUser())?.id ?? null) : null,
   };
   try {
     // A method chosen for another country may not exist here: fall back to the cheapest one.

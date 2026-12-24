@@ -4,6 +4,8 @@ import { adminAction, UserError } from "@/lib/admin/guard";
 import { ids, optStr, str, uuid } from "@/lib/admin/form";
 import { refreshProductPages } from "@/lib/admin/upload";
 import { cleanupOrphans, deleteImages, ImageError, matchProductsForFiles, reorderImages, setPrimaryImage, updateAlt } from "@/lib/admin/services/images";
+import { deleteModel, setModelHeight } from "@/lib/admin/services/models";
+import { ModelError } from "@/lib/media/glb";
 import { getMediaStorage, mediaStatus } from "@/lib/media/storage";
 import type { Db } from "@/lib/db/client";
 
@@ -11,7 +13,7 @@ async function friendly<T>(fn: () => Promise<T>) {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof ImageError) throw new UserError(e.message);
+    if (e instanceof ImageError || e instanceof ModelError) throw new UserError(e.message);
     throw e;
   }
 }
@@ -46,6 +48,19 @@ export const altImageAction = adminAction("products.edit", z.object({ productId:
   await friendly(() => updateAlt(sql, actor, i.productId, i.imageId, i.alt ?? ""));
   refreshProductPages(await slugOf(sql, i.productId));
   return { ok: true, message: "Alt text saved." };
+});
+
+export const modelHeightAction = adminAction("products.edit", z.object({ productId: uuid, heightCm: str(10) }), async (i, { sql, actor }) => {
+  if (!/^\d{1,3}([.,]\d)?$/.test(i.heightCm)) throw new UserError("Type the height in centimetres, for example 25");
+  await friendly(() => setModelHeight(sql, actor, i.productId, Number(i.heightCm.replace(",", ".")) / 100));
+  refreshProductPages(await slugOf(sql, i.productId));
+  return { ok: true, message: "Height saved." };
+});
+
+export const deleteModelAction = adminAction("products.edit", z.object({ productId: uuid }), async (i, { sql, actor }) => {
+  await deleteModel(sql, getMediaStorage(undefined, "models"), actor, i.productId);
+  refreshProductPages(await slugOf(sql, i.productId));
+  return { ok: true, message: "3D model removed." };
 });
 
 /** Bulk: remove every image of the selected products. */

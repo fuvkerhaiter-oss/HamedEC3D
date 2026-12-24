@@ -1,5 +1,10 @@
 import { CURRENCY_EXPONENT, type CurrencyCode } from "@/lib/money";
 import type { DoorStyle } from "@/lib/rentals/door-style";
+import { AVENUES } from "@/features/store3d/env/mall";
+import type { ShopUnit } from "@/features/store3d/env/shops";
+
+/** Tab-only storage key: brand name typed on the home page sign, used to fill in the booking form. */
+export const BRAND_DRAFT_KEY = "wego:brand-draft";
 
 /** "$20", "$12.50", "€150": whole amounts without ".00" (prices on the rental page). */
 export function fmtPrice(amount: number, currency: CurrencyCode): string {
@@ -19,16 +24,16 @@ export function fmtDay(iso: string | Date | null): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** "North wall of the main hall" / "South wall of the new hall". */
-export function shopWhere(u: { side: "N" | "S"; wall: "main" | "hall" }): string {
-  return `${u.side === "N" ? "North" : "South"} wall of the ${u.wall === "hall" ? "new" : "main"} hall`;
+/** "Golden Avenue, left side". Left and right as you walk in from the entrance hall. */
+export function shopWhere(u: Pick<ShopUnit, "side" | "avenue">): string {
+  return `${AVENUES[u.avenue].name}, ${u.side === "S" ? "left" : "right"} side`;
 }
 
 /** Shop data the public pages and the 3D store share (dates as ISO strings: safe to pass to client components). */
 export interface PublicShop {
   id: string;
   label: string;
-  /** Where it is, e.g. "North wall of the main hall". */
+  /** Where it is, e.g. "Golden Avenue, left side". */
   where: string;
   widthM: number;
   depthM: number;

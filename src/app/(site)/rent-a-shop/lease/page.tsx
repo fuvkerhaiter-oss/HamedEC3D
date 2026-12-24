@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ManageTrial } from "@/features/rentals/ManageTrial";
 import { RenewForm } from "@/features/rentals/RenewForm";
 import { SHOP_UNITS } from "@/features/store3d/env/shops";
 import { fmtDay, fmtPrice, shopWhere } from "@/features/rentals/format";
 import { verifyLeaseToken } from "@/lib/checkout/order-link";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { quoteAll, rentalPlan } from "@/lib/rentals/pricing";
-import { getLease, shopLabel, type LeaseRow } from "@/lib/rentals/service";
+import { billingInterval } from "@/lib/rentals/trial";
+import { getLease, inTrial, isAutoRenewing, shopLabel, type LeaseRow } from "@/lib/rentals/service";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your shop rental", robots: { index: false, follow: false } };
@@ -26,10 +28,10 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
 
   if (!lease) {
     return (
-      <main className="mx-auto max-w-xl px-5 py-24 text-center">
+      <div className="mx-auto max-w-xl px-5 py-24 text-center">
         <h1 className="font-display text-4xl">Rental not found</h1>
         <p className="mt-3 text-ink-soft">This link is not valid. Open the link in your booking confirmation email, or <Link href="/contact" className="underline">contact us</Link>.</p>
-      </main>
+      </div>
     );
   }
 
@@ -38,25 +40,34 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
   const st = STATUS[lease.status];
   const running = lease.status === "active" && !!lease.ends_at && lease.ends_at > now;
   const upcoming = running && !!lease.starts_at && lease.starts_at > now;
+  const trial = inTrial(lease, now);
+  const automatic = running && !!lease.provider_subscription_id;
+  const renews = isAutoRenewing(lease);
+  const until = automatic ? lease.renews_at : lease.ends_at; // the grace days are not promised
+  const price = `${fmtPrice(lease.amount, lease.currency)} per ${billingInterval(lease.plan)}`;
   const waiting = lease.status === "pending_payment" && !!paid;
-  const daysLeft = running && lease.ends_at ? Math.max(0, Math.ceil((lease.ends_at.getTime() - Math.max(now.getTime(), lease.starts_at?.getTime() ?? 0)) / 86_400_000)) : 0;
+  const daysLeft = running && until ? Math.max(0, Math.ceil((until.getTime() - Math.max(now.getTime(), lease.starts_at?.getTime() ?? 0)) / 86_400_000)) : 0;
 
   return (
-    <main className="w-full">
+    <div className="w-full">
       {waiting && <meta httpEquiv="refresh" content="4" />}
       <section className="bg-brand-deep text-white">
         <div className="mx-auto max-w-4xl px-5 py-14">
           {paid && running && (
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-amber px-4 py-1.5 text-sm font-bold text-ink">✓ Payment confirmed. Thank you!</p>
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-amber px-4 py-1.5 text-sm font-bold text-ink">{trial ? "✓ Your free trial has started" : "✓ Payment confirmed. Thank you!"}</p>
           )}
-          {waiting && <p role="status" className="mb-6 inline-flex rounded-full bg-white/15 px-4 py-1.5 text-sm">Confirming your payment… this page refreshes by itself.</p>}
+          {waiting && <p role="status" className="mb-6 inline-flex rounded-full bg-white/15 px-4 py-1.5 text-sm">{lease.hold_amount ? "Checking your card…" : "Confirming your payment…"} This page refreshes by itself.</p>}
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">Booking {lease.reference}</p>
           <h1 className="mt-3 font-display text-5xl leading-none sm:text-6xl">{shop} · {lease.brand_name}</h1>
           <p className="mt-4 text-white/75">
             {running
               ? upcoming
                 ? `Starts on ${fmtDay(lease.starts_at)} and runs until ${fmtDay(lease.ends_at)}.`
-                : `Your shop is yours until ${fmtDay(lease.ends_at)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`
+                : trial
+                  ? `${daysLeft} free day${daysLeft === 1 ? "" : "s"} left, until ${fmtDay(until)}.`
+                  : renews
+                    ? `Your shop is open. Next payment on ${fmtDay(until)}.`
+                    : `Your shop is yours until ${fmtDay(until)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`
               : lease.status === "payment_review"
                 ? "We received your payment and are checking your booking. We'll email you shortly."
                 : lease.status === "pending_payment"
@@ -71,15 +82,15 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
           <div className="rounded-3xl bg-white p-7 ring-1 ring-line">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl">Your rental</h2>
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${st.tone}`}>{st.label}</span>
+              <span className={`rounded-full px-3 py-1 text-xs font-bold ${st.tone}`}>{trial ? "Free trial" : st.label}</span>
             </div>
             <dl className="mt-5 space-y-3 text-sm">
               {[
                 ["Shop", (() => { const u = SHOP_UNITS.find((x) => x.id === lease.shop_id); return u ? `${shop} · ${shopWhere(u)}` : shop; })()],
-                ["Plan", `${rentalPlan(lease.plan).name} · ${lease.months} month${lease.months > 1 ? "s" : ""}`],
-                ["Paid", `${fmtPrice(lease.amount, lease.currency)}${lease.promo_name ? ` · ${lease.promo_name}` : ""}`],
+                ["Plan", `${rentalPlan(lease.plan).name} · ${lease.hold_amount ? "renews automatically" : `${lease.months} month${lease.months > 1 ? "s" : ""}`}`],
+                lease.hold_amount ? ["Price", price] : ["Paid", `${fmtPrice(lease.amount, lease.currency)}${lease.promo_name ? ` · ${lease.promo_name}` : ""}`],
                 ["From", fmtDay(lease.starts_at)],
-                ["Until", fmtDay(lease.ends_at)],
+                [renews ? (trial ? "First payment" : "Next payment") : "Until", fmtDay(until)],
                 ...(lease.refunded_amount > 0 ? [["Refunded", fmtPrice(lease.refunded_amount, lease.currency)]] : []),
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 border-t border-line pt-3 first:border-0 first:pt-0">
@@ -104,7 +115,14 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
           </div>
         </section>
 
-        {running && (
+        {automatic && until && until > now && (
+          <section className="mt-6 rounded-3xl bg-white p-7 ring-1 ring-line">
+            <h2 className="mb-3 font-display text-2xl">{trial ? "Your free trial" : "Your payments"}</h2>
+            <ManageTrial leaseId={lease.id} token={t!} cancelling={lease.cancel_at_period_end} trial={trial} date={fmtDay(until)} price={price} />
+          </section>
+        )}
+
+        {running && !automatic && (
           <section className="mt-16">
             <div className="mx-auto max-w-2xl text-center">
               <h2 className="font-display text-4xl">Extend your rental</h2>
@@ -120,6 +138,6 @@ export default async function LeasePage({ searchParams }: { searchParams: Promis
           Questions about your shop? <Link href="/contact" className="font-semibold underline">Contact us</Link> with booking {lease.reference}.
         </p>
       </div>
-    </main>
+    </div>
   );
 }

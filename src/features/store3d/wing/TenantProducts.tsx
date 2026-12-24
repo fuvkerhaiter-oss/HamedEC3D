@@ -8,8 +8,8 @@
  */
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { Text } from "@react-three/drei";
 import { fmtPrice, type PublicStorefront, type PublicTenantProduct } from "@/features/rentals/format";
+import { Text } from "../Text";
 import { productSlots, type ProductSlot } from "../env/shop-interior";
 import { SHOP_UNITS } from "../env/shops";
 import { useInteractable } from "../interactables";

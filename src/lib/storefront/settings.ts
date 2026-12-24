@@ -6,6 +6,7 @@ import { cache } from "react";
 import { cachedPublic, STOREFRONT_TAG } from "../cache/public-data";
 import { getSql, isDbConfigured } from "../db/client";
 import { logFallback } from "../log";
+import { sellerIdentityProblems } from "../legal/readiness";
 import { EMPTY_SUPPORTERS, normalizeSupporters, SUPPORTERS_KEY, type SupportersWall } from "./supporters";
 
 export interface HomeContent {
@@ -15,9 +16,45 @@ export interface HomeContent {
   announcement: string;
 }
 
+/**
+ * Public business details for the Contact/About and legal pages: only what the owner entered in Admin → Settings,
+ * and the legal identity only once it passes the launch check (lib/legal/readiness.ts). Never invented.
+ */
+export interface PublicBusiness {
+  /** Seller identity complete and valid (same check as the checkout legal gate). */
+  verified: boolean;
+  legalName: string;
+  address: string;
+  vatNumber: string;
+  rea: string;
+  rcs: string;
+  siret: string;
+  vatExempt: boolean;
+  supportEmail: string;
+}
+
+export const EMPTY_BUSINESS: PublicBusiness = { verified: false, legalName: "", address: "", vatNumber: "", rea: "", rcs: "", siret: "", vatExempt: false, supportEmail: "" };
+
+export function publicBusiness(seller: unknown, supportEmail: unknown, env: Partial<NodeJS.ProcessEnv> = process.env): PublicBusiness {
+  const s = (seller && typeof seller === "object" ? seller : {}) as Record<string, unknown>;
+  const verified = sellerIdentityProblems(s).length === 0;
+  const email = str(supportEmail, 254).trim() || (env.SUPPORT_EMAIL ?? "").trim() || str(s.email, 254).trim();
+  return {
+    verified,
+    legalName: verified ? str(s.legalName, 200).trim() : "",
+    address: verified ? str(s.address, 500).trim() : "",
+    vatNumber: verified ? str(s.vatNumber, 40).trim() : "",
+    rea: verified ? str(s.rea, 40).trim() : "",
+    rcs: verified ? str(s.rcs, 80).trim() : "",
+    siret: verified ? str(s.siret, 20).trim() : "",
+    vatExempt: verified && s.vatExempt === true,
+    supportEmail: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : "",
+  };
+}
+
 export interface StorefrontSettings {
-  stockAllFaces: boolean | undefined;
   home: HomeContent;
+  business: PublicBusiness;
   /** 3D store supporters wall (edited in /admin/supporters). */
   supporters: SupportersWall;
 }
@@ -27,26 +64,25 @@ const EMPTY_HOME: HomeContent = { heroEyebrow: "", heroTitle: "", heroSubtitle: 
 const str = (v: unknown, max = 400) => (typeof v === "string" ? v.slice(0, max) : "");
 
 async function loadStorefrontSettings(): Promise<StorefrontSettings> {
-  if (!isDbConfigured()) return { stockAllFaces: undefined, home: EMPTY_HOME, supporters: EMPTY_SUPPORTERS };
+  if (!isDbConfigured()) return { home: EMPTY_HOME, business: publicBusiness(null, null), supporters: EMPTY_SUPPORTERS };
   try {
     const rows = await getSql()<{ key: string; value: unknown }[]>`
-      select key, value from public.store_settings where key in ('store.stock_all_faces', 'storefront.home', ${SUPPORTERS_KEY})`;
+      select key, value from public.store_settings where key in ('storefront.home', 'store.seller', 'store.support_email', ${SUPPORTERS_KEY})`;
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const home = (map.get("storefront.home") ?? {}) as Record<string, unknown>;
-    const stock = map.get("store.stock_all_faces");
     return {
-      stockAllFaces: typeof stock === "boolean" ? stock : undefined,
       home: {
         heroEyebrow: str(home.heroEyebrow, 80),
         heroTitle: str(home.heroTitle, 120),
         heroSubtitle: str(home.heroSubtitle, 400),
         announcement: str(home.announcement, 200),
       },
+      business: publicBusiness(map.get("store.seller"), map.get("store.support_email")),
       supporters: normalizeSupporters(map.get(SUPPORTERS_KEY)),
     };
   } catch (err) {
     logFallback("storefront settings unavailable", err);
-    return { stockAllFaces: undefined, home: EMPTY_HOME, supporters: EMPTY_SUPPORTERS };
+    return { home: EMPTY_HOME, business: EMPTY_BUSINESS, supporters: EMPTY_SUPPORTERS };
   }
 }
 
@@ -79,5 +115,5 @@ async function loadPublishedPages(): Promise<{ slug: string; title: string; upda
 
 // Public, identical for every visitor and read by the site layout on every page: shared server cache,
 // expired immediately by the admin content/settings/page actions (expirePublicData(STOREFRONT_TAG)).
-export const getStorefrontSettings = cache(cachedPublic("storefront-settings-v2", STOREFRONT_TAG, loadStorefrontSettings));
+export const getStorefrontSettings = cache(cachedPublic("storefront-settings-v3", STOREFRONT_TAG, loadStorefrontSettings));
 export const listPublishedPages = cache(cachedPublic("published-pages-v1", STOREFRONT_TAG, loadPublishedPages));

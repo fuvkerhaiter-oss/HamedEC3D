@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Lock, Minus, Plus, RotateCcw, ShoppingCart, Trash2, X } from "lucide-react";
 import { useEffect } from "react";
 import { track } from "@/features/analytics/track";
@@ -11,6 +12,7 @@ import { MAX_LINE_QUANTITY } from "@/lib/cart/pricing";
 import { cartCount, useCart } from "./cart-store";
 import { usePricedCart } from "./usePricedCart";
 import { useAuthStore } from "@/features/auth/auth-store";
+import { OrderingNotice } from "@/features/checkout/OrderingNotice";
 
 const STEP_BTN =
   "flex h-9 w-9 items-center justify-center rounded-lg text-ink transition hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent";
@@ -69,14 +71,15 @@ export function CartDrawer() {
         </header>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          {lines.length > 0 && <OrderingNotice className="mb-4" source="cart" />}
           {lines.length === 0 && (
             <div className="flex flex-col items-center px-4 py-14 text-center">
               <span aria-hidden className="grid h-16 w-16 place-items-center rounded-2xl bg-sand text-ink-soft"><ShoppingCart className="h-7 w-7" strokeWidth={1.75} /></span>
               <p className="mt-5 font-display text-xl">Your cart is empty</p>
-              <p className="mt-1.5 max-w-xs text-sm text-ink-soft">Browse the aisles or the catalog and add products to see them here.</p>
-              <button onClick={() => setOpen(false)} className="btn-dark mt-6 px-5 py-2.5 text-sm">
-                Continue shopping
-              </button>
+              <p className="mt-1.5 max-w-xs text-sm text-ink-soft">Browse the store or the catalog and add products to see them here.</p>
+              <Link href="/catalog" onClick={() => setOpen(false)} className="btn-dark mt-6 px-5 py-2.5 text-sm">
+                Shop pet products
+              </Link>
             </div>
           )}
 

@@ -1,7 +1,7 @@
 /**
- * Terms of Sale template for an Italy-based online store selling to EU consumers (EUR, VAT included) and US
+ * Terms of Sale template for a France-based online store selling to EU consumers (EUR, VAT included) and US
  * consumers (USD, sales tax added), shipping through partner suppliers (dropshipping). Reflects EU consumer
- * law (Directive 2011/83/EU as amended by 2023/2673, Directive 2019/771, Italian Consumer Code), the EU General
+ * law (Directive 2011/83/EU as amended by 2023/2673, Directive 2019/771, French Consumer Code), the EU General
  * Product Safety Regulation 2023/988, and US practice (FAA arbitration with opt-out, class waiver).
  * NOT legal advice: fill every [BRACKET] and have a lawyer review before publishing.
  */
@@ -18,7 +18,7 @@ Please read these Terms of Sale carefully before you place an order. They form a
 • Nothing in these terms takes away the rights consumer law gives you.
 
 # 1. Who we are
-The store at [WEBSITE DOMAIN], including the online catalog and the 3D store (together, the "Store"), is operated by [LEGAL COMPANY NAME], a company registered in Italy, [REGISTERED ADDRESS], VAT number [VAT NUMBER], company register [REGISTER + NUMBER] ("WEGO SHIIIP", "we", "us").
+The store at [WEBSITE DOMAIN], including the online catalog and the 3D store (together, the "Store"), is operated by [LEGAL COMPANY NAME], a business registered in France, [REGISTERED ADDRESS], VAT number [VAT NUMBER], company register [REGISTER + NUMBER] ("WEGO SHIIIP", "we", "us").
 Customer service: [SUPPORT EMAIL] [— PHONE]. We aim to answer every message within 2 business days.
 
 # 2. Scope and definitions
@@ -40,7 +40,7 @@ Product pages, the catalog and the 3D store are an invitation to order, not a bi
 2. You accept these terms and click the button that says you are ordering with an obligation to pay. That is your offer to buy.
 3. You pay on the secure payment page of our payment provider.
 4. The contract is formed when we send you an email confirming your order after the payment has been received. That email, together with these terms, is your confirmation on a durable medium.
-You can correct input errors at any time before you click the pay button. We keep a record of your order, and you can see it with the link in your confirmation email. Contracts are concluded in English [and ITALIAN].
+You can correct input errors at any time before you click the pay button. We keep a record of your order, and you can see it with the link in your confirmation email. Contracts are concluded in English [and FRENCH].
 
 # 6. When we may refuse or cancel an order
 We may refuse an order before confirming it, or cancel it after confirmation, only for a legitimate reason, such as:
@@ -86,7 +86,7 @@ How to withdraw, return costs, refunds and the model withdrawal form are set out
 
 # 13. Legal guarantee of conformity
 We must deliver goods that match their description, are fit for their purpose and have the quality and performance you can reasonably expect.
-EU consumers: you are protected by the legal guarantee of conformity for 2 years from delivery (articles 128 and following of the Italian Consumer Code, implementing Directive (EU) 2019/771, or the equivalent law of your country of residence). Any defect that appears within one year of delivery is presumed to have existed at delivery, unless this is incompatible with the nature of the goods. You may choose repair or replacement free of charge, within a reasonable time and without significant inconvenience; if that is impossible, disproportionate or fails, you may ask for a price reduction or end the contract and get a refund. Please tell us about a defect as soon as you notice it.
+EU consumers: you are protected by the legal guarantee of conformity for 2 years from delivery (articles L.217-3 and following of the French Consumer Code, implementing Directive (EU) 2019/771, or the equivalent law of your country of residence). Any defect that appears within two years of delivery is presumed to have existed at delivery, unless this is incompatible with the nature of the goods. You may choose repair or replacement free of charge, within a reasonable time and without significant inconvenience; if that is impossible, disproportionate or fails, you may ask for a price reduction or end the contract and get a refund. Please tell us about a defect as soon as you notice it.
 US consumers: products are covered by the warranties provided by law in your state, including implied warranties where they cannot be excluded, and by any written manufacturer's warranty that comes with the product. [If you give a store warranty, describe it here.]
 Any commercial warranty from a manufacturer or from us is in addition to, and never replaces, your legal rights.
 How to report a problem: see "Damaged, faulty or wrong items" in our Returns & Refunds policy.
@@ -129,10 +129,10 @@ We are not liable for delays or failures caused by events beyond our reasonable 
 Talk to us first: most problems are solved fastest by writing to [SUPPORT EMAIL] with your order number. We will confirm receipt and aim to give you a full answer within 14 days.
 
 EU and UK consumers
-These terms are governed by Italian law. If you are a consumer, this choice of law does not take away the protection of the mandatory consumer laws of your country of residence. You may bring proceedings in the courts of your place of residence or domicile, and we may sue you only there. You may also use an out-of-court dispute resolution (ADR) body for consumer disputes; you can find one through the European Consumer Centres network (ECC-Net) [or NAME OF ADR BODY WE COMMIT TO]. [State whether you commit to using an ADR body.]
+These terms are governed by French law. If you are a consumer, this choice of law does not take away the protection of the mandatory consumer laws of your country of residence. You may bring proceedings in the courts of your place of residence or domicile, and we may sue you only there. You may also use an out-of-court dispute resolution (ADR) body for consumer disputes; you can find one through the European Consumer Centres network (ECC-Net) [or NAME OF ADR BODY WE COMMIT TO]. [State whether you commit to using an ADR body.]
 
 Business customers
-For business customers, Italian law applies and the courts of [CITY], Italy, have exclusive jurisdiction.
+For business customers, French law applies and the courts of [CITY], France, have exclusive jurisdiction.
 
 United States residents: arbitration agreement and class-action waiver
 Please read this carefully. It affects your rights.

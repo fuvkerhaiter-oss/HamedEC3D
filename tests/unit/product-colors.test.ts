@@ -7,7 +7,7 @@ import { assignProductColors, paletteColor, PRODUCT_PALETTE } from "../../src/li
 import { MOCK_CATEGORIES, MOCK_PRODUCTS } from "../../src/lib/catalog/mock-catalog";
 import type { Product } from "../../src/lib/catalog/types";
 
-const ENV = JSON.parse(readFileSync(new URL("../../src/features/store3d/env/supermarket.layout.json", import.meta.url), "utf8")) as EnvLayout;
+const ENV = JSON.parse(readFileSync(new URL("../fixtures/supermarket.layout.json", import.meta.url), "utf8")) as EnvLayout;
 const faceById = new Map(ENV.faces.map((f) => [f.id, f]));
 
 /** Neighbouring blocks rebuilt from the price tags (one per block): same face, adjacent bay span or board. */

@@ -23,13 +23,14 @@ export const ADMIN_NAV: NavItem[] = [
 
   { href: "/admin/products", label: "Products", hint: "Add, edit and publish what you sell", icon: "products", permission: "products.view", group: "Products" },
   { href: "/admin/products/images", label: "Product photos", hint: "Upload and manage product pictures", icon: "photo", permission: "products.view", group: "Products" },
-  { href: "/admin/categories", label: "Categories", hint: "Groups like Food, Toys, Snacks", icon: "categories", permission: "categories.manage", group: "Products" },
+  { href: "/admin/categories", label: "Categories", hint: "Departments like Dogs, Cats, Toys, Grooming", icon: "categories", permission: "categories.manage", group: "Products" },
   { href: "/admin/inventory", label: "Stock (Inventory)", hint: "How many of each item you have", icon: "stock", permission: "inventory.view", group: "Products" },
   { href: "/admin/store", label: "3D store shelves", hint: "What shoppers see on the 3D shelves", icon: "shelves", permission: "store.manage", group: "Products" },
   { href: "/admin/reviews", label: "Reviews", hint: "Approve or hide customer reviews", icon: "star", permission: "reviews.moderate", group: "Products" },
 
   { href: "/admin/payments", label: "Payments", hint: "Money received and refunds", icon: "card", permission: "payments.view", group: "Money & delivery" },
   { href: "/admin/discounts", label: "Discount codes", hint: "Coupons customers type at checkout", icon: "tag", permission: "discounts.manage", group: "Money & delivery" },
+  { href: "/admin/club", label: "Rewards club", hint: "Points, levels, giveaways and events for members", icon: "star", permission: "discounts.manage", group: "Money & delivery" },
   { href: "/admin/analytics", label: "Reports", hint: "Sales, profit and downloads", icon: "chart", permission: "analytics.view", group: "Money & delivery" },
   { href: "/admin/shipping", label: "Shipping prices", hint: "Countries you deliver to and what it costs", icon: "truck", permission: "shipping.manage", group: "Money & delivery" },
   { href: "/admin/suppliers", label: "Suppliers", hint: "Companies that send products to customers", icon: "supplier", permission: "suppliers.view", group: "Money & delivery" },
@@ -37,6 +38,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/rentals/tenants", label: "Shop tenants", hint: "Renters' shops, products, traffic and fees", icon: "customers", permission: "orders.view", group: "Every day" },
   { href: "/admin/dropshipping", label: "Dropshipping", hint: "Automatic supplier orders, kill switch, orders that need you", icon: "truck", permission: "suppliers.view", group: "Every day" },
 
+  { href: "/admin/launch", label: "Launch readiness", hint: "What is left before the shop can sell", icon: "settings", permission: "admins.manage", group: "Setup" },
   { href: "/admin/content", label: "Website text", hint: "Homepage banner and pages like Terms", icon: "text", permission: "content.manage", group: "Setup" },
   { href: "/admin/settings", label: "Shop settings", hint: "Shop name, taxes, invoice details", icon: "settings", permission: "settings.manage", group: "Setup" },
   { href: "/admin/supporters", label: "Supporters wall", hint: "Names on the 3D “supported us from the beginning” board", icon: "star", permission: "admins.manage", group: "Setup" },
@@ -94,7 +96,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: ["Use the filter “Missing images” to find products without a photo.", "Click “Manage” to add or change photos for one product.", "Bulk upload: name each file like the product (for example olive-oil.jpg) and drop them all at once."],
   },
   "/admin/categories": {
-    what: "Categories group your products (for example Food, Toys). They appear as filters in the shop and as aisle signs in the 3D store.",
+    what: "Categories group your products (for example Food, Toys). They appear as filters in the shop and as shelf signs in the 3D store.",
     steps: ["Add a category with a name.", "Use the arrows to change the order — the shop uses the same order.", "Turn a category off to hide it without deleting it."],
   },
   "/admin/inventory": {
@@ -117,13 +119,17 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     what: "Codes customers type at checkout to get money off (for example SUMMER10).",
     steps: ["Fill in the form: code, percent or fixed amount, and optional dates.", "Share the code with your customers.", "Turn a code off when the offer ends."],
   },
+  "/admin/club": {
+    what: "Customers can join the club for free. They collect points with orders, by discovering the 3D store and at the lucky wheel, and trade them for vouchers.",
+    steps: ["Check the points, levels and vouchers on the left: this is money you give away.", "Plan a giveaway or a double-points weekend on the right. Keep it as a draft until the rules are complete.", "After a giveaway ends, press “Draw winners”. Winners get an email."],
+  },
   "/admin/analytics": {
     what: "Your sales and profit for a period. Profit is an estimate until all supplier costs are entered.",
     steps: ["Choose a period at the top right.", "Add business costs (ads, fees) under Expenses so profit is correct.", "Download a spreadsheet (CSV) for your accountant."],
   },
   "/admin/shipping": {
     what: "Where you deliver and how much customers pay for delivery. Customers only see delivery options for their country.",
-    steps: ["1. Create an area (for example “Italy” or “Europe”) and choose its countries.", "2. Add a delivery option to it (for example “Standard 3–5 days”).", "3. Set the price. You can make delivery free above an order amount."],
+    steps: ["1. Create an area (for example “France” or “Europe”) and choose its countries.", "2. Add a delivery option to it (for example “Standard 3–5 days”).", "3. Set the price. You can make delivery free above an order amount."],
   },
   "/admin/suppliers": {
     what: "Suppliers are the companies that pack and send your products. When a customer pays, the order is split so each supplier gets only their items.",
@@ -138,7 +144,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: ["Fill in your company details once — they are printed on invoices.", "Add the tax (VAT) rate for each country you sell to. Ask your accountant if unsure.", "Change your own password at the bottom."],
   },
   "/admin/rentals": {
-    what: "Brands rent the four shop units in the 3D store from the public “Rent a shop” page. A booking becomes paid only when Stripe confirms the payment; the tenant gets a confirmation email and a reminder 7 days before the end.",
+    what: "Brands rent the 40 shops of the 3D mall from the public “Rent a shop” page. A booking becomes paid only when Stripe confirms the payment; the tenant gets a confirmation email and a reminder 7 days before the end.",
     steps: ["When a new rental is paid, check the brand and tick “Show this name on the shop's sign”.", "Reply to the tenant's email to collect their logo and products.", "Anything marked “Needs you” was paid but couldn't be activated: move it to a free shop or refund it."],
   },
   "/admin/rentals/tenants": {
@@ -146,7 +152,7 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: ["Open a tenant to see their products and how many shoppers view and click them.", "Set a monthly fee: it's added to their next rent payment (each month of it).", "Hide a product that breaks the rules, or pause the whole shop. They see the reason in their dashboard."],
   },
   "/admin/supporters": {
-    what: "The people who supported you from the beginning. Their names and countries scroll on a 3D board next to the “Coming soon” wing in the 3D store. Only super admins can change it.",
+    what: "The people who supported you from the beginning. Their names and countries scroll on a 3D board in the entrance hall, just before the mall gate. Only super admins can change it.",
     steps: ["Type a name, pick the country and press “Add person”, or paste many names at once.", "Use the arrows to change the order and fix names right in the table.", "Press “Save and publish” — the 3D store shows the new list within a minute."],
   },
   "/admin/admins": {

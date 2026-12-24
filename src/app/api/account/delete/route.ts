@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { getAuthUser, createClient } from "@/lib/supabase/server";
-import { getSql, isDbConfigured, inTx } from "@/lib/db/client";
+import { deleteCustomerData } from "@/lib/account/delete";
+import { logError } from "@/lib/log";
+import { createAdminClient, createClient, getAuthUser } from "@/lib/supabase/server";
+import { getSql, isDbConfigured } from "@/lib/db/client";
 import { rateLimitedShared } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -14,18 +16,17 @@ export async function POST() {
   const userId = user.id;
   if (await rateLimitedShared(`account-delete:${userId}`, 3, 60 * 60_000)) return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
 
-  if (isDbConfigured()) {
-    const sql = getSql();
-    await inTx(sql, async (tx) => {
-      // Remove saved addresses and user carts
-      await tx`delete from public.addresses where user_id = ${userId}`;
-      await tx`delete from public.carts where user_id = ${userId}`;
-      // Remove customer profile
-      await tx`delete from public.profiles where id = ${userId}`;
-      // Disconnect user_id from past orders to anonymize while retaining tax/accounting records
-      await tx`update public.orders set user_id = null where user_id = ${userId}`;
-    });
-  }
+  if (isDbConfigured()) await deleteCustomerData(getSql(), userId);
+
+  // The sign-in itself (email address, Google link) lives in Supabase Auth.
+  const admin = createAdminClient();
+  if (admin) {
+    const { error } = await admin.auth.admin.deleteUser(userId);
+    if (error) {
+      logError("[account delete] could not remove the sign-in", error);
+      return NextResponse.json({ error: "Your data is deleted, but your sign-in could not be removed. Please try again, or write to us." }, { status: 500 });
+    }
+  } else logError("[account delete] no server key: the sign-in stays in Supabase Auth", new Error("SUPABASE_SECRET_KEY missing"));
 
   // Sign out the user
   try {

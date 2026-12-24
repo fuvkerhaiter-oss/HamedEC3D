@@ -11,6 +11,9 @@ import { publicStorageUrl } from "../catalog/source-map";
 import { orderUrl } from "./order-link";
 import { getSetting } from "../admin/services/settings";
 import { legalReadiness, type SellerIdentity } from "../legal/readiness";
+import { loadShippingZones } from "../admin/services/shipping";
+import { marketCountries } from "../markets";
+import { shippingCoverage } from "../shipping/quote";
 
 /**
  * Unpaid checkouts hold stock briefly: the payment page expires after CHECKOUT_SESSION_SECONDS (Stripe minimum
@@ -66,6 +69,39 @@ export async function legalBlocker(db: Db, env: NodeJS.ProcessEnv = process.env)
   }
   if (!problems.length) return null;
   return prod ? "Checkout is coming soon." : null;
+}
+
+/**
+ * True only when an order could really be placed right now: a payment provider and the order database are
+ * configured, the legal launch gate passes (checked as in production) and at least one market country has a priced
+ * shipping method. Anything that can't be checked counts as closed. Used by /api/health and /api/checkout/status.
+ */
+export async function checkoutOpen(db: Db, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  if (checkoutUnavailableReason(env)) return false;
+  return (await checkoutGate(db, env)).open;
+}
+
+/** The parts of checkoutOpen(), for the admin launch page (/admin/launch). Booleans, counts and codes only. */
+export interface CheckoutGate {
+  /** Why payments can't run (no DB / provider), or null. */
+  paymentsReason: string | null;
+  /** Legal gate problems (pages + seller identity), checked as in production. Empty = passes. */
+  legal: string[];
+  /** Market countries with a priced, active shipping method. */
+  shippable: string[];
+  /** Market countries that can't be quoted, with the reason. */
+  notShippable: { country: string; problem: string }[];
+  open: boolean;
+}
+
+/** Same checks as checkoutOpen() (which /api/health and /api/checkout/status use), itemised. Throws if the DB fails. */
+export async function checkoutGate(db: Db, env: NodeJS.ProcessEnv = process.env): Promise<CheckoutGate> {
+  const paymentsReason = checkoutUnavailableReason(env);
+  const [legal, zones] = await Promise.all([legalProblems(db), loadShippingZones(db)]);
+  const coverage = shippingCoverage(zones, marketCountries());
+  const shippable = coverage.filter((c) => c.shippable).map((c) => c.country);
+  const notShippable = coverage.filter((c) => !c.shippable).map((c) => ({ country: c.country, problem: "problem" in c && typeof c.problem === "string" ? c.problem : "not shippable" }));
+  return { paymentsReason, legal, shippable, notShippable, open: !paymentsReason && legal.length === 0 && shippable.length > 0 };
 }
 
 export async function startCheckout(

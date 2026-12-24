@@ -31,8 +31,12 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: base },
       { source: "/models/:path*", headers: publicAsset },
       { source: "/audio/:path*", headers: publicAsset },
+      { source: "/video/:path*", headers: publicAsset },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/order", headers: noReferrer },
+      // Token in the URL, but the page has a plain form: "no-referrer" would send "Origin: null" and the CSRF guard
+      // would refuse the button. "same-origin" still never leaks the URL to other sites.
+      { source: "/notify", headers: [{ key: "Referrer-Policy", value: "same-origin" }, { key: "Cache-Control", value: "private, no-store" }] },
       { source: "/account/:path*", headers: noReferrer },
       { source: "/admin", headers: privateHeaders },
       { source: "/admin/:path*", headers: privateHeaders },

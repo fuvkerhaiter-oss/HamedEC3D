@@ -1,24 +1,26 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
-import { Environment, Lightformer, Text, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { Environment, Lightformer } from "@react-three/drei";
 import { useCart } from "@/features/cart/cart-store";
 import { categoryColor } from "@/lib/catalog/colors";
 import { resizedImageUrl } from "@/lib/catalog/image";
 import { priceIn, type Category, type Product } from "@/lib/catalog/types";
 import { MARKETS } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
-import { ASSETS } from "./assets/registry";
-import { reshapeSupermarket } from "./env/reshape";
-import { MainPlaza } from "./wing/MainPlaza";
-import { RentalShops } from "./wing/RentalShops";
+import { Text } from "./Text";
+import { HALL } from "./env/hall";
 import type { Box, EnvLayout } from "./env/types";
 import { useInteractable } from "./interactables";
-import type { ItemPlacement, PriceTag, StoreLayout } from "./layout";
+import type { ItemPlacement, PriceTag, ShelfRun, StoreLayout } from "./layout";
+import { ShelfModels, useNearShelf } from "./shelf/ShelfModels";
 import { useStoreUi, type InteractionTarget } from "./ui-store";
-import { NewWing } from "./wing/NewWing";
-import { ChristmasDecor } from "./xmas/ChristmasDecor";
+import { MALL_FLOOR_Y } from "./env/mall";
+import { Hall } from "./hall/Hall";
+import { Mall, useMallMaterials, useMallPictures } from "./mall/Mall";
+import { ChristmasDecor, ChristmasLights } from "./xmas/ChristmasDecor";
 import { XmasSpeakers } from "./xmas/XmasSpeakers";
 import { CHRISTMAS_ON } from "./env/christmas";
 import type { SupportersWall } from "@/lib/storefront/supporters";
@@ -27,9 +29,7 @@ import type { PublicShop } from "@/features/rentals/format";
 export interface StoreCatalog {
   categories: Category[];
   products: Product[];
-  /** Admin setting store.stock_all_faces; undefined = STORE_CONFIG default. */
-  stockAllFaces?: boolean;
-  /** Supporters wall at the chained wing (admin /admin/supporters); absent = empty board. */
+  /** Supporters wall in the entrance hall (admin /admin/supporters); absent = empty board. */
   supporters?: SupportersWall;
   /** Rental shop availability + approved brand names (lib/rentals/public); absent = every shop "for rent". */
   shops?: PublicShop[];
@@ -37,103 +37,111 @@ export interface StoreCatalog {
 
 const center = (b: Box) => b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];
 
-export function StoreScene({ env, layout, catalog, lowPower = false }: { env: EnvLayout; layout: StoreLayout; catalog: StoreCatalog; lowPower?: boolean }) {
+/** The loading screen's doors take about two seconds to swing open; the avenues are built after that. */
+const AFTER_DOORS_MS = 2300;
+
+/** `inMall`: the visitor's link starts in an avenue. `children`: mounted once the hall's first pictures are painted. */
+export function StoreScene({ env, layout, catalog, lowPower = false, inMall = false, children }: { env: EnvLayout; layout: StoreLayout; catalog: StoreCatalog; lowPower?: boolean; inMall?: boolean; children?: ReactNode }) {
   const colorOf = useMemo(() => {
     const cat = new Map(catalog.categories.map((c, i) => [c.id, categoryColor(c.slug, i)]));
     // Per-product colour from the layout (neighbours on a shelf differ); category colour only as a fallback.
     return (p: Product) => layout.colors[p.id] ?? cat.get(p.categoryId) ?? categoryColor(undefined);
   }, [catalog.categories, layout.colors]);
   const productById = useMemo(() => new Map(catalog.products.map((p) => [p.id, p])), [catalog.products]);
-  // Progressive loading: seasonal decoration (~3 MB of models) starts downloading only once the core store is on
-  // screen, so it never competes with the building, shelves and trolley for bandwidth.
-  const coreReady = useStoreUi((s) => s.ready);
+  // One after the other: the hall, then (doors open) the avenues, then the seasonal decoration (~3 MB of models).
+  const hallReady = useStoreUi((s) => s.hallReady);
+  const ready = useStoreUi((s) => s.ready);
+  const mallReady = useStoreUi((s) => s.mallReady);
+  // On the homepage the store is only a background preview: the seasonal models wait until the shopper enters.
+  const previewOnly = useStoreUi((s) => s.stage === "preview");
+  const storeRef = useRef<THREE.Group>(null);
+  const [doorsOpen, setDoorsOpen] = useState(false);
+  useEffect(() => {
+    if (!ready || previewOnly) return;
+    const id = window.setTimeout(() => setDoorsOpen(true), AFTER_DOORS_MS);
+    return () => window.clearTimeout(id);
+  }, [ready, previewOnly]);
+  const kit = useMallMaterials(lowPower);
+  const { pictures, settled } = useMallPictures(lowPower);
 
   return (
     <>
-      <Lighting env={env} lowPower={lowPower} />
-      <SupermarketModel />
-      <NewWing env={env} lowPower={lowPower} supporters={catalog.supporters} />
-      <MainPlaza />
-      <RentalShops shops={catalog.shops} />
-      {CHRISTMAS_ON && coreReady && <ChristmasDecor env={env} lowPower={lowPower} />}
+      <Lighting lowPower={lowPower} />
+      <Mall shops={catalog.shops} lowPower={lowPower} storeRef={storeRef} kit={kit} pictures={pictures} build={inMall ? hallReady : doorsOpen} />
+      <group ref={storeRef}>
+      <Hall mats={kit.mats} pictures={pictures} lowPower={lowPower} supporters={catalog.supporters} products3d={catalog.products.some((p) => !!p.asset.glbUrl)} />
+      {CHRISTMAS_ON && (
+        <group position-y={MALL_FLOOR_Y}>
+          <ChristmasLights lowPower={lowPower} />
+          {mallReady && !previewOnly && <ChristmasDecor env={env} lowPower={lowPower} />}
+        </group>
+      )}
       {CHRISTMAS_ON && <XmasSpeakers env={env} lowPower={lowPower} />}
       <ShelfBlockers env={env} />
+      <group name="no-mirror">
       {catalog.products.map((p) => {
         const placements = layout.items[p.id];
         return placements ? (
-          <group key={`${p.id}-${placements.length}`}>
-            <ProductInstances product={p} placements={placements} color={colorOf(p)} />
-            {p.imageUrl && <ProductPhotoFaces url={resizedImageUrl(p.imageUrl, lowPower ? 256 : 640)} placements={placements} maxSize={lowPower ? 256 : 512} />}
-          </group>
+          <ShelfProduct key={`${p.id}-${placements.length}`} product={p} placements={placements} runs={layout.runs[p.id]} color={colorOf(p)} lowPower={lowPower} />
         ) : null;
       })}
       <PriceTags tags={layout.priceTags} productById={productById} />
-      {layout.signs.map((s, i) => <AisleSign key={i} text={s.text} position={s.position} rotationY={s.rotationY} />)}
+      {layout.signs.map((s) => <ShelfSign key={s.position.join()} text={s.text} position={s.position} rotationY={s.rotationY} />)}
+      </group>
       {env.checkout && <CheckoutZone box={env.checkout} />}
+      </group>
+      {settled && children}
     </>
   );
 }
 
-/** Material name of the floor tiles in supermarket.glb. */
-const FLOOR_MATERIAL = "Material";
-
-/** Imported store architecture + fixtures (see assets/registry.ts and ASSET_INVENTORY.md). */
-function SupermarketModel() {
-  const a = ASSETS.supermarket;
-  const { scene } = useGLTF(a.url);
-  // Far wall out, its fridge banks moved into the new hall (once per cached scene; see env/extension.ts).
-  useMemo(() => reshapeSupermarket(scene), [scene]);
-  useLayoutEffect(() => {
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        m.castShadow = a.castShadow;
-        m.receiveShadow = a.receiveShadow;
-        // The source floor/wall normal maps are very strong (quilted look in-browser); soften them.
-        const mat = m.material as THREE.MeshStandardMaterial;
-        if (mat.normalMap) mat.normalScale.set(0.3, 0.3);
-        // Floor tiles were authored half-metallic and mirror-smooth: every tile looked puffy and wet.
-        // Polished vinyl: non-metal, soft sheen, barely any relief.
-        if (mat.name === FLOOR_MATERIAL) {
-          mat.metalness = 0;
-          mat.roughness = 0.42;
-          mat.normalScale.set(0.08, 0.08);
-        }
-      }
-    });
-  }, [scene, a.castShadow, a.receiveShadow]);
-  return <primitive object={scene} scale={a.scale} rotation={a.rotation} position={a.position} />;
-}
-
 /** lowPower (phones/tablets): half-res shadow map (4× less memory + fill) and env map; same look at phone pixel sizes. */
-function Lighting({ env, lowPower }: { env: EnvLayout; lowPower: boolean }) {
-  const { min, max } = env.interior;
-  const w = max[0] - min[0];
-  const d = max[2] - min[2];
-  const cx = (min[0] + max[0]) / 2;
-  const cz = (min[2] + max[2]) / 2;
-  const h = env.ceilingY;
+function Lighting({ lowPower }: { lowPower: boolean }) {
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const place = useRef("");
+  const frame = useRef(0);
+  const target = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ camera, gl }) => {
+    const l = sun.current;
+    if (!l) return;
+    // The sun stands high over the glass roofs; its shadows cover the area around the visitor.
+    const px = Math.round(camera.position.x / 4) * 4;
+    const pz = Math.round(camera.position.z / 4) * 4;
+    const key = `${px}:${pz}`;
+    if (place.current !== key) {
+      place.current = key;
+      l.position.set(px + 5, 24, pz + 7);
+      target.position.set(px, 0, pz);
+      target.updateMatrixWorld();
+    }
+    // Shadows are redrawn every second frame (third on phones): only trolleys and shoppers move.
+    gl.shadowMap.autoUpdate = false;
+    if (frame.current++ % (lowPower ? 3 : 2) === 0) gl.shadowMap.needsUpdate = true;
+  });
   return (
     <>
-      <hemisphereLight args={["#fffaf0", "#b9ae9c", 0.45]} />
+      <hemisphereLight args={["#fffaf0", "#c9bda8", 1.75]} />
+      <primitive object={target} />
       <directionalLight
-        position={[cx + 6, 14, cz + 6]}
-        intensity={0.85}
+        ref={sun}
+        target={target}
+        position={[5, 24, 7]}
+        intensity={1.8}
         castShadow
         shadow-mapSize={lowPower ? [1024, 1024] : [2048, 2048]}
-        shadow-camera-left={-w / 2 - 2}
-        shadow-camera-right={w / 2 + 2}
-        shadow-camera-top={d / 2 + 2}
-        shadow-camera-bottom={-d / 2 - 2}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={26}
+        shadow-camera-bottom={-26}
         shadow-camera-far={45}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
       />
-      {/* Local reflections from the ceiling panels, without downloading an HDR file. */}
+      {/* Reflections of a bright hall for everything that isn't built from the kit, without downloading an HDR file. */}
       <Environment resolution={lowPower ? 128 : 256} frames={1} environmentIntensity={0.7}>
-        <Lightformer form="rect" intensity={1.1} position={[cx, h, cz]} rotation-x={Math.PI / 2} scale={[w, d, 1]} />
-        <Lightformer form="rect" intensity={0.7} color="#ffe2b8" position={[cx, 1.5, max[2]]} scale={[w, 3, 1]} />
-        <Lightformer form="rect" intensity={0.6} position={[min[0], 2, cz]} rotation-y={Math.PI / 2} scale={[d, 3, 1]} />
+        <Lightformer form="rect" intensity={1.1} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[38, 16, 1]} />
+        <Lightformer form="rect" intensity={0.7} color="#ffe2b8" position={[0, 1.5, 8]} scale={[38, 3, 1]} />
+        <Lightformer form="rect" intensity={0.6} position={[-19, 2, 0]} rotation-y={Math.PI / 2} scale={[16, 3, 1]} />
       </Environment>
     </>
   );
@@ -159,7 +167,21 @@ function Blocker({ box }: { box: Box }) {
   );
 }
 
-function ProductInstances({ product, placements, color }: { product: Product; placements: ItemPlacement[]; color: string }) {
+/** A product on its shelves: its real 3D model when it has one and the shopper is near, photo boxes otherwise. */
+function ShelfProduct({ product: p, placements, runs, color, lowPower }: { product: Product; placements: ItemPlacement[]; runs?: ShelfRun[]; color: string; lowPower: boolean }) {
+  const near = useNearShelf(runs, !!p.asset.glbUrl);
+  const highlighted = useStoreUi((s) => s.target?.key === `product:${p.id}`);
+  const [standing, setStanding] = useState(false);
+  return (
+    <group>
+      <ProductInstances product={p} placements={placements} color={color} hidden={standing} />
+      {p.imageUrl && !standing && <ProductPhotoFaces url={resizedImageUrl(p.imageUrl, lowPower ? 256 : 640)} placements={placements} maxSize={lowPower ? 256 : 512} />}
+      {near && runs && p.asset.glbUrl && <ShelfModels url={p.asset.glbUrl} heightM={p.asset.heightMeters} runs={runs} lowPower={lowPower} highlighted={highlighted} onReady={setStanding} />}
+    </group>
+  );
+}
+
+function ProductInstances({ product, placements, color, hidden }: { product: Product; placements: ItemPlacement[]; color: string; hidden: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const target = useMemo<InteractionTarget>(
     () => ({ key: `product:${product.id}`, kind: "product", productId: product.id, label: product.name }),
@@ -192,7 +214,8 @@ function ProductInstances({ product, placements, color }: { product: Product; pl
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, placements.length]} castShadow receiveShadow>
       <boxGeometry />
-      <meshStandardMaterial roughness={0.5} emissive={color} emissiveIntensity={highlighted ? 0.45 : 0} />
+      {/* Hidden boxes still catch the crosshair for the model standing there (far cheaper to hit than the model). */}
+      <meshStandardMaterial visible={!hidden} roughness={0.5} emissive={color} emissiveIntensity={highlighted ? 0.45 : 0} />
     </instancedMesh>
   );
 }
@@ -306,24 +329,16 @@ function PriceTags({ tags, productById }: { tags: PriceTag[]; productById: Map<s
   );
 }
 
-function AisleSign({ text, position, rotationY }: { text: string; position: [number, number, number]; rotationY: number }) {
+/** Departments of a wall shelf in gold on its green arch. */
+function ShelfSign({ text, position, rotationY }: { text: string; position: [number, number, number]; rotationY: number }) {
   return (
-    <group position={position} rotation-y={rotationY}>
-      <mesh>
-        <boxGeometry args={[2.3, 0.34, 0.04]} />
-        <meshStandardMaterial color="#111513" roughness={0.4} />
-      </mesh>
-      {/* Printed on both faces so the sign reads from either end of the aisle. */}
-      {[0, Math.PI].map((r) => (
-        <Text key={r} rotation-y={r} position={[0, 0, r ? -0.025 : 0.025]} fontSize={0.11} maxWidth={2.15} color="#f7f4ee" anchorX="center" anchorY="middle" textAlign="center">
-          {text}
-        </Text>
-      ))}
-    </group>
+    <Text position={position} rotation-y={rotationY} fontSize={text.length > 34 ? 0.19 : text.length > 18 ? 0.24 : 0.34} maxWidth={2.5} lineHeight={1.12} letterSpacing={0.01} color="#f7dfa6" anchorX="center" anchorY="middle" textAlign="center" fontWeight={700}>
+      {text}
+    </Text>
   );
 }
 
-/** The imported checkout counter becomes an interaction zone (opens cart & checkout). */
+/** The till: aim + E opens cart & checkout. */
 function CheckoutZone({ box }: { box: Box }) {
   const ref = useRef<THREE.Mesh>(null);
   const target = useMemo<InteractionTarget>(() => ({ key: "checkout", kind: "checkout", label: "Checkout counter" }), []);
@@ -335,8 +350,8 @@ function CheckoutZone({ box }: { box: Box }) {
         <boxGeometry args={[box.max[0] - box.min[0] + 0.1, box.max[1] - box.min[1] + 0.1, box.max[2] - box.min[2] + 0.1]} />
         <meshBasicMaterial />
       </mesh>
-      <Text position={[cx + 0.9, 2.3, cz]} rotation-y={Math.PI / 2} fontSize={0.28} color="#111513" anchorX="center" anchorY="middle">
-        Checkout
+      <Text position={[cx, 2.99, HALL.z0 + 0.215]} fontSize={0.4} letterSpacing={0.06} color="#f7dfa6" anchorX="center" anchorY="middle" fontWeight={700}>
+        CHECKOUT
       </Text>
     </>
   );

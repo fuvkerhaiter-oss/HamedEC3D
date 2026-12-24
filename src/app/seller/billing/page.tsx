@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { fmtDay, fmtPrice } from "@/features/rentals/format";
+import { ManageTrial } from "@/features/rentals/ManageTrial";
 import { RenewForm } from "@/features/rentals/RenewForm";
 import { Callout, PageTitle, Panel, Pill } from "@/features/seller/ui";
 import { leaseToken } from "@/lib/checkout/order-link";
 import { quoteAll, rentalPlan } from "@/lib/rentals/pricing";
-import { isComplimentary, shopLabel, type LeaseRow } from "@/lib/rentals/service";
+import { billingInterval } from "@/lib/rentals/trial";
+import { inTrial, isComplimentary, shopLabel, type LeaseRow } from "@/lib/rentals/service";
 import { requireSeller } from "@/lib/tenants/access";
 import { currentLease, paidUntil } from "@/lib/tenants/service";
 
@@ -51,13 +53,13 @@ export default async function SellerBillingPage() {
                     <tr key={l.id} className="border-t border-line">
                       <td className="px-5 py-3 font-mono text-xs">{l.reference}</td>
                       <td className="px-3 py-3">{shopLabel(l.shop_id)} · {rentalPlan(l.plan).name}</td>
-                      <td className="px-3 py-3 text-ink-soft">{l.starts_at ? `${fmtDay(l.starts_at)} → ${fmtDay(l.ends_at)}` : "—"}</td>
+                      <td className="px-3 py-3 text-ink-soft">{l.starts_at ? `${fmtDay(l.starts_at)} → ${fmtDay(l.status === "active" && l.renews_at ? l.renews_at : l.ends_at)}` : "—"}</td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {isComplimentary(l) ? "Free" : fmtPrice(l.amount, l.currency)}
+                        {isComplimentary(l) ? "Free" : fmtPrice(l.amount, l.currency)}{l.provider_subscription_id && <span className="block text-[11px] text-ink-soft">per {billingInterval(l.plan)}</span>}
                         {l.fee_amount > 0 && <span className="block text-[11px] text-ink-soft">incl. {fmtPrice(l.fee_amount, l.currency)} platform fee</span>}
                         {l.refunded_amount > 0 && <span className="block text-[11px] text-red-700">−{fmtPrice(l.refunded_amount, l.currency)} refunded</span>}
                       </td>
-                      <td className="px-5 py-3"><Pill tone={STATUS[l.status].tone}>{STATUS[l.status].label}</Pill></td>
+                      <td className="px-5 py-3"><Pill tone={STATUS[l.status].tone}>{inTrial(l, now) ? "Free trial" : STATUS[l.status].label}</Pill></td>
                     </tr>
                   ))}
                 </tbody>
@@ -67,8 +69,13 @@ export default async function SellerBillingPage() {
         </Panel>
 
         <div className="space-y-6">
-          <Panel title="Extend your rental">
-            {lease && until ? (
+          <Panel title={lease?.provider_subscription_id ? "Automatic payments" : "Extend your rental"}>
+            {lease?.provider_subscription_id && lease.renews_at ? (
+              <ManageTrial
+                leaseId={lease.id} token={leaseToken(lease.id)} cancelling={lease.cancel_at_period_end} trial={inTrial(lease, now)}
+                date={fmtDay(lease.renews_at)} price={`${fmtPrice(lease.amount, lease.currency)} per ${billingInterval(lease.plan)}`}
+              />
+            ) : lease && until ? (
               <>
                 <p className="mb-4 text-sm text-ink-soft">
                   {shopLabel(lease.shop_id)} is yours until <b className="text-ink">{fmtDay(until)}</b>. A new period starts the day after.

@@ -8,8 +8,7 @@
  * the sign's coloured face so the preview is realistic.
  */
 
-import { useState } from "react";
-import { SIGN_FONTS, DEFAULT_SIGN_FONT, signText, type SignFont } from "@/lib/rentals/sign-fonts";
+import { SIGN_FONTS, signText, type SignFont } from "@/lib/rentals/sign-fonts";
 
 /** Groups that appear as labelled sections in the picker. */
 const GROUPS: { label: string; ids: string[] }[] = [

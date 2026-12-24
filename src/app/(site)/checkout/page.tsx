@@ -26,12 +26,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const unavailable = notConnected ?? (await legalBlocker(getSql()));
   const shippable = notConnected ? null : await shippableCountries();
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-10">
+    <div className="mx-auto w-full max-w-6xl px-5 py-10">
       <p className="eyebrow text-ink-soft">Secure checkout</p>
       <h1 className="mt-1 font-display text-4xl">Checkout</h1>
       <div className="mt-8">
         <CheckoutForm unavailable={unavailable ?? (shippable && shippable.length === 0 ? "Delivery isn't set up yet, so orders can't be placed. Please check back soon." : null)} cancelled={cancelled === "1"} shippable={shippable} />
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Playable prize claw cabinet on the Grand Plaza (place: PLAZA_PROPS.claw in ../env/extension.ts).
+ * Playable prize claw cabinet in the entrance hall (place: CLAW in ../env/hall.ts).
  * Lacquered cabinet with brushed-steel trim, four framed glass panes, LED-lit marquee, a two-axis gantry and an
  * articulated three-finger claw over a bed of plush bears and gacha capsules.
  *
@@ -12,8 +12,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox, Text } from "@react-three/drei";
-import { PLAZA_PROPS } from "../env/extension";
+import { RoundedBox } from "@react-three/drei";
+import { Text } from "../Text";
+import { CLAW } from "../env/hall";
+import { Baked, Near } from "../Baked";
 import { useInteractable } from "../interactables";
 import { playDrop, playWheelTick, playWheelWin } from "../sfx";
 import { useStoreUi, type InteractionTarget } from "../ui-store";
@@ -75,8 +77,9 @@ function randomUnit(): number {
 function useClawMaterials() {
   const m = useMemo(
     () => ({
-      lacquer: new THREE.MeshPhysicalMaterial({ color: "#9e1020", roughness: 0.28, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08 }),
-      lacquerDark: new THREE.MeshPhysicalMaterial({ color: "#5e0912", roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
+      brass: new THREE.MeshStandardMaterial({ color: "#e0ad5c", metalness: 0.75, roughness: 0.28, emissive: "#6a4a18", emissiveIntensity: 0.25 }),
+      lacquer: new THREE.MeshPhysicalMaterial({ color: "#c31528", roughness: 0.28, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08 }),
+      lacquerDark: new THREE.MeshPhysicalMaterial({ color: "#7c0d19", roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
       steel: new THREE.MeshStandardMaterial({ color: "#c9ced4", metalness: 0.9, roughness: 0.28 }),
       chrome: new THREE.MeshStandardMaterial({ color: "#eef1f4", metalness: 1, roughness: 0.1 }),
       alu: new THREE.MeshStandardMaterial({ color: "#1b1e22", metalness: 0.7, roughness: 0.38 }),
@@ -203,6 +206,7 @@ function Finger({ angle, mats, fingerRef }: { angle: number; mats: ClawMats; fin
   return (
     <group rotation-y={angle}>
       <group position={[0.042, -0.035, 0]} ref={fingerRef}>
+        <Baked>
         <mesh position={[0.012, -0.055, 0]} rotation-z={0.22} material={mats.steel} castShadow>
           <boxGeometry args={[0.012, 0.11, 0.022]} />
         </mesh>
@@ -215,6 +219,7 @@ function Finger({ angle, mats, fingerRef }: { angle: number; mats: ClawMats; fin
         <mesh position={[-0.006, -0.188, 0]} rotation-z={-1.0} material={mats.rubber}>
           <boxGeometry args={[0.014, 0.03, 0.024]} />
         </mesh>
+        </Baked>
       </group>
     </group>
   );
@@ -224,7 +229,7 @@ const FINGER_OPEN = 0.55;
 const FINGER_CLOSED = -0.12;
 
 export function PrizeClawMachine() {
-  const { x, z } = PLAZA_PROPS.claw;
+  const { x, z } = CLAW;
   const mats = useClawMaterials();
   const root = useRef<THREE.Group>(null);
   const bridge = useRef<THREE.Group>(null);
@@ -492,6 +497,7 @@ export function PrizeClawMachine() {
   return (
     <group position={[x, 0, z]}>
       <group ref={root}>
+        <Baked>
         {/* ── base cabinet ── */}
         <mesh position={[0, 0.04, 0]} material={mats.rubber} receiveShadow>
           <boxGeometry args={[W - 0.04, 0.08, D - 0.04]} />
@@ -558,7 +564,7 @@ export function PrizeClawMachine() {
                 <mesh material={mats.chrome}>
                   <cylinderGeometry args={[0.052, 0.052, 0.014, 24]} />
                 </mesh>
-                <mesh ref={s > 0 ? button : undefined} position={[0, 0.014, 0]} scale={[1, 0.45, 1]} material={mats.buttonGlow}>
+                <mesh ref={s > 0 ? button : undefined} userData={{ live: true }} position={[0, 0.014, 0]} scale={[1, 0.45, 1]} material={mats.buttonGlow}>
                   <sphereGeometry args={[0.042, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
                 </mesh>
                 <Text position={[0, 0.009, 0.07]} rotation-x={-Math.PI / 2} fontSize={0.022} letterSpacing={0.15} color="#e9e4da" anchorX="center" anchorY="middle">
@@ -625,8 +631,10 @@ export function PrizeClawMachine() {
 
         {/* ── prizes ── */}
         {PRIZES.map((p, i) => (
-          <group key={i} ref={(el) => void (prizeGroups.current[i] = el)} position={[p.x, DECK_Y + 0.075, p.z]}>
-            {p.kind === "bear" ? <PlushBear def={p} mats={mats} /> : <Capsule def={p} mats={mats} />}
+          <group key={i} ref={(el) => void (prizeGroups.current[i] = el)} position={[p.x, DECK_Y + 0.075, p.z]} userData={{ live: true }}>
+            <Near within={13}>
+              <Baked>{p.kind === "bear" ? <PlushBear def={p} mats={mats} /> : <Capsule def={p} mats={mats} />}</Baked>
+            </Near>
           </group>
         ))}
 
@@ -636,28 +644,30 @@ export function PrizeClawMachine() {
             <boxGeometry args={[0.03, 0.03, D - 0.1]} />
           </mesh>
         ))}
-        <group ref={bridge}>
+        <group ref={bridge} userData={{ live: true }}>
           <mesh position={[0, RAIL_Y - 0.005, 0]} material={mats.alu}>
             <boxGeometry args={[W - 0.12, 0.035, 0.05]} />
           </mesh>
         </group>
-        <group ref={trolley}>
+        <group ref={trolley} userData={{ live: true }}>
           <RoundedBox args={[0.1, 0.06, 0.09]} radius={0.01} smoothness={2} position={[0, RAIL_Y - 0.04, 0]} material={mats.steel} />
         </group>
-        <mesh ref={cable} material={mats.chrome}>
+        <mesh ref={cable} userData={{ live: true }} material={mats.chrome}>
           <cylinderGeometry args={[0.003, 0.003, 1, 6]} />
         </mesh>
         {/* claw: motor housing + three articulated fingers */}
-        <group ref={clawHub} position={[CHUTE.x, REST_Y, CHUTE.z]}>
+        <group ref={clawHub} position={[CHUTE.x, REST_Y, CHUTE.z]} userData={{ live: true }}>
           <mesh position={[0, 0.02, 0]} material={mats.chrome} castShadow>
             <cylinderGeometry args={[0.036, 0.05, 0.07, 24]} />
           </mesh>
           <mesh position={[0, -0.025, 0]} material={mats.alu}>
             <cylinderGeometry args={[0.056, 0.056, 0.025, 24]} />
           </mesh>
+          <Near within={13}>
           {[0, 1, 2].map((i) => (
             <Finger key={i} angle={(i * Math.PI * 2) / 3 + Math.PI / 6} mats={mats} fingerRef={(el) => void (fingers.current[i] = el)} />
           ))}
+          </Near>
         </group>
         {/* interior LED light bar under the roof */}
         {[-1, 1].map((s) => (
@@ -678,6 +688,27 @@ export function PrizeClawMachine() {
             </Text>
           </group>
         ))}
+        {/* ── the two sides people walk past: marquee, paw print, a line of brass ── */}
+        {front.map((s) => (
+          <group key={`side${s}`} position={[s * (W / 2), 0, 0]} rotation-y={(s * Math.PI) / 2}>
+            <mesh position={[0, GLASS_TOP + 0.17, 0.012]} material={mats.marquee}>
+              <planeGeometry args={[D - 0.16, 0.2]} />
+            </mesh>
+            <Text position={[0, GLASS_TOP + 0.175, 0.015]} fontSize={0.12} letterSpacing={0.2} color="#fff6e6" outlineWidth={0.004} outlineColor="#ff3346" anchorX="center" anchorY="middle" fontWeight={800}>
+              PRIZE CLAW
+            </Text>
+            <RoundedBox args={[D - 0.26, 0.68, 0.012]} radius={0.005} smoothness={2} position={[0, 0.52, 0.002]} material={mats.lacquerDark} />
+            <RoundedBox args={[D - 0.22, 0.72, 0.008]} radius={0.004} smoothness={2} position={[0, 0.52, 0]} material={mats.brass} />
+            {([[0, -0.05, 0.12, 0.1], [-0.145, 0.06, 0.042, 0.058], [-0.053, 0.13, 0.045, 0.064], [0.053, 0.13, 0.045, 0.064], [0.145, 0.06, 0.042, 0.058]] as const).map(([x, y, rx, ry]) => (
+              <mesh key={x} position={[x, 0.56 + y, 0.01]} scale={[rx, ry, 0.012]} material={mats.brass}>
+                <sphereGeometry args={[1, 24, 12]} />
+              </mesh>
+            ))}
+            <Text position={[0, 0.29, 0.012]} fontSize={0.07} letterSpacing={0.24} color="#ffd98a" anchorX="center" anchorY="middle" fontWeight={800}>
+              FREE PLAY
+            </Text>
+          </group>
+        ))}
         <instancedMesh ref={marqueeLeds} args={[undefined, undefined, LEDS]} material={mats.led}>
           <sphereGeometry args={[0.011, 10, 8]} />
           <instancedBufferAttribute attach="instanceColor" args={[new Float32Array(LEDS * 3).fill(0.6), 3]} />
@@ -685,6 +716,7 @@ export function PrizeClawMachine() {
         <mesh position={[0, GLASS_TOP + 0.41, 0]} material={mats.steel}>
           <boxGeometry args={[W + 0.03, 0.02, D + 0.03]} />
         </mesh>
+        </Baked>
       </group>
     </group>
   );

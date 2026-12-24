@@ -27,7 +27,8 @@ export const EU_COUNTRIES: ReadonlySet<string> = new Set([
   "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
 ]);
 
-export const HOME_COUNTRY = "IT";
+/** Where the seller is established, and the country the forms start with. */
+export const HOME_COUNTRY = "FR";
 
 /** Market for a shipping destination, or null if we don't ship there. */
 export function marketForCountry(countryCode: string): Market | null {

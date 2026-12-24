@@ -26,12 +26,13 @@ function Logo({ dark = false }: { dark?: boolean }) {
 const NAV = [
   { href: "/store", label: "3D Store" },
   { href: "/catalog", label: "Catalog" },
+  { href: "/club", label: "Rewards" },
   { href: "/rent-a-shop", label: "Rent a shop" },
   { href: "/contact", label: "Help" },
 ];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [{ home }, pages, catalog] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null)]);
+  const [{ home, business }, pages, catalog] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null)]);
   // Crawlable links to every department that has products (the 3D store and filters are not crawlable paths).
   const departments = catalog ? catalog.categories.filter((c) => catalog.products.some((p) => p.categoryId === c.id)) : [];
   const footerShop = [...NAV.filter((n) => n.href !== "/contact"), ...departments.map((c) => ({ href: `/category/${c.slug}`, label: c.name })), ...(GUIDES.length ? [{ href: "/guides", label: "Guides" }] : [])];
@@ -62,7 +63,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-12 pt-16 sm:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <Logo dark />
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">An immersive 3D supermarket in your browser. Real products, delivered across Europe and the United States.</p>
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">An online pet store for families and their animals. Shop the catalog or walk our 3D store; delivered across Europe and the United States.</p>
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">Shop</p>
@@ -79,6 +80,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <li>United States · USD</li>
               <li><Link href="/account" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Your account & orders</Link></li>
               <li><Link href="/contact" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Help, order tracking & contact</Link></li>
+              <li><Link href="/about" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">About us</Link></li>
               <li><Link href="/withdraw" className="transition hover:text-white hover:underline hover:decoration-amber hover:decoration-2 hover:underline-offset-4">Withdraw from contract</Link></li>
             </ul>
             {pages.length > 0 && (
@@ -90,7 +92,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <div className="bg-ink">
           <div className="mx-auto flex max-w-6xl flex-col justify-between gap-2 px-5 py-5 text-xs text-white/55 sm:flex-row">
-            <p>© {new Date().getFullYear()} WEGO SHIIIP · Italy</p>
+            <p>© {new Date().getFullYear()} WEGO SHIIIP{business.verified ? ` · Operated by ${business.legalName}` : ""}</p>
             <p className="font-semibold tracking-wide text-white/70">Happy Family, Happy Animals</p>
           </div>
         </div>

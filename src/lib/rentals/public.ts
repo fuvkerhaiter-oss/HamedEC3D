@@ -1,4 +1,4 @@
-import { SHOP_ROOM, SHOP_UNITS } from "@/features/store3d/env/shops";
+import { shopSize, SHOP_UNITS } from "@/features/store3d/env/shops";
 import { shopWhere, type PublicShop, type PublicStorefront } from "@/features/rentals/format";
 import { loadAdSlides, loadDoorStyles, loadShopLogos, loadSignFonts, loadStorefronts } from "../tenants/service";
 import { getSql, isDbConfigured } from "../db/client";
@@ -21,10 +21,10 @@ export function toPublicShops(
       id: u.id,
       label: u.label,
       where: shopWhere(u),
-      widthM: Math.round((u.roomX1 - u.roomX0) * 10) / 10,
-      depthM: SHOP_ROOM.depth,
+      widthM: shopSize(u).width,
+      depthM: shopSize(u).depth,
       state: s.state,
-      until: s.state === "available" ? null : s.until.toISOString(),
+      until: s.state === "available" || (s.state === "rented" && s.renews) ? null : s.until.toISOString(),
       brand: s.state === "rented" ? s.brand : null,
       storefront: s.state === "rented" ? (storefronts[u.id] ?? null) : null,
       door: s.state === "rented" ? (doors[u.id] ?? null) : null,

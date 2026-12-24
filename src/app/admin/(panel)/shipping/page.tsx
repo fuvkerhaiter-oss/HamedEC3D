@@ -71,7 +71,7 @@ export default async function ShippingPage() {
       {zones.length === 0 && <div className="mb-4"><Notice tone="warn" title="No shipping configured">Orders can&apos;t be placed until at least one zone and method exist for the destination.</Notice></div>}
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
-          {zones.length === 0 && <EmptyState title="No zones yet">Create e.g. “Italy”, “EU”, “USA”.</EmptyState>}
+          {zones.length === 0 && <EmptyState title="No zones yet">Create e.g. “France”, “EU”, “USA”.</EmptyState>}
           {zones.map((z) => (
             <Card key={z.id} title={<span className="flex flex-wrap items-center gap-2">{z.name} {!z.isActive && <Badge>inactive</Badge>}<span className="font-mono text-xs font-normal text-ink-soft">{z.countries.join(" ")}</span></span>}>
               <ul className="space-y-2">

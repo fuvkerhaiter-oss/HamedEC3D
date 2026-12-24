@@ -18,8 +18,8 @@ test("home page links to the store and the catalog", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
   // The headline says what the store sells; shopping the catalog comes first, the 3D store is optional.
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("pets");
-  await expect(page.getByRole("main").getByRole("link", { name: "Shop products" }).first()).toHaveAttribute("href", /^(#in-stock|\/catalog)$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/\bpet/i);
+  await expect(page.getByRole("main").getByRole("link", { name: "Shop pet products" }).first()).toHaveAttribute("href", /^(#in-stock|\/catalog)$/);
   const enter = page.getByRole("main").getByRole("link", { name: "Enter the store" });
   await expect(enter.first()).toBeVisible();
   for (const link of await enter.all()) await expect(link).toHaveAttribute("href", "/store");
@@ -75,7 +75,7 @@ test.describe("cart pricing API", () => {
   });
 });
 
-test("3D store loads the environment and trolley GLBs and shows the entry overlay", async ({ page }) => {
+test("3D store loads the trolley GLB and shows the entry overlay", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = trackErrors(page);
   const glbs = new Map<string, number>();
@@ -89,7 +89,6 @@ test("3D store loads the environment and trolley GLBs and shows the entry overla
   // The loading shell fades out (stays mounted with aria-hidden) once the scene and GLBs are ready.
   await expect(page.locator(".vsw-load")).toHaveAttribute("aria-hidden", "true", { timeout: 60_000 });
 
-  expect(glbs.get(ASSETS.supermarket.url)).toBe(200);
   expect(glbs.get(ASSETS.trolley.url)).toBe(200);
   expect(errors).toEqual([]);
 });
@@ -101,14 +100,21 @@ test.describe("3D store on a phone (touch emulation)", () => {
     test.setTimeout(120_000);
     const errors = trackErrors(page);
     await page.goto("/store");
-    // Portrait phone: the rotate prompt shows first and can be skipped.
-    await page.getByRole("button", { name: "Continue in portrait" }).tap({ timeout: 30_000 }); // a touch, like a real phone
+    // The doors open first; then a portrait phone gets the rotate prompt, which can be skipped.
+    await expect(page.locator(".vsw-load")).toHaveAttribute("aria-hidden", "true", { timeout: 60_000 });
+    const skip = page.getByRole("button", { name: "Continue in portrait" });
+    await expect(skip).toBeVisible();
+    await skip.tap(); // a touch, like a real phone
     await expect(page.getByRole("dialog", { name: "Rotate your phone" })).toBeHidden();
     const enter = page.getByRole("button", { name: "Enter the store" });
-    await expect(enter).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator(".vsw-load")).toHaveAttribute("aria-hidden", "true", { timeout: 60_000 });
+    await expect(enter).toBeVisible();
 
     await enter.tap();
+    // First visit: pick an avatar (it can be changed later from the pause menu).
+    const picker = page.getByRole("dialog", { name: "Choose your avatar" });
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button", { name: /^Start shopping as / }).tap();
+    await expect(picker).toBeHidden();
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Level the camera" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Open cart, \d+ item/ })).toBeVisible();
@@ -126,6 +132,19 @@ test.describe("3D store on a phone (touch emulation)", () => {
     await expect(page.getByRole("button", { name: "Resume shopping" })).toBeVisible(); // paused after entering
     expect(errors).toEqual([]);
   });
+});
+
+test("the last button of the home page opens the store too, though the hero is far out of view by then", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = trackErrors(page);
+  await page.goto("/");
+  const enter = page.getByRole("main").getByRole("link", { name: "Enter the store" }).last();
+  await enter.scrollIntoViewIfNeeded();
+  await enter.click();
+  // The store takes over the whole window on the same page, ready to walk (or waiting for the first click).
+  await expect(page.locator("canvas").last()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("dialog", { name: "Choose your avatar" }).or(page.getByRole("button", { name: /^(Enter the store|Resume shopping)/ })).first()).toBeVisible({ timeout: 90_000 });
+  expect(errors).toEqual([]);
 });
 
 test("without WebGL the store offers the catalog instead of a broken canvas", async ({ page }) => {

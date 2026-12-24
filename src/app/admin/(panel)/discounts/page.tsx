@@ -37,6 +37,13 @@ function CouponForm({ c, cats, products }: { c?: Coupon; cats: { id: string; nam
           <optgroup label="Products">{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>
         </select>
       </Field>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Who can use it"><select name="audience" defaultValue={c?.audience ?? "public"} className="admin-input"><option value="public">Everyone with the code</option><option value="members">Rewards club members</option><option value="personal">One customer</option></select></Field>
+        <Field label="Only from club level" hint="For member codes. Empty = every level"><input name="minLevel" type="number" min={1} max={10} defaultValue={c?.min_level ?? ""} className="admin-input" /></Field>
+        <Field label="Customer's email" hint="For a code of one customer (needs an account)"><input name="ownerEmail" type="email" defaultValue={c?.owner_email ?? ""} className="admin-input" /></Field>
+      </div>
+      <Field label="What customers read" hint="For example: 10% off your first order. Needed to show the offer in the shop"><input name="headline" maxLength={160} defaultValue={c?.headline ?? ""} className="admin-input" /></Field>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isListed" defaultChecked={c?.is_listed ?? false} className="h-4 w-4" /> Show this offer on the club page and in the 3D store</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={c?.is_active ?? true} className="h-4 w-4" /> Active</label>
     </ActionForm>
   );
@@ -68,6 +75,7 @@ export default async function DiscountsPage() {
                         <div className="mt-3 w-[min(80vw,720px)] rounded-xl bg-cream p-4"><CouponForm c={c} cats={cats} products={products} /></div>
                       </details>
                       {c.name && <span className="block text-xs text-ink-soft">{c.name}</span>}
+                      {c.audience !== "public" && <span className="block text-xs text-ink-soft">{c.audience === "members" ? `Club members${c.min_level ? ` from level ${c.min_level}` : ""}` : `Only ${c.owner_email ?? "a deleted account"}`}</span>}
                     </td>
                     <td className="font-mono">{c.kind === "percent" ? `${toDecimalString({ amount: c.basis_points ?? 0, currency: "EUR" })}%` : fmtMoney(c.amount, c.currency)}{c.min_subtotal ? <span className="block text-[11px] text-ink-soft">min {fmtMoney(c.min_subtotal, c.currency)}</span> : null}</td>
                     <td className="text-xs">{c.applies_to === "all" ? "Whole order" : `${c.target_ids.length} ${c.applies_to}(s)`}</td>

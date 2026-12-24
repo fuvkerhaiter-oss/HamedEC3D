@@ -17,7 +17,7 @@ export default async function LeavingPage({ params }: { params: Promise<{ id: st
   const info = isDbConfigured() ? await leaveInfo(getSql(), id) : null;
   if (!info) notFound();
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-16">
+    <div className="mx-auto w-full max-w-xl px-5 py-16">
       <p className="eyebrow text-ink-soft">Leaving WEGO SHIIIP</p>
       <h1 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">You are going to {info.brand}&apos;s own page</h1>
       <div className="mt-6 space-y-3 rounded-3xl bg-white/70 p-6 text-sm leading-relaxed shadow-card">
@@ -44,6 +44,6 @@ export default async function LeavingPage({ params }: { params: Promise<{ id: st
         </a>
         <Link href="/store" className="btn-ghost px-6 py-3">Back to the store</Link>
       </div>
-    </main>
+    </div>
   );
 }

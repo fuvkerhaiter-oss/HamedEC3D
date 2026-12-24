@@ -19,7 +19,7 @@ export function SecuritySettings({
 
   async function handleDeleteAccount() {
     const confirmation = prompt(
-      `To confirm account deletion, please type DELETE below.\nThis will clear your profile, saved addresses, and active sessions.`,
+      `To confirm account deletion, please type DELETE below.\nThis removes your sign-in, saved addresses, club points and vouchers. Past orders stay in our books, as the law requires.`,
     );
 
     if (confirmation !== "DELETE") {

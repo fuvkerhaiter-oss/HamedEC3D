@@ -1,18 +1,22 @@
 "use client";
 
 /**
- * "What's new / Coming soon" display in front of the chained wing: a fixed, free-standing digital-signage wall
- * (env/extension.ts UPDATES_DISPLAY; it has a collider). Dark steel frame on a plinth, two inset screens ("On the
- * way": the rewards season, and "What's new & what's coming"), an amber edge light that breathes, a slow light sweep
+ * "What's new" display in the entrance hall, facing the way to the mall: a fixed digital-signage wall
+ * (env/extension.ts UPDATES_DISPLAY; it has a collider). Dark steel frame on a plinth, two inset screens (the
+ * rewards club, and what is new in the store), an amber edge light that breathes, a slow light sweep
  * across the glass, and a lit top cap. It stays put (no pop-up, no turning), so it never covers a shop front.
- * Pure 3D (no DOM), not pickable by the crosshair. Content: ./updates.ts.
+ * Pure 3D (no DOM). Aiming at it and pressing E opens the rewards club (hud/ClubPanel). Content: ./updates.ts.
  */
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox, Text } from "@react-three/drei";
-import { UPDATES_DISPLAY } from "../env/extension";
-import { ON_THE_WAY, UPDATES, type UpdateIcon, type UpdateItem } from "./updates";
+import { RoundedBox } from "@react-three/drei";
+import { Text } from "../Text";
+import { Baked, Near } from "../Baked";
+import { UPDATES_DISPLAY } from "../env/hall";
+import { useInteractable } from "../interactables";
+import type { InteractionTarget } from "../ui-store";
+import { CLUB_FEATURES, PHOTOS, PRODUCTS_3D, UPDATES, type UpdateIcon, type UpdateItem } from "./updates";
 
 const W = 4.6; // main screen
 const H = 2.6; // screen height
@@ -26,7 +30,7 @@ const ROW_H = 0.38;
 const COL_X = [-W / 4 - 0.02, W / 4 + 0.02];
 const TOP = 0.56; // column headings, relative to the screen centre
 
-// Left screen ("On the way"). Its content is laid out in a frame whose origin is GAP/2 right of the screen's right
+// Left screen (rewards club). Its content is laid out in a frame whose origin is GAP/2 right of the screen's right
 // edge (WL/WR below), as when it was a hinged wing.
 const WW = 2.65;
 const GAP = 0.1;
@@ -47,10 +51,13 @@ const LEFT_X = -TW / 2 + MARGIN + WW / 2;
 const MAIN_X = TW / 2 - MARGIN - W / 2;
 const SCREEN_Z = FRAME_D / 2 + 0.005;
 
-export function UpdatesBoard({ center }: { center: [number, number, number] }) {
+export function UpdatesBoard({ center, products3d }: { center: [number, number, number]; products3d: boolean }) {
+  const root = useRef<THREE.Group>(null);
+  const target = useMemo<InteractionTarget>(() => ({ key: "club", kind: "club", label: "Rewards club" }), []);
+  useInteractable(root, target);
   const edge = useRef<THREE.MeshBasicMaterial>(null);
   const sweeps = useRef<(THREE.Mesh | null)[]>([]);
-  // Faces back down the hall (toward the old store, −x).
+
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (edge.current) edge.current.opacity = 0.75 + 0.25 * Math.sin(t * 1.6);
@@ -66,7 +73,8 @@ export function UpdatesBoard({ center }: { center: [number, number, number] }) {
 
   let rowIndex = 0;
   return (
-    <group position={center} rotation-y={-Math.PI / 2}>
+    <group ref={root} position={center} rotation-y={Math.PI}>
+      <Baked>
       {/* Plinth: dark steel with an amber kick line and a warm floor wash in front. */}
       <RoundedBox args={[TW + 0.1, PLINTH_H, UPDATES_DISPLAY.depth]} radius={0.04} smoothness={3} position={[0, PLINTH_H / 2, 0]} castShadow receiveShadow>
         <meshStandardMaterial color="#1a1e21" roughness={0.45} metalness={0.6} />
@@ -95,6 +103,7 @@ export function UpdatesBoard({ center }: { center: [number, number, number] }) {
         <meshBasicMaterial color={AMBER} toneMapped={false} />
       </mesh>
 
+      </Baked>
       {/* Screens: amber edge light (breathing), glass, light sweep. */}
       {(
         [
@@ -116,14 +125,16 @@ export function UpdatesBoard({ center }: { center: [number, number, number] }) {
         </group>
       ))}
 
-      {/* Main screen: what's new + coming soon. */}
+      <Near within={24}>
+      <Baked>
+      {/* Main screen: what's new. */}
       <group position={[MAIN_X, SCREEN_Y, SCREEN_Z + 0.012]}>
         <group position={[0, H / 2 - 0.34, 0]}>
           <Text position={[-W / 2 + 0.3, 0.13, 0]} fontSize={0.085} letterSpacing={0.32} color={AMBER} anchorX="left" anchorY="middle">
             WEGO SHIIIP · STORE UPDATES
           </Text>
           <Text position={[-W / 2 + 0.3, -0.07, 0]} fontSize={0.2} color={CREAM} anchorX="left" anchorY="middle">
-            {"What's new & what's coming"}
+            {"What's new in the store"}
           </Text>
           <mesh position={[0, -0.22, 0]}>
             <planeGeometry args={[W - 0.6, 0.006]} />
@@ -135,30 +146,30 @@ export function UpdatesBoard({ center }: { center: [number, number, number] }) {
           <planeGeometry args={[0.005, 1.75]} />
           <meshBasicMaterial color="#26322d" />
         </mesh>
-        {(["new", "soon"] as const).map((kind, c) => (
+        {(["fresh", "more"] as const).map((kind, c) => (
           <group key={kind}>
             <group position={[COL_X[c]!, TOP, 0]}>
-              <Pill x={-W / 4 + 0.38} label={kind === "new" ? "JUST LANDED" : "COMING SOON"} color={kind === "new" ? MINT : AMBER} />
+              <Pill x={-W / 4 + 0.38} label={kind === "fresh" ? "JUST LANDED" : "ALSO HERE"} color={kind === "fresh" ? MINT : AMBER} />
             </group>
             {UPDATES[kind].map((item, i) => (
               <group key={item.title} position={[COL_X[c]!, TOP - 0.36 - i * ROW_H, 0]}>
-                <Item item={item} accent={kind === "new" ? MINT : AMBER} />
+                <Item item={item === PHOTOS && products3d ? PRODUCTS_3D : item} accent={kind === "fresh" ? MINT : AMBER} />
               </group>
             ))}
           </group>
         ))}
         <Text position={[0, -H / 2 + 0.15, 0.002]} fontSize={0.062} letterSpacing={0.14} color={MUTED} anchorX="center" anchorY="middle">
-          THIS WING IS CHAINED SHUT FOR NOW · CHECK BACK SOON
+          THE MALL IS OPEN · STRAIGHT THROUGH THE GOLDEN DOORS
         </Text>
       </group>
 
-      {/* Left screen: "On the way" (rewards season). */}
+      {/* Left screen: the rewards club. */}
       <group position={[LEFT_X + WW / 2 + GAP / 2, SCREEN_Y, SCREEN_Z + 0.012]}>
         <group position={[0, H / 2 - 0.34, 0]}>
           <Text position={[WL, 0.13, 0]} fontSize={0.07} letterSpacing={0.3} color={AMBER} anchorX="left" anchorY="middle">
-            WEGO REWARDS · SEASON 01
+            WEGO REWARDS CLUB
           </Text>
-          <TagPill right={WR + 0.08} y={0.13} label="ON THE WAY" />
+          <TagPill right={WR + 0.08} y={0.13} label="OPEN NOW" />
           <Text position={[WL, -0.07, 0]} fontSize={0.2} color={CREAM} anchorX="left" anchorY="middle">
             Play. Earn. Win.
           </Text>
@@ -167,16 +178,18 @@ export function UpdatesBoard({ center }: { center: [number, number, number] }) {
             <meshBasicMaterial color="#2f3c37" />
           </mesh>
         </group>
-        {ON_THE_WAY.map((item, i) => (
+        {CLUB_FEATURES.map((item, i) => (
           <group key={item.title} position={[0, WING_ROW_TOP - i * WING_ROW_H, 0]}>
-            <WingItem item={item} n={++rowIndex} last={i === ON_THE_WAY.length - 1} />
+            <WingItem item={item} n={++rowIndex} last={i === CLUB_FEATURES.length - 1} />
           </group>
         ))}
         <Text position={[-GAP / 2 - WW / 2, -H / 2 + 0.15, 0.002]} fontSize={0.058} letterSpacing={0.14} color={MUTED} anchorX="center" anchorY="middle">
-          REWARDS SEASON · DETAILS SOON
+          FREE TO JOIN · OPEN IT RIGHT HERE
         </Text>
       </group>
 
+      </Baked>
+      </Near>
       {/* Back of the display (seen from the wing): plain panel with a small badge. */}
       <Text position={[0, PLINTH_H + FRAME_H / 2, -FRAME_D / 2 - 0.01]} rotation-y={Math.PI} fontSize={0.12} letterSpacing={0.4} color="#5d6661" anchorX="center" anchorY="middle">
         WEGO SHIIIP

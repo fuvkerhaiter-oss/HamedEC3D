@@ -70,8 +70,14 @@ select pg_temp.expect_error($$insert into public.refunds (order_id, payment_id, 
   select '22222222-2222-2222-2222-222222222222', id, 100, 'EUR', 'x', 'stripe', 're_1', 'rk2' from public.payments where provider_payment_id = 'pi_2'$$, 'duplicate provider refund');
 select pg_temp.expect_error($$update public.payments set refunded_amount = 2000 where provider_payment_id = 'pi_2'$$, 'refunded more than paid');
 
+insert into public.launch_signups (email, consent_text, unsubscribe_token_hash) values ('notify@example.com', 'Email me when online ordering opens.', repeat('a', 64));
+select pg_temp.expect_error($$insert into public.launch_signups (email, consent_text, unsubscribe_token_hash) values ('NOTIFY@example.com', 'Email me when online ordering opens.', repeat('b', 64))$$, 'launch signup email must be lower case');
+select pg_temp.expect_error($$insert into public.launch_signups (email, consent_text, unsubscribe_token_hash) values ('notify@example.com', 'Email me when online ordering opens.', repeat('c', 64))$$, 'one signup per email');
+
 -- ── RLS: anonymous visitor ──
 set local role anon;
+select pg_temp.expect_error($$select 1 from public.launch_signups$$, 'anon cannot read launch signups');
+select pg_temp.expect_error($$insert into public.launch_signups (email, consent_text, unsubscribe_token_hash) values ('x@example.com', 'Email me when online ordering opens.', repeat('d', 64))$$, 'anon cannot write launch signups');
 select set_config('request.jwt.claim.sub', '', true);
 select pg_temp.expect((select count(*) = 10 from public.products), 'anon sees only published products');
 select pg_temp.expect((select count(*) = 0 from public.products where slug = 'secret-draft'), 'anon cannot see drafts');
@@ -85,6 +91,7 @@ reset role;
 
 -- ── RLS: customer Alice ──
 set local role authenticated;
+select pg_temp.expect_error($$select 1 from public.launch_signups$$, 'signed-in shoppers cannot read launch signups');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
 select pg_temp.expect((select count(*) = 2 from public.orders), 'alice sees her orders (only hers)');
 select pg_temp.expect((select count(*) = 1 from public.order_items), 'alice sees her order items');

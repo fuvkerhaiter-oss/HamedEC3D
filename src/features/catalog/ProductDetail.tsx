@@ -8,15 +8,30 @@ import { canOptimize } from "@/lib/catalog/image";
 import { priceIn, stockStatus, type Product } from "@/lib/catalog/types";
 import { MARKETS } from "@/lib/markets";
 import { formatMoney } from "@/lib/money";
+import { OrderingNotice } from "@/features/checkout/OrderingNotice";
+import { formatDeliveryRange, type DeliveryRange } from "@/lib/shipping/summary";
+import Link from "next/link";
+import { ImageZoom } from "./ImageZoom";
+import { ModelButton, ModelViewer } from "@/features/model-viewer/ModelButton";
 
 const STOCK_LABEL = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" } as const;
 
-export function ProductDetail({ product, categoryName }: { product: Product; categoryName?: string }) {
+export function ProductDetail({ product, categoryName, delivery, returnsPolicy = false }: {
+  product: Product;
+  categoryName?: string;
+  /** Per market, from the real shipping settings; null = no days entered → no delivery-time claim. */
+  delivery?: { EU: DeliveryRange | null; US: DeliveryRange | null };
+  returnsPolicy?: boolean;
+}) {
   const gallery = product.gallery ?? (product.imageUrl ? [{ url: product.imageUrl, alt: product.name, width: null, height: null }] : []);
   const [active, setActive] = useState(0);
   const [variantId, setVariantId] = useState(product.variants[0]?.id ?? "");
   const [added, setAdded] = useState(false);
-  const market = MARKETS[useCart((s) => s.market)];
+  const marketId = useCart((s) => s.market);
+  const market = MARKETS[marketId];
+  const [zoom, setZoom] = useState(false);
+  const [in3d, setIn3d] = useState(false);
+  const range = delivery?.[marketId === "US" ? "US" : "EU"] ?? null;
   const add = useCart((s) => s.add);
   const openCart = useCart((s) => s.setOpen);
   const buyRef = useRef<HTMLButtonElement>(null);
@@ -49,8 +64,12 @@ export function ProductDetail({ product, categoryName }: { product: Product; cat
     <div className="grid gap-10 lg:grid-cols-2">
       <div>
         <div className="relative aspect-square overflow-hidden rounded-3xl bg-sand ring-1 ring-line">
-          {current ? (
-            <Image key={current.url} src={current.url} unoptimized={!canOptimize(current.url)} alt={current.alt || product.name} fill priority sizes="(min-width: 1200px) 580px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
+          {in3d && product.asset.glbUrl ? (
+            <ModelViewer url={product.asset.glbUrl} name={product.name} />
+          ) : current ? (
+            <button type="button" onClick={() => setZoom(true)} aria-label={`Zoom photo: ${current.alt || product.name}`} className="absolute inset-0 cursor-zoom-in">
+              <Image key={current.url} src={current.url} unoptimized={!canOptimize(current.url)} alt={current.alt || product.name} fill priority sizes="(min-width: 1200px) 580px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            </button>
           ) : (
             <div className="grid h-full place-items-center text-center">
               <span aria-hidden className="font-display text-8xl text-brand/80">{product.name.slice(0, 1)}</span>
@@ -58,8 +77,9 @@ export function ProductDetail({ product, categoryName }: { product: Product; cat
             </div>
           )}
           {product.isMock && <span className="eyebrow absolute left-3 top-3 rounded-md bg-ink/85 px-2 py-1 !text-[9px] text-cream">Sample product</span>}
+          {product.asset.glbUrl && <ModelButton on={in3d} onClick={() => setIn3d((v) => !v)} className="absolute right-3 top-3" />}
         </div>
-        {gallery.length > 1 && (
+        {gallery.length > 1 && !in3d && (
           <ul className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label="Product photos">
             {gallery.map((g, i) => (
               <li key={g.url}>
@@ -99,17 +119,29 @@ export function ProductDetail({ product, categoryName }: { product: Product; cat
             View cart & checkout
           </button>
         )}
+        <OrderingNotice className="mt-4" source="product" productSlug={product.slug} />
         <span className="sr-only" aria-live="polite">{added ? `${product.name} added to cart` : ""}</span>
-        <ul className="mt-6 grid gap-2 text-sm text-ink-soft sm:grid-cols-3">
-          {["Delivery options & cost shown at checkout", "Secure payment by Stripe", "14-day right of withdrawal (EU)"].map((t) => (
-            <li key={t} className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
-              {t}
-            </li>
-          ))}
+        <ul data-testid="product-facts" className="mt-6 grid gap-2 text-sm text-ink-soft sm:grid-cols-3">
+          <li className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+            {range ? <span>Delivery in {formatDeliveryRange(range)}; exact options and cost at checkout</span> : "Delivery options & cost shown at checkout"}
+          </li>
+          <li className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+            Secure payment by Stripe
+          </li>
+          <li className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
+            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+            <span>
+              {marketId === "US" ? "Returns" : "14-day right of withdrawal (EU)"}
+              {returnsPolicy ? <>: <Link href="/pages/returns" className="underline">returns policy</Link></> : marketId === "US" ? ": see our contact page" : ""}
+            </span>
+          </li>
         </ul>
         {product.description && <p className="mt-8 whitespace-pre-line leading-relaxed text-ink-soft">{product.description}</p>}
       </div>
+
+      {zoom && current && <ImageZoom src={current.url} alt={current.alt || product.name} onClose={() => setZoom(false)} />}
 
       {/* Phones/tablets: price + Add to cart stay reachable with the thumb while reading the page. */}
       <div

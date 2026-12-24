@@ -1,7 +1,7 @@
 /** "Add legal pages" admin button on a real Postgres: drafts pre-filled from Settings, never overwrites, publish guard. */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { addLegalTemplates, setPagePublished } from "../../src/lib/admin/services/content";
+import { addLegalTemplates, loadFrenchLegalTexts, setPagePublished } from "../../src/lib/admin/services/content";
 import { LEGAL_PAGES } from "../../src/lib/legal/templates";
 import { makeAdmin, startTestDb, type TestDb } from "./helpers";
 
@@ -35,4 +35,17 @@ test("publishing is refused while the TEMPLATE line is still there, allowed once
   await setPagePublished(t.sql, admin, p!.id, true);
   const [after] = await t.sql<{ status: string }[]>`select status from public.cms_pages where id = ${p!.id}`;
   assert.equal(after!.status, "published");
+});
+
+test("French drafts: replace draft text only, published text and title stay live", async () => {
+  const [live] = await t.sql<{ title: string; published_body: string }[]>`select title, published_body from public.cms_pages where slug = 'privacy'`; // published above
+  await loadFrenchLegalTexts(t.sql, admin);
+  const pages = await t.sql<{ slug: string; title: string; status: string; draft_body: string; published_body: string | null }[]>`select slug, title, status, draft_body, published_body from public.cms_pages`;
+  const by = (slug: string) => pages.find((p) => p.slug === slug)!;
+  assert.equal(by("privacy").published_body, live!.published_body);
+  assert.equal(by("privacy").title, live!.title);
+  assert.ok(by("privacy").draft_body.includes("Aymen Bensalem EI"));
+  assert.equal(by("terms").title, "Conditions générales de vente");
+  assert.equal(by("terms").published_body, null, "nothing goes live");
+  assert.equal(by("conditions-location").status, "draft");
 });

@@ -35,6 +35,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Only the obstacles around the shopper are tested each frame; the list is refreshed after a few steps. */
+const NEAR = 9; // m
+const REFRESH = 3; // m walked before the list is rebuilt
+function nearRects(all: readonly Rect[], x: number, z: number, out: Rect[]) {
+  out.length = 0;
+  for (const r of all) if (r.minX < x + NEAR && r.maxX > x - NEAR && r.minZ < z + NEAR && r.maxZ > z - NEAR) out.push(r);
+}
+
 /**
  * First-person shopper pushing a trolley. The body yaw (and the trolley, a child of the body) smoothly
  * follows the look direction; movement is relative to the camera. Collision with walls and fixtures
@@ -45,6 +53,8 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
   const yaw = useRef(spawnYaw);
   const motion = useRef<Motion>({ x: spawn[0], z: spawn[2], vx: 0, vz: 0 });
   const vertical = useRef({ y: 0, vy: 0 });
+  const near = useRef<{ from: readonly Rect[] | null; x: number; z: number; rects: Rect[] }>({ from: null, x: 0, z: 0, rects: [] });
+  const jumped = useRef(0);
   const [, getKeys] = useKeyboardControls<ControlName>();
   const camera = useThree((s) => s.camera);
 
@@ -59,7 +69,7 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
     if (!b || useStoreUi.getState().inspect) return;
     if (useStoreUi.getState().stage !== "play") return; // the cinematic camera owns the view (homepage embed)
     const dt = Math.min(delta, 0.1);
-    const { locked, openProductId } = useStoreUi.getState();
+    const { locked, openProductId, teleport } = useStoreUi.getState();
     const keys = getKeys();
 
     camera.getWorldDirection(forward);
@@ -91,13 +101,27 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
 
     const m = motion.current;
     const v = vertical.current;
+    if (teleport && teleport.seq !== jumped.current) {
+      jumped.current = teleport.seq;
+      Object.assign(m, { x: teleport.x, z: teleport.z, vx: 0, vz: 0 });
+      yaw.current = teleport.yaw;
+      camera.rotation.set(0, teleport.yaw, 0, "YXZ");
+      wish.set(0, 0, 0);
+    }
+    const n = near.current;
+    if (n.from !== obstacles || Math.abs(m.x - n.x) > REFRESH || Math.abs(m.z - n.z) > REFRESH) {
+      nearRects(obstacles, m.x, m.z, n.rects);
+      n.from = obstacles;
+      n.x = m.x;
+      n.z = m.z;
+    }
     const t = 1 - Math.exp(-ACCELERATION * dt);
     m.vx += (wish.x - m.vx) * t;
     m.vz += (wish.z - m.vz) * t;
-    step(m, fromYaw, yaw.current, dt, SHAPE, obstacles, v.y); // moves, turns and slides along what it hits
+    step(m, teleport && jumped.current === teleport.seq && m.vx === 0 && m.vz === 0 ? yaw.current : fromYaw, yaw.current, dt, SHAPE, n.rects, v.y); // moves, turns and slides along what it hits
 
     // Jump & gravity (Spacebar): clear low 3D props and land on top of them or the floor.
-    const floorY = groundHeightAt(m.x, m.z, BODY_RADIUS, obstacles, v.y);
+    const floorY = groundHeightAt(m.x, m.z, BODY_RADIUS, n.rects, v.y);
     const grounded = v.y <= floorY + 0.02 && v.vy <= 0;
     if (locked && !openProductId && keys.jump && grounded) {
       v.vy = JUMP_SPEED;

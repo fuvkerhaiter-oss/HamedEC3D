@@ -1,24 +1,27 @@
 "use client";
 
 /**
- * Big carnival "lucky wheel" in the new hall (place: LUCKY_WHEEL in ../env/extension.ts): polished gold rim with
+ * Big carnival "lucky wheel" in the entrance hall (place: LUCKY_WHEEL in ../env/hall.ts): polished gold rim with
  * chasing marquee bulbs, red/cream lacquered segments carrying the supporters' names (store_settings
  * `storefront.supporters`, edited by super admins in /admin/supporters), gold pegs, domed gold hub, red pointer pin
  * with a flapping tip, and a gold tripod stand. Aim at it and press E (or tap the action button) to spin.
- * The spin is just for fun, in the visitor's own browser: no prize, nothing stored.
+ * Where it stops is just for fun, drawn in the visitor's own browser. Club members also get points once a day, drawn
+ * by the server (lib/club/service.ts dailySpin).
  */
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { Text } from "@react-three/drei";
+import { useClub } from "@/features/club/club-store";
 import type { SupportersWall } from "@/lib/storefront/supporters";
-import { LUCKY_WHEEL } from "../env/extension";
+import { Text } from "../Text";
+import { LUCKY_WHEEL } from "../env/hall";
+import { Baked } from "../Baked";
 import { useInteractable } from "../interactables";
 import { playWheelTick, playWheelWin } from "../sfx";
 import { useStoreUi, type InteractionTarget } from "../ui-store";
 import { supportersDevDemo } from "./SupportersBoard";
 import { WheelPrizes } from "./WheelPrizes";
-import { easeOutQuart, EMPTY_WHEEL_SEGMENTS, mod, onSpinRequest, WHEEL_SPIN_ENABLED, segmentAtPointer, spinTarget, wheelNames } from "./lucky-wheel";
+import { easeOutQuart, EMPTY_WHEEL_SEGMENTS, mod, onSpinRequest, segmentAtPointer, spinTarget, wheelNames } from "./lucky-wheel";
 
 const R = 1.35; // painted disc radius (m)
 const CY = 2.12; // wheel centre above the floor
@@ -171,6 +174,7 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
   const names = useMemo(() => wheelNames(((supportersDevDemo() ?? wall)?.people ?? []).map((p) => p.name)), [wall]);
   const count = names.length || EMPTY_WHEEL_SEGMENTS;
   const [winner, setWinner] = useState<string | null>(null);
+  const prize = useRef(0); // points of the spin that is running
 
   const root = useRef<THREE.Group>(null);
   const disc = useRef<THREE.Group>(null);
@@ -179,8 +183,7 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
   const spin = useRef({ rot: 0, from: 0, to: 0, t0: 0, dur: 1, spinning: false, seg: -1, flap: 0, flapVel: 0, step: -1, winAt: -Infinity, near: 0 });
 
   const target = useMemo<InteractionTarget>(() => ({ key: "lucky-wheel", kind: "wheel", label: "Lucky wheel" }), []);
-  // While the wheel is "coming soon" it is only a blocker for the crosshair (no spin hint, E does nothing).
-  useInteractable(root, WHEEL_SPIN_ENABLED ? target : null);
+  useInteractable(root, target);
 
   const mats = useMemo(
     () => ({
@@ -255,20 +258,21 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
     () =>
       onSpinRequest(() => {
         const s = spin.current;
-        if (s.spinning || !WHEEL_SPIN_ENABLED) return;
-        if (!names.length) {
-          useStoreUi.getState().showToast("Names are coming soon — check back!");
-          return;
-        }
-        const win = Math.min(names.length - 1, Math.floor(randomUnit() * names.length));
+        if (s.spinning) return;
+        const win = Math.min(count - 1, Math.floor(randomUnit() * count));
         s.from = s.rot;
-        s.to = spinTarget(s.rot, win, names.length, 4 + Math.floor(randomUnit() * 3), randomUnit() - 0.5);
+        s.to = spinTarget(s.rot, win, count, 4 + Math.floor(randomUnit() * 3), randomUnit() - 0.5);
         s.dur = 6 + randomUnit() * 1.5;
         s.t0 = performance.now() / 1000;
         s.spinning = true;
+        prize.current = 0;
+        const club = useClub.getState();
+        void Promise.all([club.spin(), club.quest("wheel")]).then(([a, b]) => {
+          prize.current = a + b; // known long before the wheel stops
+        });
         setWinner(null);
       }),
-    [names],
+    [count],
   );
 
   useFrame(({ camera }, dt) => {
@@ -293,9 +297,9 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
         s.spinning = false;
         s.winAt = now;
         const name = names[segmentAtPointer(s.rot, count)] ?? "";
-        setWinner(name);
+        setWinner(name || null);
         if (s.near < 16) playWheelWin();
-        if (s.near < 9) useStoreUi.getState().showToast(`${name}!`);
+        if (s.near < 9) useStoreUi.getState().showToast(prize.current ? `${name ? `${name}! ` : ""}You win ${prize.current} points` : name ? `${name}!` : "Nice spin!");
       }
     } else {
       s.seg = segmentAtPointer(s.rot, count);
@@ -335,6 +339,7 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
   return (
     <group position={[LUCKY_WHEEL.x, 0, LUCKY_WHEEL.z]} rotation-y={LUCKY_WHEEL.yaw}>
       <group ref={root}>
+        <Baked>
         {/* ── stand ── */}
         <Tube a={legL[0]} b={legL[1]} r={0.04} material={mats.gold} />
         <Tube a={legR[0]} b={legR[1]} r={0.04} material={mats.gold} />
@@ -357,7 +362,7 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
 
         <group position={[0, CY, 0]}>
           {/* ── spinning disc ── */}
-          <group ref={disc}>
+          <group ref={disc} userData={{ live: true }}>
             <mesh position={[0, 0, -0.045]} rotation-x={Math.PI / 2} material={mats.back} castShadow>
               <cylinderGeometry args={[R + 0.04, R + 0.04, 0.08, 96]} />
             </mesh>
@@ -405,7 +410,7 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
 
           {/* ── pointer pin at the top ── */}
           <group position={[0, RIM_R + 0.26, 0.16]}>
-            <group ref={flap}>
+            <group ref={flap} userData={{ live: true }}>
               <mesh geometry={pin} material={mats.red} castShadow />
             </group>
             <mesh rotation-x={Math.PI / 2} position={[0, 0, 0.06]} material={mats.gold}>
@@ -417,115 +422,23 @@ export function LuckyWheel({ wall, lowPower }: { wall?: SupportersWall; lowPower
           {/* ── title / result ── */}
           <Text
             position={[0, RIM_R + 0.68, 0.05]}
-            fontSize={winner ? 0.26 : 0.22}
-            letterSpacing={winner ? 0.04 : 0.3}
+            fontSize={winner ? 0.3 : 0.28}
+            letterSpacing={winner ? 0.02 : 0.16}
             maxWidth={3.2}
-            color={winner ? "#ffd65a" : "#f3e3b8"}
-            outlineWidth={0.012}
-            outlineColor="#5a3a08"
+            color={winner ? "#a3301f" : "#17402f"}
             anchorX="center"
             anchorY="middle"
             fontWeight={800}
           >
-            {winner ? `★ ${title} ★` : title}
+            {title}
           </Text>
         </group>
+        </Baked>
         <Suspense fallback={null}>
-          <WheelPrizes gold={mats.gold} />
+          <Baked><WheelPrizes gold={mats.gold} /></Baked>
         </Suspense>
-        {!WHEEL_SPIN_ENABLED && <ComingSoonBarrier gold={mats.gold} />}
       </group>
       {!lowPower && <pointLight position={[0, CY + 0.6, 2.4]} intensity={5} distance={7} decay={1.6} color="#fff0d2" />}
-    </group>
-  );
-}
-
-const BLACK = "#0d1311";
-const AMBER = "#f7c416";
-const POST_Y = 0.9; // rope hook height
-
-/** Gold stanchion: weighted base, post, ball top. */
-function Stanchion({ x, z, gold }: { x: number; z: number; gold: THREE.Material }) {
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.02, 0]} material={gold} castShadow>
-        <cylinderGeometry args={[0.11, 0.14, 0.04, 24]} />
-      </mesh>
-      <mesh position={[0, POST_Y / 2, 0]} material={gold} castShadow>
-        <cylinderGeometry args={[0.028, 0.028, POST_Y, 16]} />
-      </mesh>
-      <mesh position={[0, POST_Y + 0.04, 0]} material={gold}>
-        <sphereGeometry args={[0.05, 16, 12]} />
-      </mesh>
-    </group>
-  );
-}
-
-/** Red velvet rope sagging between two stanchion tops. */
-function Rope({ a, b, material }: { a: [number, number]; b: [number, number]; material: THREE.Material }) {
-  const geo = useMemo(() => {
-    const y = POST_Y - 0.03;
-    const p0 = new THREE.Vector3(a[0], y, a[1]);
-    const p2 = new THREE.Vector3(b[0], y, b[1]);
-    const p1 = p0.clone().add(p2).multiplyScalar(0.5).setY(y - 0.22);
-    return new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, p1, p2), 24, 0.022, 10, false);
-  }, [a, b]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return <mesh geometry={geo} material={material} castShadow />;
-}
-
-/**
- * Wheel not open yet: a black + amber "COMING SOON" sign (same look as the chained wing) in front of it and a red
- * velvet rope around it, low enough that the whole wheel stays in view. The walk-blocking box covers it all.
- */
-function ComingSoonBarrier({ gold }: { gold: THREE.Material }) {
-  const velvet = useMemo(() => new THREE.MeshStandardMaterial({ color: "#9a0c22", roughness: 0.85, metalness: 0 }), []);
-  useEffect(() => () => velvet.dispose(), [velvet]);
-  const zf = 1.2; // rope line in front of the wheel
-  const zb = 0.25; // where the side ropes end, beside the wheel
-  const posts: [number, number][] = [[-1.45, zb], [-1.45, zf], [-0.52, zf], [0.52, zf], [1.45, zf], [1.45, zb]];
-  const SW = 0.92; // sign width (narrow + low: the prizes beside it and the wheel above stay in view)
-  const SH = 0.32;
-  const SY = 0.5; // sign centre height
-  return (
-    <group>
-      {posts.map(([x, z], i) => (
-        <Stanchion key={i} x={x} z={z} gold={gold} />
-      ))}
-      <Rope a={posts[0]!} b={posts[1]!} material={velvet} />
-      <Rope a={posts[1]!} b={posts[2]!} material={velvet} />
-      <Rope a={posts[3]!} b={posts[4]!} material={velvet} />
-      <Rope a={posts[4]!} b={posts[5]!} material={velvet} />
-
-      {/* sign on two legs, between the inner posts */}
-      <group position={[0, 0, zf + 0.02]} rotation-x={-0.08}>
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <mesh position={[side * (SW / 2 - 0.18), (SY - SH / 2) / 2, 0]} castShadow>
-              <boxGeometry args={[0.04, SY - SH / 2, 0.04]} />
-              <meshStandardMaterial color={BLACK} roughness={0.5} metalness={0.4} />
-            </mesh>
-            <mesh position={[side * (SW / 2 - 0.18), 0.015, 0]}>
-              <boxGeometry args={[0.1, 0.03, 0.32]} />
-              <meshStandardMaterial color={BLACK} roughness={0.5} metalness={0.4} />
-            </mesh>
-          </group>
-        ))}
-        <mesh position={[0, SY, -0.012]} castShadow>
-          <boxGeometry args={[SW + 0.05, SH + 0.05, 0.03]} />
-          <meshStandardMaterial color={AMBER} roughness={0.4} metalness={0.2} />
-        </mesh>
-        <mesh position={[0, SY, 0.005]}>
-          <planeGeometry args={[SW, SH]} />
-          <meshStandardMaterial color={BLACK} roughness={0.6} />
-        </mesh>
-        <Text position={[0, SY + 0.04, 0.01]} fontSize={0.105} letterSpacing={0.06} color={AMBER} anchorX="center" anchorY="middle" fontWeight={800}>
-          COMING SOON
-        </Text>
-        <Text position={[0, SY - 0.09, 0.01]} fontSize={0.034} letterSpacing={0.2} color="#f3ede0" anchorX="center" anchorY="middle">
-          WIN THESE PRIZES · STAY TUNED
-        </Text>
-      </group>
     </group>
   );
 }

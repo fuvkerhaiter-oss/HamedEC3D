@@ -7,7 +7,7 @@ import { bool, currency, int, money as moneyField, optInt, optMoneyAny, optStr, 
 import { ADMIN_ROLES } from "@/lib/admin/permissions";
 import { logActivity } from "@/lib/admin/audit";
 import { saveCoupon } from "@/lib/admin/services/coupons";
-import { addLegalTemplates, savePage, setPagePublished } from "@/lib/admin/services/content";
+import { addLegalTemplates, loadFrenchLegalTexts, savePage, setPagePublished } from "@/lib/admin/services/content";
 import { addExpense, addRate, deleteExpense } from "@/lib/admin/services/finance";
 import { markRead, markUnread } from "@/lib/admin/services/notifications";
 import { inviteAdmin, moderateReview, resetAdminPassword, updateAdmin } from "@/lib/admin/services/people";
@@ -136,6 +136,7 @@ export const saveCouponAction = adminAction(
     id: optUuid, code: reqStr(40), name: str(120), kind: z.enum(["percent", "fixed"]), percent: z.string().optional(), amount: optMoneyAny,
     currency: z.preprocess((v) => (v === "" ? undefined : v), currency.optional()), minSubtotal: optMoneyAny, startsAt: str(30), endsAt: str(30),
     maxRedemptions: optInt(1, 1_000_000), perCustomerLimit: optInt(1, 1000), isActive: bool, appliesTo: z.enum(["all", "category", "product"]), targetIds: strList,
+    audience: z.enum(["public", "members", "personal"]), ownerEmail: optStr(254), minLevel: optInt(1, 10), isListed: bool, headline: str(160),
   }),
   async (i, { sql, actor }) => {
     let basisPoints: number | null = null;
@@ -155,8 +156,10 @@ export const saveCouponAction = adminAction(
     await friendly(() => saveCoupon(sql, actor, {
       id: i.id ?? undefined, code: i.code, name: i.name, kind: i.kind, basisPoints, amount: i.kind === "fixed" ? i.amount : null, currency: i.currency ?? null,
       minSubtotal: i.minSubtotal, startsAt, endsAt, maxRedemptions: i.maxRedemptions, perCustomerLimit: i.perCustomerLimit, isActive: i.isActive, appliesTo: i.appliesTo, targetIds,
+      audience: i.audience, ownerEmail: i.ownerEmail, minLevel: i.minLevel, isListed: i.isListed, headline: i.headline,
     }));
     revalidatePath("/admin/discounts");
+    revalidatePath("/club");
     return { ok: true, message: "Discount saved." };
   },
 );
@@ -193,6 +196,12 @@ export const addLegalPagesAction = adminAction("content.manage", z.object({}), a
   return { ok: true, message: added.length ? `Added ${added.length} draft page(s): ${added.join(", ")}. Open each one, fill the [brackets], then Publish.` : "All legal pages already exist — nothing changed." };
 });
 
+export const loadFrenchLegalAction = adminAction("content.manage", z.object({}), async (_i, { sql, actor }) => {
+  const loaded = await loadFrenchLegalTexts(sql, actor);
+  revalidatePath("/admin/content");
+  return { ok: true, message: `Loaded ${loaded.length} French draft(s): ${loaded.join(", ")}. Nothing is live yet: open each one, fill the [brackets], then Publish.` };
+});
+
 export const publishPageAction = adminAction("content.manage", z.object({ id: uuid, publish: bool }), async (i, { sql, actor }) => {
   await friendly(() => setPagePublished(sql, actor, i.id, i.publish));
   expirePublicData(STOREFRONT_TAG);
@@ -206,16 +215,15 @@ export const publishPageAction = adminAction("content.manage", z.object({ id: uu
 export const settingsAction = adminAction(
   "settings.manage",
   z.object({
-    storeName: reqStr(120), supportEmail: optStr(254), baseCurrency: currency, lowStock: int(0, 100000), stockAllFaces: bool,
-    legalName: str(200), address: str(500), vatNumber: str(40), sellerEmail: str(254),
+    storeName: reqStr(120), supportEmail: optStr(254), baseCurrency: currency, lowStock: int(0, 100000),
+    legalName: str(200), address: str(500), vatNumber: str(40), rea: str(40), rcs: str(80), siret: str(20), vatExempt: bool, sellerEmail: str(254),
   }),
   async (i, { sql, actor }) => {
     await setSetting(sql, actor, "store.name", i.storeName);
     await setSetting(sql, actor, "store.support_email", i.supportEmail);
     await setSetting(sql, actor, "store.base_currency", i.baseCurrency);
     await setSetting(sql, actor, "store.default_low_stock_threshold", i.lowStock);
-    await setSetting(sql, actor, "store.stock_all_faces", i.stockAllFaces);
-    await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, email: i.sellerEmail });
+    await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, rea: i.rea, rcs: i.rcs, siret: i.siret, vatExempt: i.vatExempt, email: i.sellerEmail });
     expirePublicData(STOREFRONT_TAG);
     revalidatePath("/");
     revalidatePath("/store");

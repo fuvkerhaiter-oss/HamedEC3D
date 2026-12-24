@@ -28,7 +28,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
   const success = !waiting && !["failed", "cancelled"].includes(o.status);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-10">
+    <div className="mx-auto w-full max-w-3xl px-5 py-10">
       <OrderAutoRefresh active={waiting && paid === "1"} clearCart={success || (waiting && paid === "1")} />
       {success && paid === "1" && <TrackPurchase orderRef={String(o.orderNumber)} amount={o.total.amount / 10 ** CURRENCY_EXPONENT[o.total.currency]} currency={o.total.currency} />}
       <p className="eyebrow text-ink-soft">Order #{o.orderNumber}</p>
@@ -124,6 +124,6 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
       <p className="mt-8 text-center text-sm text-ink-soft">
         Questions? <Link href="/contact" className="underline">Contact us</Link> with your order number #{o.orderNumber}.
       </p>
-    </main>
+    </div>
   );
 }

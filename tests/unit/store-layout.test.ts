@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildStoreLayout, PLACEMENT } from "../../src/features/store3d/layout";
+import { STORE_ENV } from "../../src/features/store3d/env/hall";
 import type { EnvLayout } from "../../src/features/store3d/env/types";
 import { MOCK_CATEGORIES, MOCK_PRODUCTS } from "../../src/lib/catalog/mock-catalog";
 
-const ENV = JSON.parse(readFileSync(new URL("../../src/features/store3d/env/supermarket.layout.json", import.meta.url), "utf8")) as EnvLayout;
+// A layout with six free-standing runs (the store's first building): more faces and bays than today's hall has.
+const ENV = JSON.parse(readFileSync(new URL("../fixtures/supermarket.layout.json", import.meta.url), "utf8")) as EnvLayout;
 const BENCH = ["L1N", "L2S"];
 const bench = buildStoreLayout(MOCK_CATEGORIES, MOCK_PRODUCTS, ENV, BENCH);
 const all = buildStoreLayout(MOCK_CATEGORIES, MOCK_PRODUCTS, ENV, "all");
@@ -57,11 +59,14 @@ test("price tags are on the shelf lip of their face", () => {
   }
 });
 
-test("benchmark aisle gets signs at both ends, inside the store", () => {
-  assert.equal(bench.signs.length, 2);
-  const [a, b] = bench.signs;
-  assert.ok(a!.position[2] > -2.632 && a!.position[2] < 0.093, "sign hangs over the aisle");
-  assert.ok(a!.position[0] < b!.position[0]);
+test("every stocked shelf with a sign spot gets one sign naming its departments", () => {
+  assert.equal(bench.signs.length, 0, "no sign spots, no signs");
+  const hall = buildStoreLayout(MOCK_CATEGORIES, MOCK_PRODUCTS, STORE_ENV, "all");
+  assert.deepEqual(hall.unplaced, [], "all products fit on the hall's shelves");
+  assert.equal(hall.signs.length, STORE_ENV.faces.length);
+  const names = new Set(MOCK_CATEGORIES.map((c) => c.name));
+  for (const s of hall.signs) assert.ok(s.text.split(" · ").every((n) => names.has(n)), s.text);
+  assert.equal(buildStoreLayout([], [], STORE_ENV, "all").signs.length, 0, "empty shelves have no sign");
 });
 
 test("stocking all faces covers all 12 faces and keeps every unit inside the store", () => {

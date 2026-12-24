@@ -37,7 +37,12 @@ npm run test:unit
 ## Stripe (test mode first)
 1. Dashboard → Developers → API keys: copy `sk_test_…` / `pk_test_…` into `.env.local`.
 2. Local webhooks: `stripe listen --forward-to localhost:3000/api/webhooks/stripe` → copy the `whsec_…` into `STRIPE_WEBHOOK_SECRET`.
-3. Production webhook endpoint `https://<domain>/api/webhooks/stripe`, events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` (cancels the unpaid order and frees its stock), `payment_intent.payment_failed` (declined attempts, shown on the admin order; the order stays open for a retry), `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed` (per-refund status for partial refunds and failures). The webhook re-checks every payment with the Stripe API (PaymentIntent + balance transaction for actual fees), so the secret key must be able to read PaymentIntents.
+3. Production webhook endpoint `https://<domain>/api/webhooks/stripe`. Select **all** of these events (a unit test keeps this list equal to `lib/payments/stripe.ts`):
+   - Orders: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` (methods that are paid later), `checkout.session.expired` (cancels the unpaid order and frees its stock), `payment_intent.payment_failed` (declined attempts; the order stays open for a retry).
+   - Refunds: `charge.refunded`, `charge.refund.updated`, `refund.created`, `refund.updated`, `refund.failed`.
+   - Disputes: `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`.
+   - Shop rentals: `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
+   The webhook re-checks every payment with the Stripe API (PaymentIntent + balance transaction for actual fees), so the secret key must be able to read PaymentIntents.
 4. Enable the payment methods you want for EU/US in the Stripe Dashboard (Checkout shows what's enabled).
 5. Live keys are refused by the code until the account is activated and `allowLive` is set deliberately.
 

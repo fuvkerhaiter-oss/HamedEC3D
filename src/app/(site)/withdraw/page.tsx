@@ -26,7 +26,7 @@ export default async function WithdrawPage({ searchParams }: { searchParams: Pro
   const ctx = authorised ? await loadWithdrawalContext(getSql(), id) : null;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-12">
+    <div className="mx-auto w-full max-w-3xl px-5 py-12">
       <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Withdraw from contract", path: "/withdraw" }]} className="mb-6" />
       <p className="eyebrow text-brand">Your right to change your mind</p>
       <h1 className="mt-2 font-display text-5xl leading-none">Withdraw from contract</h1>
@@ -86,6 +86,6 @@ export default async function WithdrawPage({ searchParams }: { searchParams: Pro
         <Link href="/pages/returns" className="underline">Returns &amp; Refunds policy</Link>) using the details on our{" "}
         <Link href="/contact" className="underline">contact page</Link>.
       </p>
-    </main>
+    </div>
   );
 }

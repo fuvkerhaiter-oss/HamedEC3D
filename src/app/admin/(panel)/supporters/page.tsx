@@ -15,7 +15,7 @@ export default async function SupportersPage() {
     <>
       <PageHeader
         title="Supporters wall"
-        description="The people who supported WEGO SHIIIP from the beginning. Their names and countries are shown on a scrolling 3D board next to the “Coming soon” wing in the 3D store."
+        description="The people who supported WEGO SHIIIP from the beginning. Their names and countries are shown on a scrolling 3D board in the entrance hall, just before the mall gate."
       />
       <Card>
         <SupportersEditor initial={wall} />

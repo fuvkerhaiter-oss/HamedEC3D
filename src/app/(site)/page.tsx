@@ -1,20 +1,36 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import brandLogo from "@/assets/hero/wego-shiiip-logo.webp";
-import { Footprints, PackageCheck, ShoppingCart, type LucideIcon } from "lucide-react";
-import doorsOpenBanner from "@/assets/home/doors-open-banner.webp";
-import storeFirstView from "@/assets/hero/store-first-view.webp";
-import { EnterStoreButton, StorePortal } from "@/features/home/StorePortal";
+import park from "@/assets/home/mall/park.webp";
+import claw from "@/assets/home/mall/claw.webp";
+import duck from "@/assets/home/mall/duck.webp";
+import { cash } from "@/features/club/format";
+import { BrandShop } from "@/features/home/BrandShop";
+import { MallWalk } from "@/features/home/MallWalk";
+import { PracticeWheel } from "@/features/home/PracticeWheel";
+import { EnterStoreButton } from "@/features/home/StorePortal";
+import { OrderingNotice } from "@/features/checkout/OrderingNotice";
+import { MarketPrice } from "@/features/rentals/MarketPrice";
+import { fmtDay } from "@/features/rentals/format";
+import { shopsFreeText } from "@/features/rentals/free-text";
+import { multiplayerEnabled } from "@/features/store3d/multiplayer/rooms";
+import { DEFAULT_PROGRAM, type ClubProgram } from "@/lib/club/program";
+import { loadProgram } from "@/lib/club/service";
+import { getSql, isDbConfigured } from "@/lib/db/client";
+import { logError } from "@/lib/log";
+import { loadPublicShops } from "@/lib/rentals/public";
+import { TRIAL_DAYS } from "@/lib/rentals/trial";
+import { LAUNCH_PROMO, promoActive, quotePlan, type RentalPlanId } from "@/lib/rentals/pricing";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
+import { PET_CATEGORIES } from "@/lib/catalog/pet-categories";
 import { getCatalog } from "@/lib/catalog/source";
 import { JsonLd } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
 import { categoryPath, isIndexable, organizationLd, siteUrl, websiteLd } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "WEGO SHIIIP · Online Store & Interactive 3D Supermarket" },
-  description: "Everyday finds for families and their pets. Shop the WEGO SHIIIP catalog in seconds, or walk our interactive 3D store in your browser. Prices in EUR and USD.",
+  title: { absolute: "WEGO SHIIIP · Online Pet Store · Happy Family, Happy Animals" },
+  description: "WEGO SHIIIP is an online pet store: products for dogs, cats and the families who love them. Shop the catalog, or walk our 3D store in your browser. Prices in EUR and USD.",
   alternates: { canonical: "/" },
 };
 
@@ -24,228 +40,225 @@ const SOCIAL = (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((s) =>
 // Hero copy is editable in Admin → Website Content (empty fields keep the defaults below).
 export const revalidate = 60;
 
-const FEATURES: { title: string; body: string; icon: LucideIcon; dark?: boolean }[] = [
-  { title: "Walk the aisles", icon: Footprints, dark: true, body: "Step into our 3D supermarket on a computer or phone and look at products on the shelf before you buy. Nothing to download." },
-  { title: "Real products", icon: PackageCheck, body: "Every item on the shelves is a real product with live stock, shipped to the EU and the United States." },
-  { title: "Shop your way", icon: ShoppingCart, body: "Walk the store or browse the catalog: same prices, same cart. Check out as a guest or with an account." },
-];
-
-const STEPS: { title: string; body: string; keys: string[]; touchBody: string; touchKeys: string[] }[] = [
-  { title: "Enter", body: "Click into the store and look around with your mouse.", keys: ["Click"], touchBody: "Tap the store picture to step inside. Turn your phone sideways for the best view.", touchKeys: ["Tap"] },
-  { title: "Explore", body: "Walk the aisles, aim at a product and press E to inspect it.", keys: ["W", "A", "S", "D", "E"], touchBody: "Use the joystick (bottom left) to walk and swipe anywhere else to look around.", touchKeys: ["Joystick", "Swipe"] },
-  { title: "Add & go", body: "Add to cart from the shelf, keep exploring, check out when ready.", keys: ["C"], touchBody: "Face a product and tap the hand button to inspect it, add it, then check out from the cart.", touchKeys: ["Hand", "Cart"] },
-];
-
 /** Facts the code guarantees (no review counts, sales numbers or delivery promises). */
 const TRUST = [
   { title: "Secure payment", body: "Card details go straight to Stripe, never to us." },
   { title: "Guest checkout", body: "No account needed to order." },
-  { title: "14-day withdrawal (EU)", body: "Cancel online from your order page." },
-  { title: "Clear prices", body: "EU prices include VAT. Shipping shown before you pay." },
+  { title: "14 days to change your mind", body: "EU orders can be withdrawn online, from the order page." },
+  { title: "Clear prices", body: "EU prices include VAT. Shipping is shown before you pay." },
 ];
 
-/** Brand logo: amber halo pulsing behind it + a glow hugging the letters (globals.css .vsw-logo). */
-const heroLogo = (
-  <>
-    <span aria-hidden className="vsw-logo-glow pointer-events-none absolute -inset-[12%] -z-10 rounded-full bg-[radial-gradient(closest-side,rgb(255_196_61/0.55),rgb(229_169_61/0.18)_55%,transparent)] blur-2xl" />
-    <Image
-      src={brandLogo}
-      alt=""
-      priority
-      sizes="(min-width: 1024px) 34rem, 90vw"
-      className="vsw-logo h-auto w-full"
-    />
-  </>
-);
+const RENTAL_POINTS = [
+  { title: "Your sign", body: "Brand name and logo in lights above the door." },
+  { title: "Your colours", body: "Front, door lights and screens, changed whenever you like." },
+  { title: "Your products", body: "On the shelves, each one linked to your own site." },
+  { title: "Our work", body: "We set it up with you. Nothing to install." },
+];
+
+async function clubProgram(): Promise<ClubProgram> {
+  if (!isDbConfigured()) return DEFAULT_PROGRAM;
+  try {
+    return await loadProgram(getSql());
+  } catch (e) {
+    logError("home page: club programme not loaded", e);
+    return DEFAULT_PROGRAM;
+  }
+}
+
+const FAQ = [
+  { q: "Do I need to download anything?", a: "No. The 3D store opens in the web browser you already have, on a computer or a phone." },
+  { q: "What if my device can't run the 3D store?", a: "Use the catalog. It has the same products at the same prices, and it shares the same cart." },
+  { q: "Where do you deliver?", a: "To the European Union, with prices in euros, and to the United States, with prices in US dollars. The delivery options and costs for your address are shown before you pay." },
+  { q: "Can I change my mind after ordering?", a: "Yes. If you are a consumer in the EU you have 14 days from delivery to withdraw, and you can do it online from your order page." },
+  { q: "How does the free shop trial work?", a: "Choose a free shop and a monthly or yearly plan. We check your card without charging it, and your shop is yours for 7 days. If you keep it, your card is charged when the trial ends. If not, cancel online before then and you pay nothing." },
+  { q: "Who can rent a shop?", a: "Businesses and sellers with their own brand. We check every brand before it appears in the store." },
+];
 
 export default async function HomePage() {
-  const [{ home, stockAllFaces, supporters }, { categories, products }] = await Promise.all([getStorefrontSettings(), getCatalog()]);
+  const [{ home, supporters }, { categories, products }, shops, club] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram()]);
+  const freeShops = shops.filter((s) => s.state === "available").length;
   const site = siteUrl();
-  const departments = categories
-    .map((c) => ({ c, items: products.filter((p) => p.categoryId === c.id && p.status === "published") }))
-    .filter((d) => d.items.length > 0);
+  const now = new Date();
   // Real products only on the homepage grid (never mock data presented as stock); in development the sample
   // catalog is shown, labelled by the product cards / catalog banner.
-  const featured = (products.some(isIndexable) ? products.filter(isIndexable) : products).filter((p) => p.variants.some((v) => v.stockQuantity > 0)).slice(0, 8);
+  const featured = (products.some(isIndexable) ? products.filter(isIndexable) : products).filter((p) => p.variants.some((v) => v.stockQuantity > 0)).slice(0, 6);
+  const few = featured.length > 0 && featured.length < 3;
+
+  // Departments with products come first and are links; the planned pet departments without products yet are shown
+  // as "Opening soon" (not links), so the page never sends anyone to an empty shelf.
+  const stocked = categories
+    .map((c) => ({ slug: c.slug, name: c.name, count: products.filter((p) => p.categoryId === c.id && p.status === "published").length }))
+    .filter((c) => c.count > 0);
+  const departments = [...stocked, ...PET_CATEGORIES.filter((c) => !stocked.some((s) => s.slug === c.slug)).map((c) => ({ slug: c.slug, name: c.name, count: 0 }))];
+
+  const price = (plan: RentalPlanId, field: "amount" | "perMonth" | "regularAmount") => ({ EUR: quotePlan(plan, "EUR", now)[field], USD: quotePlan(plan, "USD", now)[field] });
+
   return (
     <>
       <JsonLd data={[organizationLd(site, SOCIAL), websiteLd(site)]} />
-      {/* Hero. Phones: headline + "Shop products" first, then a compact 3D store card; the 3D scene loads only on tap
-          (StorePortal preloads it in the background on desktop only). Desktop: copy left, live store right. */}
-      <section className="vsw-hero-keep relative isolate flex flex-col overflow-hidden bg-ink text-cream lg:min-h-[78svh] lg:flex-row lg:items-center">
-        <div className="vsw-hero-photo relative z-0 order-2 aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9] lg:absolute lg:inset-y-0 lg:right-0 lg:order-none lg:aspect-auto lg:w-[62%]">
-          <StorePortal image={storeFirstView} catalog={{ categories, products, stockAllFaces, supporters }} />
-        </div>
-        <div aria-hidden className="vsw-grid-bg absolute inset-0 -z-20" />
 
-        {/* Copy column: its empty space lets clicks through to the store picture behind it (desktop). */}
-        <div className="pointer-events-none relative z-10 order-1 mx-auto flex w-full max-w-6xl flex-col items-start gap-4 px-5 pb-6 pt-6 sm:gap-6 sm:pb-10 lg:order-none lg:py-24 [&>*]:pointer-events-auto">
-          <div aria-hidden className="vsw-hero-in relative w-[min(100%,26rem)] max-lg:hidden">{heroLogo}</div>
-          <p className="vsw-hero-in flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.14em] text-amber [--d:120ms]">
-            <span aria-hidden className="h-px w-8 bg-amber" />
-            Happy Family, Happy Animals
-          </p>
-          <h1 className="vsw-hero-in max-w-xl font-display text-[2rem] leading-[1.05] text-cream sm:text-5xl [--d:240ms]">
-            {home.heroTitle || "Everyday finds for families and their pets."}
-          </h1>
-          <p className="vsw-hero-in max-w-lg text-base leading-relaxed text-cream/75 sm:text-lg [--d:360ms]">
-            {home.heroSubtitle || "Shop the catalog in seconds, or walk our 3D store right in your browser. Same products, same prices, same cart."}
-          </p>
-          <div className="vsw-hero-in grid w-full grid-cols-2 gap-3 [--d:480ms] sm:flex sm:w-auto">
-            <Link href={featured.length ? "#in-stock" : "/catalog"} className="btn-yellow min-h-12 whitespace-nowrap px-4 py-3.5 text-center text-[15px] sm:px-6 sm:text-base">
-              Shop products
-            </Link>
-            <EnterStoreButton className="inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-full border border-cream/35 px-4 py-3.5 text-center text-[15px] font-semibold sm:px-6 sm:text-base transition hover:border-cream/70 hover:bg-cream/10">
-              Enter the 3D store
-            </EnterStoreButton>
-          </div>
-        </div>
-      </section>
+      <MallWalk
+        title={home.heroTitle || "The pet store that opens into a mall."}
+        text={home.heroSubtitle || "Food, toys and beds for dogs and cats, on shelves you can walk along. Behind them, two glass-roofed avenues of shops. All in your browser, nothing to download."}
+        shopHref={featured.length ? "#in-stock" : "/catalog"}
+        freeText={shopsFreeText(freeShops, shops.length)}
+        company={multiplayerEnabled()}
+        shops={shops.map((s) => ({ id: s.id, label: s.label.replace("SHOP", "Shop"), where: s.where, size: `${s.widthM} by ${s.depthM} metres`, brand: s.state === "rented" ? s.brand : null, free: s.state === "available" }))}
+        catalog={{ categories, products, supporters, shops }}
+      />
 
-      {/* Trust row: only facts the shop's code guarantees. */}
-      <section aria-label="Why shop with us" className="border-b border-line bg-white">
-        <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-4 px-5 py-5 text-sm sm:py-6 lg:grid-cols-4">
-          {TRUST.map((t) => (
-            <li key={t.title} className="flex gap-2.5">
-              <span aria-hidden className="mt-1 h-2 w-2 shrink-0 rotate-45 bg-amber" />
-              <span><b className="block font-semibold text-ink">{t.title}</b><span className="text-ink-soft">{t.body}</span></span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {featured.length > 0 && (
-        <section id="in-stock" aria-labelledby="in-stock-title" className="scroll-mt-20 bg-cream">
-          <div className="mx-auto max-w-6xl px-5 pt-10 sm:pt-16">
-            <div className="flex items-end justify-between gap-4">
-              <h2 id="in-stock-title" className="font-display text-2xl sm:text-4xl">In stock now</h2>
-              <Link href="/catalog" className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline">See all →</Link>
-            </div>
-            <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-              {featured.map((p) => {
-                const cat = categories.find((c) => c.id === p.categoryId);
-                return <li key={p.id} className="flex"><div className="flex w-full flex-col [&>article]:flex-1"><ProductCard product={p} categoryName={cat?.name} /></div></li>;
-              })}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      {departments.length > 0 && (
-        <section aria-labelledby="shop-departments" className="bg-cream">
-          <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">Shop by department</p>
-                <h2 id="shop-departments" className="mt-3 font-display text-3xl leading-[1.05] sm:text-5xl">Two ways to shop, one cart.</h2>
-                <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">Browse the list or walk the aisles of our 3D store: same products, same prices, same cart. Prices in euro (VAT included) for the EU and in US dollars for the USA; delivery options and costs are shown at checkout for your country.</p>
-              </div>
-              <Link href="/catalog" className="btn-dark px-6 py-3">Shop all products</Link>
-            </div>
-            <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 lg:grid-cols-4">
-              {departments.map(({ c, items }) => (
-                <li key={c.id}>
-                  <Link href={categoryPath(c.slug)} className="group flex h-full flex-col rounded-2xl border-2 border-ink bg-white p-4 transition hover:-translate-y-1 hover:bg-amber sm:p-5">
-                    <span className="font-display text-xl sm:text-2xl">{c.name}</span>
-                    <span className="mt-1 text-sm text-ink-soft group-hover:text-ink">{items.length} product{items.length === 1 ? "" : "s"}</span>
-                    <span className="mt-4 line-clamp-2 text-sm text-ink-soft group-hover:text-ink">{items.slice(0, 3).map((p) => p.name).join(" · ")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      <section className="bg-white">
-        <div className="mx-auto max-w-6xl px-5 py-14 sm:py-24">
-          <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr] lg:items-end">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">Why WEGO SHIIIP</p>
-              <h2 className="mt-4 max-w-xl font-display text-3xl leading-[1.04] sm:text-5xl">
-                A real store you can <span className="vsw-mark">walk through</span>.
-              </h2>
-            </div>
-            <p className="max-w-md text-base leading-relaxed text-ink-soft sm:text-lg lg:justify-self-end">Built for the browser, stocked with real products. Wander the aisles or search the catalog: both lead to the same cart.</p>
-          </div>
-          {/* Feature cards, built in code (the old feature-*.webp artwork carried template text). */}
-          {/* Swipe row on phones: focusable so keyboard users can scroll it too (arrow keys). */}
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Why WEGO SHIIIP: features"
-            className="-mx-5 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:mx-0 sm:mt-14 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0"
+      {/* Brands: type a name, see it on a real shop of the mall. Prices are the ones the checkout charges. */}
+      <section id="brands" aria-labelledby="brands-title" className="relative scroll-mt-16 overflow-hidden bg-brand-deep text-white">
+        <div aria-hidden className="vsw-awning [--a:#fcfcf9] [--b:var(--color-amber)]" />
+        <div className="mx-auto max-w-[88rem] px-5 pb-16 pt-10 sm:px-8 sm:pb-24 lg:px-12 lg:pt-14">
+          <BrandShop
+            cta={freeShops ? "Start my free trial" : "See the shops"}
+            intro={
+              <>
+                <h2 id="brands-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">
+                  <span className="block">Put your name on the door.</span> <span className="block text-amber">{TRIAL_DAYS} days free.</span>
+                </h2>
+                <p className="mt-5 max-w-md text-pretty text-lg leading-relaxed text-white/85">An ad gets scrolled past. A shop gets walked into. Rent one of the {shops.length} in our mall and give people a door.</p>
+              </>
+            }
           >
-            {FEATURES.map((f) => (
-              <article
-                key={f.title}
-                className={`flex w-[78%] shrink-0 snap-center flex-col rounded-[1.75rem] p-7 ring-[3px] ring-amber shadow-[0_14px_28px_-12px_rgb(17_21_19/0.25)] transition duration-300 hover:-translate-y-1 sm:w-auto sm:p-8 ${f.dark ? "bg-brand text-white" : "bg-white text-ink"}`}
-              >
-                <span
-                  aria-hidden
-                  className={`grid h-14 w-14 place-items-center rounded-full shadow-[inset_0_-3px_0_rgb(0_0_0/0.12)] ${f.dark ? "bg-amber text-ink" : "bg-white text-ink ring-[3px] ring-amber"}`}
-                >
-                  <f.icon className="h-6 w-6" strokeWidth={2} />
-                </span>
-                <h3 className="mt-7 font-display text-2xl leading-tight sm:text-[1.75rem]">{f.title}</h3>
-                <p className={`mt-3 text-[15px] leading-relaxed ${f.dark ? "text-white/80" : "text-ink-soft"}`}>{f.body}</p>
-              </article>
+            <dl className="mt-8 grid grid-cols-3 divide-x divide-white/25 border-y border-white/25 py-4">
+              <div className="pr-3"><dt className="text-sm text-white/75">Today</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={{ EUR: 0, USD: 0 }} /></dd></div>
+              <div className="px-3 sm:px-4"><dt className="text-sm text-white/75">After {TRIAL_DAYS} days</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={price("monthly", "amount")} /><span className="block font-sans text-sm font-medium tracking-normal">a month</span></dd></div>
+              <div className="pl-3 sm:pl-4"><dt className="text-sm text-white/75">Or</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={price("yearly", "amount")} /><span className="block font-sans text-sm font-medium tracking-normal">a year</span></dd></div>
+            </dl>
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/80">
+              Your card is checked today and charged when the {TRIAL_DAYS} days end, then every month or year until you cancel. Cancel online before that and you pay nothing.
+              {promoActive(now) && <> Introductory price for bookings made by {fmtDay(LAUNCH_PROMO.endsAt)}; later bookings cost <MarketPrice amounts={price("monthly", "regularAmount")} /> a month.</>}
+            </p>
+          </BrandShop>
+
+          <ul className="mt-14 grid gap-x-8 gap-y-6 border-t-[3px] border-amber pt-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
+            {RENTAL_POINTS.map((t) => (
+              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-white/80">{t.body}</p></li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section className="bg-ink py-14 text-white sm:py-24">
-        <div className="mx-auto max-w-6xl px-5">
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber">How it works</p>
-              <h2 className="mt-4 font-display text-3xl sm:text-5xl">Shopping in three steps.</h2>
-            </div>
-            <Link href="/store" className="group inline-flex items-center gap-2 text-sm font-semibold text-white/80 transition hover:text-amber">
-              Try it now <span aria-hidden className="transition group-hover:translate-x-1">→</span>
-            </Link>
-          </div>
-          <ol className="mt-10 grid gap-8 sm:mt-14 sm:grid-cols-3">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex flex-col border-t-2 border-white/15 pt-6 transition-colors hover:border-amber">
-                <span className="font-display text-4xl leading-none text-amber sm:text-5xl">{i + 1}</span>
-                <h3 className="mt-4 font-display text-2xl sm:mt-6">{s.title}</h3>
-                {/* Phones/tablets get touch instructions instead of keyboard keys. */}
-                <p className="mt-2 leading-relaxed text-white/70 pointer-coarse:hidden">{s.body}</p>
-                <p className="mt-2 hidden leading-relaxed text-white/70 pointer-coarse:block">{s.touchBody}</p>
-                {[{ keys: s.keys, cls: "flex pointer-coarse:hidden" }, { keys: s.touchKeys, cls: "hidden pointer-coarse:flex" }].map(({ keys, cls }) => (
-                <div key={cls} className={`mt-auto flex-wrap gap-1.5 pt-5 sm:pt-6 ${cls}`}>
-                  {keys.map((k) => (
-                    <kbd key={k} className="min-w-8 rounded-md border border-white/25 border-b-[3px] bg-white/5 px-2 py-1 text-center font-mono text-xs text-white">
-                      {k}
-                    </kbd>
-                  ))}
+      {/* Products beside the department board, like the board at the entrance of a real store. */}
+      <section id="in-stock" aria-labelledby="in-stock-title" className="scroll-mt-20 bg-cream">
+        <div className="mx-auto max-w-[88rem] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+          <div className={`grid gap-x-12 gap-y-16 ${few ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_25rem]"}`}>
+            {featured.length > 0 && (
+              <div>
+                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+                  <h2 id="in-stock-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">On the shelves now</h2>
+                  <Link href="/catalog" className="pb-1 text-lg font-bold underline decoration-amber decoration-[3px] underline-offset-[6px] hover:decoration-ink">See everything</Link>
                 </div>
-                ))}
-              </li>
+                <OrderingNotice className="mt-6 !bg-amber/30 sm:px-6 sm:py-5 sm:text-base" />
+                <ul className={`mt-8 grid grid-cols-2 gap-3 sm:gap-4 ${few ? "" : "md:grid-cols-3"}`}>
+                  {featured.map((p) => (
+                    <li key={p.id} className="flex"><div className="flex w-full flex-col [&>article]:flex-1"><ProductCard product={p} categoryName={categories.find((c) => c.id === p.categoryId)?.name} /></div></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className={`relative self-start ${featured.length ? "" : "lg:col-span-2"}`}>
+              <Image src={duck} alt="" sizes="150px" className="absolute -top-[4.9rem] right-8 w-24 sm:-top-[6.4rem] sm:w-32" />
+              <div className="relative rounded-xl border-4 border-[#d8a850] bg-brand px-5 pb-3 pt-6 text-white shadow-lift sm:px-7">
+                {featured.length ? <h3 className="font-display text-3xl">Departments</h3> : <h2 id="in-stock-title" className="font-display text-4xl sm:text-5xl">Departments</h2>}
+                <ol className="mt-4 divide-y divide-white/20">
+                  {departments.map((d, i) => {
+                    const row = (
+                      <>
+                        <span aria-hidden className={`w-9 shrink-0 font-display text-xl font-extrabold ${d.count ? "text-amber" : "text-white/50"}`}>{i + 1}</span>
+                        <span className={`flex-1 text-lg font-bold ${d.count ? "" : "text-white/75"}`}>{d.name}</span>
+                        <span className={`text-sm ${d.count ? "font-semibold text-amber" : "text-white/70"}`}>{d.count ? `${d.count} product${d.count === 1 ? "" : "s"}` : "Opening soon"}</span>
+                      </>
+                    );
+                    const cls = "-mx-2 flex min-h-13 items-center rounded-md px-2 py-2";
+                    return <li key={d.slug}>{d.count ? <Link href={categoryPath(d.slug)} className={`${cls} transition hover:bg-white/15`}>{row}</Link> : <div className={cls}>{row}</div>}</li>;
+                  })}
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          {/* Only facts the shop's code guarantees. */}
+          <ul aria-label="Why shop with us" className="mt-16 grid gap-x-8 gap-y-6 border-t-[3px] border-ink pt-6 min-[480px]:grid-cols-2 lg:grid-cols-4">
+            {TRUST.map((t) => (
+              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-ink-soft">{t.body}</p></li>
             ))}
-          </ol>
+          </ul>
         </div>
       </section>
 
-      <section className="bg-white">
-        <div className="mx-auto max-w-6xl px-5 py-14 sm:py-24">
-          {/* 3D "Doors are open" banner (src/assets/home/doors-open-banner.webp). Its buttons are part of the artwork;
-              real links sit exactly over them (positions in % of the image, measured from the file). */}
-          <div className="relative transition duration-300 hover:-translate-y-1">
-            <h2 className="sr-only">Doors are open. Your next shop is a walk away.</h2>
-            <Image
-              src={doorsOpenBanner}
-              alt=""
-              sizes="(min-width: 1152px) 1104px, 96vw"
-              className="h-auto w-full drop-shadow-[0_18px_28px_rgb(17_21_19/0.18)]"
-            />
-            <Link href="/store" aria-label="Enter the store" className="absolute rounded-full outline-none transition hover:bg-white/10 hover:shadow-[0_0_0_3px_rgb(17_21_19/0.25)] focus-visible:shadow-[0_0_0_3px_#111513] active:scale-[0.98] left-[56.2%] top-[53.1%] h-[21.6%] w-[19.1%] max-sm:top-[44%] max-sm:h-[40%]" />
-            <Link href="/catalog" aria-label="Browse the catalog" className="absolute rounded-full outline-none transition hover:bg-white/10 hover:shadow-[0_0_0_3px_rgb(17_21_19/0.25)] focus-visible:shadow-[0_0_0_3px_#111513] active:scale-[0.98] left-[76.4%] top-[52.9%] h-[22%] w-[18.5%] max-sm:top-[44%] max-sm:h-[40%]" />
+      {/* Rewards club: numbers are the programme's own (Admin → Rewards club). */}
+      {club.enabled && (
+        <section aria-labelledby="club-title" className="prize-booth relative overflow-hidden text-white">
+          <div className="mx-auto grid max-w-[88rem] items-center gap-x-14 gap-y-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.05fr_1fr] lg:px-12">
+            <div className="relative mx-auto w-full max-w-xl lg:-ml-10 lg:max-w-none">
+              <PracticeWheel max={club.spinMax} />
+            </div>
+            <div>
+              <h2 id="club-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">Spin the wheel. Keep the points.</h2>
+              <p className="mt-5 max-w-lg text-pretty text-lg leading-relaxed text-white/90">
+                The rewards club is free. You start with {club.welcomePoints} points, get {club.pointsPerUnit} for every euro or dollar you spend, and one spin of the real wheel a day. Then trade them in:
+              </p>
+              <ul className="mt-7 grid gap-3">
+                {club.rewards.map((r) => (
+                  <li key={r.id} className="prize-ticket flex items-stretch bg-[#fff6dd] text-ink">
+                    <span className="flex w-32 shrink-0 flex-col justify-center border-r-2 border-dashed border-ink/30 py-3.5 pl-7 sm:w-40"><b className="font-display text-3xl leading-none sm:text-4xl">{r.points.toLocaleString("en")}</b><span className="text-sm font-semibold">points</span></span>
+                    <span className="flex flex-1 flex-col justify-center py-3.5 pl-5 pr-7"><b className="font-display text-2xl leading-tight sm:text-3xl">{cash(r.amount, "EUR")} off</b><span className="text-sm font-medium">an order from {cash(r.minOrder, "EUR")}</span></span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+                <Link href="/club" className="btn-yellow min-h-14 px-7 text-lg">Join the club</Link>
+                <Link href="/store?at=wheel" className="font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]">Find the wheel in 3D</Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="faq-title" className="relative bg-white">
+        <div className="mx-auto grid max-w-[88rem] gap-x-16 gap-y-8 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1fr_1.5fr] lg:px-12">
+          <div className="relative">
+            <h2 id="faq-title" className="text-balance font-display text-[clamp(2.4rem,4vw,4.25rem)] font-extrabold leading-[0.92] tracking-[-0.045em]">Before you walk in</h2>
+            <p className="mt-4 max-w-sm text-ink-soft">Not in the list? <Link href="/contact" className="font-semibold text-ink underline underline-offset-4">Write to us</Link>.</p>
+            <Image src={claw} alt="" sizes="300px" className="mt-8 hidden w-60 lg:block" />
+          </div>
+          <div className="divide-y divide-line self-start border-y border-line">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group">
+                <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-bold sm:text-xl [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span aria-hidden className="text-3xl font-light leading-none transition group-open:rotate-45">+</span>
+                </summary>
+                <p className="max-w-xl pb-6 leading-relaxed text-ink-soft">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="doors-title" className="relative isolate flex min-h-[38rem] items-end overflow-hidden bg-brand text-white sm:min-h-[46rem]">
+        <Image src={park} alt="The pet park at the end of the mall: a lawn with an agility course, trees and a glass roof" fill sizes="100vw" className="-z-10 object-cover object-[50%_60%]" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-[#06140d] via-[#06140d]/70 via-35% to-transparent to-75%" />
+        <div className="mx-auto w-full max-w-[88rem] px-5 pb-12 sm:px-8 sm:pb-16 lg:px-12">
+          <h2 id="doors-title" className="max-w-[12ch] text-balance font-display text-[clamp(3rem,8vw,8.5rem)] font-extrabold leading-[0.86] tracking-[-0.045em]">The doors are open.</h2>
+          <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-5">
+            <div className="flex flex-wrap gap-3">
+              <EnterStoreButton className="btn-yellow min-h-14 px-7 text-lg">Enter the store</EnterStoreButton>
+              <Link href="/catalog" className="inline-flex min-h-14 items-center rounded-full px-7 text-lg font-semibold ring-2 ring-white transition hover:bg-white hover:text-ink">Browse the catalog</Link>
+            </div>
+            <p className="max-w-sm font-medium text-white/90 pointer-coarse:hidden"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> to walk, mouse to look, <Key>E</Key> to pick things up, <Key>N</Key> for the map.</p>
+            <p className="hidden max-w-sm font-medium text-white/90 pointer-coarse:block">Turn your phone sideways: joystick to walk, swipe to look, tap the hand to pick things up.</p>
           </div>
         </div>
       </section>
     </>
   );
+}
+
+function Key({ children }: { children: string }) {
+  return <kbd className="mr-1 inline-block min-w-7 rounded border border-white/50 border-b-[3px] px-1.5 text-center font-mono text-sm">{children}</kbd>;
 }

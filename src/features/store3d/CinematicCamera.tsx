@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { STORE_CONFIG } from "./env/supermarket";
+import { STORE_CONFIG } from "./env/hall";
 import { prefersReducedMotion } from "./input/device";
 import { useStoreUi } from "./ui-store";
 

@@ -7,7 +7,7 @@ import {
   deleteProducts, exportProductsCsv, importProductsCsv, publishProblems, saveProduct, savePlacement, saveVariant, setProductStatus,
 } from "../../src/lib/admin/services/products";
 import { buildStoreLayout } from "../../src/features/store3d/layout";
-import { SUPERMARKET } from "../../src/features/store3d/env/supermarket";
+import { STORE_ENV } from "../../src/features/store3d/env/hall";
 import { IT_ADDRESS, makeAdmin, setupCommerce, startTestDb, type TestDb } from "./helpers";
 
 let t: TestDb;
@@ -56,14 +56,14 @@ test("a product created in the admin appears in the storefront catalog only once
   assert.deepEqual((await loadCatalogSql(t.sql, "", [])).products, []);
   assert.ok(cat2.categories.some((c) => c.name === "Pet Food"));
 
-  // 3D shelf mapping: pin to a face outside the benchmark aisle → that face is stocked with it.
-  await savePlacement(t.sql, admin, id, { faceId: "R3N", priority: 10, hiddenInStore: false });
+  // 3D shelf mapping: pin to a shelf outside the listed ones → that shelf is stocked with it.
+  await savePlacement(t.sql, admin, id, { faceId: "W4", priority: 10, hiddenInStore: false });
   const cat3 = await loadCatalogSql(t.sql, "");
-  const layout = buildStoreLayout(cat3.categories, cat3.products, SUPERMARKET, ["L1N", "L2S"]);
-  assert.ok(layout.stockedFaces.includes("R3N"));
-  assert.ok(layout.priceTags.some((tag) => tag.productId === id && tag.faceId === "R3N"));
+  const layout = buildStoreLayout(cat3.categories, cat3.products, STORE_ENV, ["W1", "W2"]);
+  assert.ok(layout.stockedFaces.includes("W4"));
+  assert.ok(layout.priceTags.some((tag) => tag.productId === id && tag.faceId === "W4"));
   await savePlacement(t.sql, admin, id, { faceId: null, priority: 0, hiddenInStore: true });
-  const hidden = buildStoreLayout(cat3.categories, (await loadCatalogSql(t.sql, "")).products, SUPERMARKET, ["L1N", "L2S"]);
+  const hidden = buildStoreLayout(cat3.categories, (await loadCatalogSql(t.sql, "")).products, STORE_ENV, ["W1", "W2"]);
   assert.ok(!hidden.priceTags.some((tag) => tag.productId === id), "hidden products are not shelved");
   assert.ok(!hidden.unplaced.includes(id));
 
@@ -104,6 +104,7 @@ test("CSV import validates everything first and writes nothing on error", async 
   const good = "product_slug,product_name,category_slug,status,variant_sku,variant_name,price_eur,price_usd,stock\nnew-a,New A,pantry,published,NEW-A-1,1 pc,3.50,3.99,5\n";
   const dry = await importProductsCsv(t.sql, admin, good, true);
   assert.deepEqual([dry.created, dry.errors.length], [1, 0]);
+  assert.deepEqual(dry.preview, [{ row: 2, slug: "new-a", sku: "NEW-A-1", action: "create" }], "dry run previews each row");
   assert.equal((await t.sql`select 1 from public.products where slug = 'new-a'`).length, 0, "dry run writes nothing");
   const real = await importProductsCsv(t.sql, admin, good, false);
   assert.equal(real.created, 1);
