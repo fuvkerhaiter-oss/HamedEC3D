@@ -5,7 +5,7 @@
  * Number keys work without opening it. Dances that aren't open yet show what they need.
  */
 import { Lock, Music4 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useClub } from "@/features/club/club-store";
 import { isOpen, pointsFor, type DanceId } from "@/lib/club/wardrobe";
 import { emoteDef, EMOTES } from "./emotes";
@@ -13,6 +13,9 @@ import { triggerEmote, useNet } from "./net";
 import { useStoreUi } from "../ui-store";
 import { Shot } from "../wardrobe/Shot";
 import { startDance, useEarned, useProgram } from "../wardrobe/wearing";
+
+/** Someone who presses "stop" just as the dance ends by itself wants to stop, not to open the dances. */
+const AFTER_DANCE_MS = 400;
 
 export function EmoteWheel() {
   const [open, setOpen] = useState(false);
@@ -25,11 +28,38 @@ export function EmoteWheel() {
   const earned = useEarned();
   const program = useProgram();
   const row = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const now = useRef({ open, pick });
   useEffect(() => {
     now.current = { open, pick };
     if (open) row.current?.children[pick]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [open, pick]);
+
+  // From when on a press means "open the dances": a moment after the button has been seen to say so.
+  const opensFrom = useRef(0);
+  useEffect(() => {
+    if (dancing) return;
+    opensFrom.current = Infinity;
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame((t) => (opensFrom.current = t + AFTER_DANCE_MS));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [dancing]);
+  const press = useCallback((at: number) => {
+    if (useNet.getState().myEmote) triggerEmote(null);
+    else if (now.current.open) setOpen(false);
+    else if (at >= opensFrom.current) setOpen(true);
+  }, []);
+
+  // Phones: the row lies over the cart button, so a tap beside it puts it away.
+  useEffect(() => {
+    if (!open || !touch) return;
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", away, { capture: true });
+    return () => window.removeEventListener("pointerdown", away, { capture: true });
+  }, [open, touch]);
 
   const start = (id: DanceId) => {
     if (startDance(id)) setOpen(false);
@@ -46,8 +76,7 @@ export function EmoteWheel() {
       if (by) {
         if (startDance(by.id)) setOpen(false);
       } else if (e.code === "KeyG") {
-        if (useNet.getState().myEmote) triggerEmote(null);
-        else setOpen(!n.open);
+        press(e.timeStamp);
       } else if (n.open && (e.code === "KeyE" || e.code === "Enter")) {
         e.stopImmediatePropagation(); // E means this dance, not the thing in front of the shopper
         e.preventDefault();
@@ -63,13 +92,13 @@ export function EmoteWheel() {
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("wheel", onWheel);
     };
-  }, []);
+  }, [press]);
   const member = useClub((s) => !!s.data?.status);
 
   // Only while walking: the entrance and pause menus have their own buttons in this place.
   if (stage !== "play" || !walking) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center gap-2.5 px-3" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}>
+    <div ref={root} className="pointer-events-none fixed inset-x-0 z-30 flex flex-col items-center gap-2.5 px-3" style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}>
       {open && (
         <div className="pointer-events-auto max-w-full rounded-3xl bg-[#0a2419]/90 p-3 text-white shadow-2xl ring-1 ring-[#caa04c]/60 backdrop-blur-md">
           <p className="px-1 pb-2 text-xs text-white/80">
@@ -100,7 +129,7 @@ export function EmoteWheel() {
       )}
       <button
         type="button"
-        onClick={() => (dancing ? triggerEmote(null) : setOpen((v) => !v))}
+        onClick={(e) => press(e.timeStamp)}
         aria-expanded={open}
         // On a computer it stands in the corner: the middle belongs to the trolley and what is in it.
         className={`pointer-events-auto flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg ring-1 backdrop-blur transition ${touch ? "" : "self-end"} ${dancing || open ? "bg-amber text-ink ring-white/70" : "bg-ink/75 text-cream ring-cream/20 hover:bg-ink"}`}
