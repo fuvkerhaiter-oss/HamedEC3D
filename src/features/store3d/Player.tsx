@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
+import { CAMERA_WAY, openWay, rollAway, SHOW, stepForward } from "./avatar/dance-spot";
 import { groundHeightAt, step, type Motion, type Rect, type ShopperShape } from "./collision";
 import type { ControlName } from "./controls";
 import { MALL_FLOOR_Y } from "./env/mall";
@@ -47,17 +48,6 @@ function nearRects(all: readonly Rect[], x: number, z: number, out: Rect[]) {
   for (const r of all) if (r.minX < x + NEAR && r.maxX > x - NEAR && r.minZ < z + NEAR && r.maxZ > z - NEAR) out.push(r);
 }
 
-/** Dancing: the camera backs out of the shopper's head until it sees all of them. */
-const SHOW = { far: 2.55, near: 1.1, height: 1.02, rest: 0.22, speed: 5, away: 0.8 };
-/** How far (m) something of radius r gets from (x, z) in a direction before it touches something. */
-function openWay(rects: readonly Rect[], x: number, z: number, dx: number, dz: number, most: number, r: number): number {
-  for (let d = 0.2; d < most; d += 0.12) {
-    const [px, pz] = [x + dx * d, z + dz * d];
-    for (const b of rects) if ((b.maxY ?? 9) > 0.5 && px > b.minX - r && px < b.maxX + r && pz > b.minZ - r && pz < b.maxZ + r) return Math.max(0, d - 0.12);
-  }
-  return most;
-}
-
 /**
  * First-person shopper pushing a trolley. The body yaw (and the trolley, a child of the body) smoothly
  * follows the look direction; movement is relative to the camera. Collision with walls and fixtures
@@ -67,7 +57,7 @@ function openWay(rects: readonly Rect[], x: number, z: number, dx: number, dz: n
 export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec3; spawnYaw?: number; obstacles: readonly Rect[]; trolley?: ReactNode }) {
   const body = useRef<THREE.Group>(null);
   const cart = useRef<THREE.Group>(null);
-  const show = useRef({ on: false, k: 0, far: SHOW.far, away: 0 });
+  const show = useRef<{ on: boolean; k: number; far: number; away: number; lead: number; x: number; z: number }>({ on: false, k: 0, far: SHOW.far, away: 0, lead: 0, x: 0, z: 0 });
   const yaw = useRef(spawnYaw);
   const motion = useRef<Motion>({ x: spawn[0], z: spawn[2], vx: 0, vz: 0 });
   const vertical = useRef({ y: 0, vy: 0 });
@@ -109,7 +99,12 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
     const fromYaw = yaw.current;
     const sh = show.current;
     const dancing = useNet.getState().myEmote !== null;
-    if (dancing && !sh.on) self.face = Math.atan2(forward.x, forward.z); // turns round to the camera
+    if (dancing && !sh.on) {
+      self.face = Math.atan2(forward.x, forward.z); // turns round to the camera
+      sh.lead = stepForward(near.current.rects, motion.current.x, motion.current.z, forward.x, forward.z);
+      sh.x = forward.x * sh.lead;
+      sh.z = forward.z * sh.lead;
+    }
     sh.on = dancing;
     if (hasHeading && !dancing) {
       const target = Math.atan2(-forward.x, -forward.z);
@@ -181,17 +176,19 @@ export function Player({ spawn, spawnYaw = 0, obstacles, trolley }: { spawn: Vec
     // The dance view: from the shopper's eyes backwards along the line of sight, as far as there is room.
     sh.k += ((dancing ? 1 : 0) - sh.k) * (1 - Math.exp(-SHOW.speed * dt));
     if (!dancing && sh.k < 0.004) sh.k = 0;
-    sh.away += ((dancing ? openWay(n.rects, m.x, m.z, -Math.sin(yaw.current), -Math.cos(yaw.current), 1.5 + SHOW.away, 0.3) - 1.5 : 0) - sh.away) * (1 - Math.exp(-6 * dt));
+    sh.away += ((dancing ? rollAway(n.rects, m.x, m.z, -Math.sin(yaw.current), -Math.cos(yaw.current), sh.lead) : 0) - sh.away) * (1 - Math.exp(-6 * dt));
     // Seen from outside, its wheels stand on the floor one sees.
     if (cart.current) cart.current.position.set(0, MALL_FLOOR_Y * sh.k, -Math.max(0, sh.away));
     self.shown = sh.k;
+    self.danceX = m.x + sh.x;
+    self.danceZ = m.z + sh.z;
     if (sh.k > 0) {
-      const room = openWay(n.rects, m.x, m.z, -forward.x, -forward.z, SHOW.far, 0.16);
+      const room = openWay(n.rects, self.danceX, self.danceZ, -forward.x, -forward.z, SHOW.far, CAMERA_WAY);
       sh.far += (Math.max(SHOW.near, room) - sh.far) * (1 - Math.exp(-8 * dt));
       camera.getWorldDirection(sight).multiplyScalar(-sh.far);
-      sight.x += m.x;
+      sight.x += self.danceX;
       sight.y = Math.max(v.y + SHOW.rest, v.y + SHOW.height + sight.y);
-      sight.z += m.z;
+      sight.z += self.danceZ;
       camera.position.lerp(sight, sh.k * sh.k * (3 - 2 * sh.k));
     }
   });
