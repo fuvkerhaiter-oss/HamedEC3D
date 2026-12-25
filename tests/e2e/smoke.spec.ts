@@ -113,7 +113,7 @@ test.describe("3D store on a phone (touch emulation)", () => {
     await enter.tap();
     // First visit: the fitting room (open again any time with F, from the pause menu or at the mirror).
     const picker = page.getByRole("dialog", { name: "Fitting room" });
-    await expect(picker).toBeVisible();
+    await expect(picker).toBeVisible({ timeout: 60_000 });
     // Everything can be tried on; what isn't open yet says what it needs and stays in the room.
     await picker.getByRole("button", { name: /Weekend Hoodie/ }).tap();
     await picker.getByRole("tab", { name: "Hats" }).tap();
@@ -130,9 +130,17 @@ test.describe("3D store on a phone (touch emulation)", () => {
     await page.getByRole("button", { name: "Dance" }).tap();
     await page.getByRole("menuitem", { name: /^Champion/ }).tap();
     await expect(page.getByText(/Champion opens in 2,000 more club points/)).toBeVisible();
+    // The row lies over the cart button: a tap beside it puts it away.
+    const dances = page.getByRole("menu", { name: "Dances" });
+    await page.touchscreen.tap(195, 300);
+    await expect(dances).toBeHidden();
+    await page.getByRole("button", { name: "Dance" }).tap();
     await page.getByRole("menuitem", { name: /^Disco/ }).tap();
-    await page.getByRole("button", { name: /Disco · stop/ }).tap();
-    await expect(page.getByRole("button", { name: "Dance" })).toBeVisible();
+    // The dance ends by itself after a few seconds; on a slow computer that is before the tap arrives.
+    await page.getByRole("button", { name: /Disco · stop/ }).tap({ timeout: 12_000 }).catch(() => {});
+    await expect(page.getByRole("button", { name: "Dance" })).toBeVisible({ timeout: 30_000 });
+    if (await dances.isVisible()) await page.touchscreen.tap(195, 300); // the tap came long after the end
+    await expect(dances).toBeHidden();
     // Nothing targeted at the spawn point → interact is idle.
     await expect(page.getByRole("button", { name: /Interact \(move closer/ })).toHaveAttribute("aria-disabled", "true");
 

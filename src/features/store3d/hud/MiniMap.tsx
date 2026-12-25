@@ -305,11 +305,11 @@ export function MiniMap({ signs, shops }: { signs: Sign[]; shops?: PublicShop[] 
   const dest = useRoute((s) => s.dest);
   const left = useRoute((s) => s.left);
   const clear = useRoute((s) => s.clear);
-  const [vw, setVw] = useState(1280);
+  const [[vw, vh], setWindow] = useState([1280, 800]);
   const [zone, setZone] = useState("Entrance hall");
 
   useEffect(() => {
-    const onResize = () => setVw(window.innerWidth);
+    const onResize = () => setWindow([window.innerWidth, window.innerHeight]);
     onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -338,7 +338,7 @@ export function MiniMap({ signs, shops }: { signs: Sign[]; shops?: PublicShop[] 
   }, [openMap]);
 
   if (!(locked || inspect) || overlayOpen) return null;
-  const size = Math.round(Math.min(touchMode ? 140 : 236, vw * (touchMode ? 0.3 : 0.24)));
+  const size = Math.round(touchMode ? Math.max(92, Math.min(140, vw * 0.3, vh * 0.26)) : Math.max(132, Math.min(220, vw * 0.2, vh * 0.235)));
 
   return (
     <div

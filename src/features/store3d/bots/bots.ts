@@ -315,7 +315,7 @@ export function buildBotWorld(env: EnvLayout, rects: readonly Rect[], seed: [num
     { x: STAGE.x, z: STAGE.z, r: STAGE.r },
     { x: CLAW.x, z: CLAW.z, r: CLAW.half },
     { x: DUCKY.x, z: DUCKY.z, r: DUCKY.radius },
-    { ...CHAMPIONS.at(0, 0.7), r: 1.6 },
+    { ...CHAMPIONS.at(0, 1.1), r: 1.5 },
   ]) {
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;

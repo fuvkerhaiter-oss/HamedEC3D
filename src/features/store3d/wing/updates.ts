@@ -14,7 +14,7 @@ export const PHOTOS: UpdateItem = { title: "Every photo in store", text: "Aim at
 /** Main screen, two columns. */
 export const UPDATES: { fresh: UpdateItem[]; more: UpdateItem[] } = {
   fresh: [
-    { title: "The mall", text: "40 shops on two avenues, a fountain and a pet park." },
+    { title: "The mall", text: "40 shops, a fountain and a pet park." },
     { title: "Mall map", text: "Pin any shop and follow the way on the floor." },
     { title: "Customer accounts", text: "Your orders and addresses in one place." },
     PHOTOS,

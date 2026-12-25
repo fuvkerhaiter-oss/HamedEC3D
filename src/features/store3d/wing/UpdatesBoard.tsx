@@ -149,7 +149,7 @@ export function UpdatesBoard({ center, products3d }: { center: [number, number, 
         {(["fresh", "more"] as const).map((kind, c) => (
           <group key={kind}>
             <group position={[COL_X[c]!, TOP, 0]}>
-              <Pill x={-W / 4 + 0.38} label={kind === "fresh" ? "JUST LANDED" : "ALSO HERE"} color={kind === "fresh" ? MINT : AMBER} />
+              <Pill x={-W / 4 + 0.65} label={kind === "fresh" ? "JUST LANDED" : "ALSO HERE"} color={kind === "fresh" ? MINT : AMBER} />
             </group>
             {UPDATES[kind].map((item, i) => (
               <group key={item.title} position={[COL_X[c]!, TOP - 0.36 - i * ROW_H, 0]}>

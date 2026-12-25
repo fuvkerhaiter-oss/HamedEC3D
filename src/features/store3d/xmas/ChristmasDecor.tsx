@@ -499,7 +499,14 @@ function Snowfall({ env, count }: { env: EnvLayout; count: number }) {
     return { geometry: g, drift };
   }, [count, min, max, top]);
   const material = useMemo(
-    () => new THREE.PointsMaterial({ size: 0.05, map: snowSprite(), transparent: true, depthWrite: false, opacity: 0.9, sizeAttenuation: true }),
+    () => {
+      const m = new THREE.PointsMaterial({ size: 0.034, map: snowSprite(), transparent: true, depthWrite: false, opacity: 0.8, sizeAttenuation: true });
+      // None closer than an arm's length or two: they would be white blots over what one is looking at.
+      m.onBeforeCompile = (s) => {
+        s.vertexShader = s.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\ngl_PointSize *= smoothstep(2.6, 5.0, -mvPosition.z);");
+      };
+      return m;
+    },
     [],
   );
   useFrame(({ clock }, dt) => {

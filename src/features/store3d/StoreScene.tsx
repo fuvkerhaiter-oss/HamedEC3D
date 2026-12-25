@@ -61,6 +61,10 @@ export function StoreScene({ env, layout, catalog, lowPower = false, inMall = fa
   const previewOnly = useStoreUi((s) => s.stage === "preview");
   const storeRef = useRef<THREE.Group>(null);
   const [doorsOpen, setDoorsOpen] = useState(false);
+  // Building the avenues keeps a phone busy for seconds: not in the moment the fitting room is opening.
+  const wait = useStoreUi((s) => s.avatarPickerOpen && !s.fittingReady);
+  const [building, setBuilding] = useState(false);
+  if (doorsOpen && !wait && !building) setBuilding(true);
   useEffect(() => {
     if (!ready || previewOnly) return;
     const id = window.setTimeout(() => setDoorsOpen(true), AFTER_DOORS_MS);
@@ -72,7 +76,7 @@ export function StoreScene({ env, layout, catalog, lowPower = false, inMall = fa
   return (
     <>
       <Lighting lowPower={lowPower} />
-      <Mall shops={catalog.shops} lowPower={lowPower} storeRef={storeRef} kit={kit} pictures={pictures} build={inMall ? hallReady : doorsOpen} />
+      <Mall shops={catalog.shops} lowPower={lowPower} storeRef={storeRef} kit={kit} pictures={pictures} build={inMall ? hallReady : building} />
       <group ref={storeRef}>
       <Hall mats={kit.mats} pictures={pictures} lowPower={lowPower} supporters={catalog.supporters} products3d={catalog.products.some((p) => !!p.asset.glbUrl)} />
       {CHRISTMAS_ON && (
@@ -180,7 +184,7 @@ function ShelfProduct({ product: p, placements, runs, color, lowPower, smallPhot
   return (
     <group>
       <ProductInstances product={p} placements={placements} color={color} hidden={standing} />
-      {p.imageUrl && !standing && <ProductPhotoFaces url={resizedImageUrl(p.imageUrl, smallPhotos ? 256 : 640)} placements={placements} maxSize={lowPower ? 256 : 512} />}
+      {!standing && <ProductFaces product={p} url={p.imageUrl ? resizedImageUrl(p.imageUrl, smallPhotos ? 256 : 640) : null} placements={placements} color={color} maxSize={lowPower ? 256 : 512} />}
       {near && runs && p.asset.glbUrl && <ShelfModels url={p.asset.glbUrl} heightM={p.asset.heightMeters} runs={runs} lowPower={lowPower} highlighted={highlighted} onReady={setStanding} />}
     </group>
   );
@@ -225,16 +229,67 @@ function ProductInstances({ product, placements, color, hidden }: { product: Pro
   );
 }
 
+/** Front label of a product without a photo: its name on the box's own colour, so nobody has to guess what stands there. */
+function nameLabel(name: string, color: string, aspect: number): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = Math.round(256 / Math.min(1.6, Math.max(0.5, aspect)));
+  const g = c.getContext("2d")!;
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#fffaf0";
+  g.beginPath();
+  g.roundRect(14, 14, c.width - 28, c.height - 28, 18);
+  g.fill();
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--font-bricolage").trim();
+  const size = (px: number) => (g.font = `800 ${px}px ${font ? `${font}, ` : ""}sans-serif`);
+  g.fillStyle = "#14201a";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const [w, h] = [c.width - 52, c.height - 60];
+  let lines: string[] = [];
+  let px = 46;
+  for (; px >= 18; px -= 3) {
+    size(px);
+    lines = [];
+    let fits = true;
+    for (const word of name.trim().split(/\s+/)) {
+      if (g.measureText(word).width > w) fits = false;
+      const last = lines[lines.length - 1];
+      if (last !== undefined && g.measureText(`${last} ${word}`).width <= w) lines[lines.length - 1] = `${last} ${word}`;
+      else lines.push(word);
+    }
+    if (fits && lines.length * px * 1.12 <= h) break;
+  }
+  const shown = lines.slice(0, Math.max(1, Math.floor(h / (px * 1.12))));
+  shown.forEach((l, i) => g.fillText(l, c.width / 2, c.height / 2 + (i - (shown.length - 1) / 2) * px * 1.12, w));
+  return new THREE.CanvasTexture(c);
+}
+
 /**
- * The product's main image (managed in Admin → Product images) as a front label on every shelf placeholder.
- * One texture + one instanced plane mesh per product; nothing renders if the image can't be loaded.
+ * The product's main image (managed in Admin → Product images) as a front label on every shelf placeholder; its name
+ * when there is no photo. One texture + one instanced plane mesh per product; nothing renders if the image can't load.
  */
-function ProductPhotoFaces({ url, placements, maxSize }: { url: string; placements: ItemPlacement[]; maxSize: number }) {
+function ProductFaces({ product, url, placements, color, maxSize }: { product: Product; url: string | null; placements: ItemPlacement[]; color: string; maxSize: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const first = placements[0]?.scale;
+  const aspect = first ? first[0] / first[1] : 1;
+  const name = product.name;
   useEffect(() => {
     let disposed = false;
     let tex: THREE.Texture | null = null;
+    if (!url) {
+      tex = nameLabel(name, color, aspect);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const made = tex;
+      const id = requestAnimationFrame(() => setTexture(made));
+      return () => {
+        cancelAnimationFrame(id);
+        made.dispose();
+      };
+    }
     const loader = new THREE.ImageLoader();
     loader.setCrossOrigin("anonymous");
     loader.load(url, (img) => {
@@ -243,7 +298,7 @@ function ProductPhotoFaces({ url, placements, maxSize }: { url: string; placemen
       // that: downscale before upload so a large catalog can't exhaust phone (especially iPhone) GPU memory.
       const t = downscaledTexture(img, maxSize);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
+      t.anisotropy = 8;
       tex = t;
       setTexture(t);
     }, undefined, () => setTexture(null));
@@ -251,7 +306,7 @@ function ProductPhotoFaces({ url, placements, maxSize }: { url: string; placemen
       disposed = true;
       tex?.dispose();
     };
-  }, [url, maxSize]);
+  }, [url, maxSize, name, color, aspect]);
 
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -315,17 +370,23 @@ function PriceTags({ tags, productById }: { tags: PriceTag[]; productById: Map<s
         const cheapest = prices.sort((a, b) => a.amount - b.amount)[0];
         const soldOut = p.variants.every((v) => v.stockQuantity <= 0);
         const label = soldOut ? "Sold out" : cheapest ? `${prices.length > 1 ? "from " : ""}${formatMoney(cheapest, market.locale)}` : "—";
+        // Price left, name right; narrower where many products share a shelf.
+        const w = Math.min(0.5, Math.max(0.2, t.width));
+        const k = Math.min(1, w / 0.42);
+        const price = (label.length > 9 ? 0.03 : 0.039) * k;
+        const left = Math.min(w * 0.5, label.length * price * 0.62 + 0.022);
         return (
           <group key={i} position={t.position} rotation-y={t.rotationY}>
-            <mesh position={[0, 0, 0.002]}>
-              <planeGeometry args={[0.2, 0.045]} />
-              <meshStandardMaterial color={soldOut ? "#fde8e6" : "#ffffff"} roughness={0.6} />
+            {/* In front of the brass lip of the board, which stands out by 12 mm. */}
+            <mesh position={[0, 0, 0.012]}>
+              <planeGeometry args={[w, 0.07 * k + 0.004]} />
+              <meshStandardMaterial color={soldOut ? "#fde8e6" : "#fffdf6"} emissive={soldOut ? "#fde8e6" : "#fffdf6"} emissiveIntensity={0.25} roughness={0.6} />
             </mesh>
-            <Text position={[0, 0.006, 0.004]} fontSize={0.022} color={soldOut ? "#b42318" : "#111513"} anchorX="center" anchorY="middle">
+            <Text position={[-w / 2 + left / 2 + 0.004, 0, 0.0145]} fontSize={price} color={soldOut ? "#b42318" : "#0d0f0e"} anchorX="center" anchorY="middle" fontWeight={800}>
               {label}
             </Text>
-            <Text position={[0, -0.013, 0.004]} fontSize={0.0105} maxWidth={0.19} color="#2a302d" anchorX="center" anchorY="middle">
-              {p.name}
+            <Text position={[-w / 2 + left + 0.012, 0, 0.0145]} fontSize={0.0185 * k} maxWidth={w - left - 0.024} lineHeight={1.15} color="#23302a" anchorX="left" anchorY="middle" textAlign="left">
+              {p.name.length > 44 ? `${p.name.slice(0, 42).trimEnd()}…` : p.name}
             </Text>
           </group>
         );

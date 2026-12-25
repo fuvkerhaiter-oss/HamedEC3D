@@ -31,12 +31,12 @@ export interface XmasProp {
 
 /** Against the left wall between the dog and the gate; two of the ficus trees make room for it (POTS in hall.ts). */
 export const XMAS_TREE = { x: 23.45, z: -6.05, height: 5, radius: 3.1 } as const;
-/** In front of the window beside the till. */
-export const XMAS_SLEIGH: XmasProp = { x: 1.95, z: -7.35, yaw: -Math.PI / 2 + 0.2, half: [0.9, 1.35] };
-/** Santa beside the champions' stage and a snowman beside the magic mirror, both turned to the shopper who just walked in. */
-export const XMAS_SANTA: XmasProp = { x: 1.0, z: -4.9, yaw: -0.25, half: [0.55, 0.55] };
+/** Between the doors and the till. */
+export const XMAS_SLEIGH: XmasProp = { x: -2.35, z: -7.35, yaw: -Math.PI / 2 + 0.2, half: [0.9, 1.35] };
+/** Santa beside the till and a snowman opposite, out of the line of sight to the stage and the mirror, both turned to the shopper who just walked in. */
+export const XMAS_SANTA: XmasProp = { x: -0.7, z: -5.1, yaw: 0.1, half: [0.55, 0.55] };
 export const XMAS_SNOWMEN: XmasProp[] = [
-  { x: 4.0, z: 5.6, yaw: -2.27, half: [0.5, 0.5] },
+  { x: -0.7, z: 6.6, yaw: 3.04, half: [0.5, 0.5] },
   // By the gate, seen from the avenue as well.
   { x: 33.1, z: -5.7, yaw: -1.1, half: [0.5, 0.5] },
 ];
@@ -106,4 +106,4 @@ export const XMAS_WALL_WREATHS: [number, number, number, number][] = Array.from(
 ]);
 
 /** Stockings on the front of the till. */
-export const XMAS_STOCKINGS = { x: 6.25, y: 0.32, z: -6.54, yaw: Math.PI / 2 } as const;
+export const XMAS_STOCKINGS = { x: 1.95, y: 0.32, z: -6.54, yaw: Math.PI / 2 } as const;

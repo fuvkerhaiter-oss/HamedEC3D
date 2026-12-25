@@ -27,6 +27,7 @@ import { mallGate } from "./gate";
 import { ShopLights } from "./ShopLights";
 import { BADGE, SIGN_FACE_Z, SIGN_TEXT, buildShop, type ShopLook } from "./shop-kit";
 import { FloorMirror, hallEnvironment } from "./reflection";
+import { smoothInlays } from "./smooth-map";
 import { loadSurfaces, setKitEnvironment } from "./surfaces";
 import { edgeTexture, imageTexture, softTexture, waterTexture } from "./textures";
 
@@ -52,7 +53,10 @@ export function useMallMaterials(lowPower: boolean) {
     // Polished marble: a clear gloss over the stone.
     const floor = (map: THREE.Texture) => {
       const m = new THREE.MeshStandardMaterial({ map, color: "#d9d4cc", vertexColors: true, roughness: 0.3, metalness: 0, envMap: hall, envMapIntensity: 0.5 });
-      if (!lowPower) mirror.polish(m);
+      if (!lowPower) {
+        mirror.polish(m);
+        smoothInlays(m);
+      }
       return m;
     };
     const leaves = foliageMaterials(imageTexture("leaves", 4, false), true);

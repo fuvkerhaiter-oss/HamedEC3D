@@ -123,11 +123,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
         </div>
       )}
 
-      {locked && !touchMode && (
-        <p className="pointer-events-none fixed bottom-4 left-4 z-10 text-xs text-ink/60">
-          WASD move · E interact · N map · R rewards · F clothes · C cart · Esc pause and all keys
-        </p>
-      )}
+      {locked && !touchMode && <KeyHelp />}
 
       {showTouchControls && <TouchControls />}
       {showTouchControls && <SupportersScrollButtons />}
@@ -204,6 +200,18 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
         />
       )}
     </>
+  );
+}
+
+const HELP: [string, string][] = [["WASD", "walk"], ["E", "look at it"], ["N", "map"], ["F", "clothes"], ["C", "cart"], ["Esc", "all keys"]];
+/** The most important keys, on every background readable. It leaves after a while, so nothing stands in the view. */
+function KeyHelp() {
+  return (
+    <ul className="pointer-events-none fixed bottom-4 left-4 z-10 flex animate-[vsw-key-help_26s_ease-in_forwards] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-ink/80 px-3.5 py-2 text-xs text-cream shadow-lg backdrop-blur">
+      {HELP.map(([key, what]) => (
+        <li key={key} className="flex items-center gap-1.5"><kbd className="rounded bg-cream px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">{key}</kbd>{what}</li>
+      ))}
+    </ul>
   );
 }
 

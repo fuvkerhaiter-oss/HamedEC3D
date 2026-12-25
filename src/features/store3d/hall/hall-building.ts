@@ -86,9 +86,9 @@ function daylight(p: ZoneParts, x: number, y: number, d: 1 | -1, w: number, h: n
 // ───────────────────────────── walls ─────────────────────────────
 
 /** What stands in or on the lower part of each wall bay. */
-const BAYS: Record<"S" | "N", ("window" | "leaves" | "niche" | "till" | "plan" | "none")[]> = {
-  S: ["leaves", "window", "till", "niche", "niche", "window", "window", "plan", "plan"],
-  N: ["leaves", "leaves", "window", "niche", "niche", "none", "window", "none", "none"],
+const BAYS: Record<"S" | "N", ("window" | "leaves" | "niche" | "till" | "panel" | "plan" | "none")[]> = {
+  S: ["leaves", "till", "panel", "niche", "niche", "window", "window", "plan", "plan"],
+  N: ["leaves", "leaves", "panel", "niche", "niche", "none", "window", "none", "none"],
 };
 
 function longWall(p: ZoneParts, side: "S" | "N", r: () => number) {
@@ -121,6 +121,7 @@ function longWall(p: ZoneParts, side: "S" | "N", r: () => number) {
     }
     daylight(p, c, ST + 0.72, d, 2.0, 1.15, 2);
     if (what === "window") daylight(p, c, 0.98, d, 2.3, 2.95, 3);
+    if (what === "panel") panel(p, c, wall, d);
     if (what === "leaves") wallFeature(p, "leaves", c, 3.0, wall, yaw, 2.6, 4.2);
     // Ivy spilling over the ledge.
     for (let k = 0; k < 26; k++) {
@@ -133,6 +134,26 @@ function longWall(p: ZoneParts, side: "S" | "N", r: () => number) {
   p.edge.edge([X0, ST - 0.03, at(0.012)], [X1, ST - 0.03, at(0.012)], [0, -0.8, 0], 0.4);
   p.edge.edge([X0, 0.011, wall], [X1, 0.011, wall], [0, 0, d * 0.8], 0.55);
   p.edge.edge([X0, H - 0.004, at(0.32)], [X1, H - 0.004, at(0.32)], [0, 0, d * 1.2], 0.35);
+}
+
+/** Fluted green wall in a brass frame, lit from above and below: the background of the stage and of the mirror. */
+function panel(p: ZoneParts, x: number, wall: number, d: 1 | -1) {
+  const { kit } = p;
+  const at = (o: number) => wall + d * o;
+  const half = 1.7;
+  const [y0, y1] = [0.56, ST - 0.12];
+  kit.span(x - half, x + half, y0, y1, wall, at(0.05), { c: "#0f3d2c", m: "plaster", rough: 0.5 });
+  const n = 28;
+  for (let i = 0; i < n; i++) {
+    const c = x - half + ((i + 0.5) * half * 2) / n;
+    kit.add("cyl", c, (y0 + y1) / 2, at(0.045), (half * 2.02) / n, y1 - y0, 0.09, { c: i % 2 ? "#1b5c43" : "#164f39", m: "fabric", rough: 0.6 });
+  }
+  for (const s of [-1, 1]) kit.span(x + s * half, x + s * (half + 0.07), y0, y1, wall, at(0.13), GOLD);
+  kit.span(x - half - 0.07, x + half + 0.07, y1, y1 + 0.07, wall, at(0.13), GOLD);
+  kit.span(x - half + 0.1, x + half - 0.1, y1 - 0.05, y1 - 0.02, at(0.12), at(0.18), LAMP);
+  kit.span(x - half + 0.1, x + half - 0.1, y0 + 0.01, y0 + 0.035, at(0.1), at(0.16), LAMP);
+  p.glow.wall(x, 3.4, at(0.13), 3.3, 4.6, d > 0 ? 0 : Math.PI, undefined, "#ffdf9e", 0.22);
+  p.glow.floor(x - 2.6, x + 2.6, at(0) - (d > 0 ? 0 : 3.6), at(0) + (d > 0 ? 3.6 : 0), 0.014, null, "#ffdca0", 0.16);
 }
 
 /** Upper half of a wall column, from the ledge to the cornice. */

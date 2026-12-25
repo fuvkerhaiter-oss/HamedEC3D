@@ -42,15 +42,16 @@ export function shopPlace(u: ShopUnit, shop: PublicShop | undefined): Place {
 export function allPlaces(shops: ReadonlyMap<string, PublicShop>, shelves: readonly ShelfLabel[]): Place[] {
   const spot = (id: string, kind: PlaceKind, name: string, note: string, x: number, z: number, tx: number, tz: number): Place => ({ id, kind, name, note, x, z, yaw: lookAt(x, z, tx, tz) });
   const { golden, garden } = AVENUES;
-  const [champions, mirror] = [CHAMPIONS.at(0, 3.7), MIRROR.at(0, 3)];
+  const till = (CHECKOUT_DESK.min[0] + CHECKOUT_DESK.max[0]) / 2;
+  const [champions, mirror] = [CHAMPIONS.at(0, 4.4), MIRROR.at(0, 4)];
   const court = (id: string) => COURTS.find((c) => c.id === id)!;
   return [
     spot("entrance", "service", "Main entrance", "Where you came in", STORE_CONFIG.spawn[0], HALL.zc, STAGE.x, HALL.zc),
-    spot("checkout", "service", "Checkout", "Pay for your cart", 6.25, CHECKOUT_DESK.max[2] + 1.6, 6.25, CHECKOUT_DESK.min[2]),
+    spot("checkout", "service", "Checkout", "Beside the doors: pay for your cart", till, CHECKOUT_DESK.max[2] + 1.6, till, CHECKOUT_DESK.min[2]),
     spot("gate", "service", "Mall gate", "To all shops, end of the entrance hall", HALL.x1 - 2.7, HALL.zc, 40, HALL.zc),
     spot("dog", "sight", "Golden balloon dog", "Entrance hall, under the glass dome", STAGE.x - 6.2, STAGE.z + 0.6, STAGE.x, STAGE.z),
-    spot("champions", "sight", "Champions' stage", "The best shoppers of the club, entrance hall", champions.x, champions.z, CHAMPIONS.x, CHAMPIONS.z),
-    spot("mirror", "service", "Fitting room", "The magic mirror: change your clothes", mirror.x, mirror.z, MIRROR.x, MIRROR.z),
+    spot("champions", "sight", "Champions' stage", "The best shoppers of the club, left wall of the entrance hall", champions.x, champions.z, CHAMPIONS.x, CHAMPIONS.z),
+    spot("mirror", "service", "Fitting room", "The magic mirror on the right wall: change your clothes", mirror.x, mirror.z, MIRROR.x, MIRROR.z),
     spot("golden", "sight", golden.name, "Shops 01 to 20", 56, golden.zc + 3, 80, golden.zc + 3),
     spot("garden", "sight", garden.name, "Shops 21 to 40", 56, garden.zc - 3, 80, garden.zc - 3),
     spot("welcome", "sight", court("welcome").name, "Giant gifts and balloons", GIFTS.x, GIFTS.z - 5.4, GIFTS.x, GIFTS.z),

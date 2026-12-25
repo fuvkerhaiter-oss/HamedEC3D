@@ -15,6 +15,7 @@ import { Billboard, useGLTF } from "@react-three/drei";
 import { ASSETS } from "../assets/registry";
 import { Near } from "../Baked";
 import type { Rect } from "../collision";
+import { MALL_FLOOR_Y } from "../env/mall";
 import type { EnvLayout } from "../env/types";
 import { cleanLook, type DanceId, type Look } from "@/lib/club/wardrobe";
 import { Character, newLife, type Life } from "../avatar/Character";
@@ -101,7 +102,7 @@ export function BotShoppers({ env, obstacles, spawn, lowPower = false }: { env: 
       botPose(b, t, pose);
       if (r.root) {
         r.root.visible = true;
-        r.root.position.set(b.motion.x, 0, b.motion.z);
+        r.root.position.set(b.motion.x, MALL_FLOOR_Y, b.motion.z);
         r.root.rotation.y = b.yaw;
       }
       const l = lives.current[i];

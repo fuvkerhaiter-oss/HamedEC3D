@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { DanceId, Look } from "@/lib/club/wardrobe";
 import { Character, newLife, type Life } from "../avatar/Character";
 import { isCoarsePrimaryPointer, isIOS } from "../input/device";
+import { useStoreUi } from "../ui-store";
 
 export type View = "full" | "head" | "back" | "dance";
 const FOV = 28;
@@ -148,6 +149,15 @@ function Figure({ look, view, still, light }: { look: Look; view: View; still: b
   );
 }
 
+/** Tells the store when the first pictures are on screen. */
+function FirstPicture() {
+  const drawn = useRef(0);
+  useFrame(() => {
+    if (drawn.current < 4 && ++drawn.current === 4) useStoreUi.setState({ fittingReady: true });
+  });
+  return null;
+}
+
 export function FittingStage({ look, view }: { look: Look; view: View }) {
   const from = useRef({ x: 0, t: 0 });
   const [light] = useState(() => isIOS() || isCoarsePrimaryPointer());
@@ -193,6 +203,7 @@ export function FittingStage({ look, view }: { look: Look; view: View }) {
           <Lightformer intensity={2.2} position={[4, 1.6, 1.6]} rotation-y={-Math.PI / 2} scale={[1.2, 4, 1]} />
         </Environment>
         <Room light={light} />
+        <FirstPicture />
         <Figure look={look} view={view} still={still} light={light} />
       </Canvas>
     </div>

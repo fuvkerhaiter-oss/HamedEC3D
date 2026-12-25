@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { Slot } from "@/lib/club/wardrobe";
+import { whenRead } from "./hud/message-time";
 
 export type InteractionTarget =
   | { key: string; kind: "product"; productId: string; label: string }
@@ -66,6 +67,8 @@ interface StoreUiState {
   onLeave: (() => void) | null;
   /** The fitting room (wardrobe/FittingRoom): right after entering, and whenever the shopper wants to change. */
   avatarPickerOpen: boolean;
+  /** It has drawn its first picture. Until then it has the device for itself: the store stands still, nothing is built. */
+  fittingReady: boolean;
   /** What it opens with; null = the clothes. */
   wardrobeTab: WardrobeTab | null;
   /** True once the shopper has been in the fitting room this visit. */
@@ -93,7 +96,7 @@ interface StoreUiState {
   reset: () => void;
 }
 
-const initial = { locked: false, touchMode: false, ready: false, built: 0, hallReady: false, mallReady: false, target: null, openProductId: null, openShopId: null, openTenantProduct: null, directoryOpen: false, clubOpen: false, modelOpen: false, teleport: null, toast: null, lockError: null, inspect: false, contextLost: false, stage: "play" as const, onLeave: null, avatarPickerOpen: false, wardrobeTab: null, avatarChosen: false };
+const initial = { locked: false, touchMode: false, ready: false, built: 0, hallReady: false, mallReady: false, target: null, openProductId: null, openShopId: null, openTenantProduct: null, directoryOpen: false, clubOpen: false, modelOpen: false, teleport: null, toast: null, lockError: null, inspect: false, contextLost: false, stage: "play" as const, onLeave: null, avatarPickerOpen: false, fittingReady: false, wardrobeTab: null, avatarChosen: false };
 
 export const LOCK_ERROR_MESSAGE =
   "Your browser didn't allow mouse capture. Wait a second and click again, or shop from the list view.";
@@ -119,12 +122,12 @@ export const useStoreUi = create<StoreUiState>()((set, get) => ({
   openClub: (clubOpen) => set({ clubOpen, target: null }),
   setModelOpen: (modelOpen) => set({ modelOpen }),
   goTo: (x, z, yaw) => set((s) => ({ teleport: { x, z, yaw, seq: (s.teleport?.seq ?? 0) + 1 }, target: null })),
-  openAvatarPicker: (avatarPickerOpen, tab) => set({ avatarPickerOpen, wardrobeTab: tab ?? null, target: null }),
+  openAvatarPicker: (avatarPickerOpen, tab) => set({ avatarPickerOpen, fittingReady: false, wardrobeTab: tab ?? null, target: null }),
   confirmAvatarChoice: () => set({ avatarPickerOpen: false, avatarChosen: true }),
   showToast: (text) => {
     const id = ++toastSeq;
     set({ toast: { id, text } });
-    setTimeout(() => set((s) => (s.toast?.id === id ? { toast: null } : s)), 2600);
+    whenRead(text, () => set((s) => (s.toast?.id === id ? { toast: null } : s)));
   },
   reset: () => set(initial),
 }));

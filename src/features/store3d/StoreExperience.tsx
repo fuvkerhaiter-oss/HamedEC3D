@@ -3,7 +3,7 @@
 import Link from "@/components/SmartLink";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { KeyboardControls, PerformanceMonitor, PointerLockControls, useGLTF } from "@react-three/drei";
+import { KeyboardControls, PointerLockControls, useGLTF } from "@react-three/drei";
 import { useChampions } from "@/features/club/champions-store";
 import { ASSETS } from "./assets/registry";
 import { BotShoppers } from "./bots/BotShoppers";
@@ -27,6 +27,8 @@ import { buildStoreLayout } from "./layout";
 import { CinematicCamera } from "./CinematicCamera";
 import { Player } from "./Player";
 import { SelfView } from "./avatar/SelfView";
+import { playFov, startSharpness } from "./picture";
+import { ViewQuality } from "./ViewQuality";
 import { RemotePlayers } from "./multiplayer/RemotePlayers";
 import { RoomHud } from "./multiplayer/RoomHud";
 import { compileAhead } from "./Backstage";
@@ -141,9 +143,9 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   useState(() => useChampions.setState({ list: catalog.champions ?? [] }));
   const [ios] = useState(isIOS);
   const [lowPower] = useState(() => ios || isCoarsePrimaryPointer());
-  const [maxDpr, setMaxDpr] = useState(ios ? 1.25 : lowPower ? 1.5 : 1.75);
+  const [sharpness, setSharpness] = useState(() => startSharpness({ width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1, kind: ios ? "iphone" : lowPower ? "phone" : "computer" }));
   const contextLost = useStoreUi((s) => s.contextLost);
-  const modelOpen = useStoreUi((s) => s.modelOpen);
+  const covered = useStoreUi((s) => s.modelOpen || s.avatarPickerOpen);
   const stage = useStoreUi((s) => s.stage);
   const ready = useStoreUi((s) => s.ready);
   const root = useRef<HTMLDivElement>(null);
@@ -230,11 +232,11 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
         <Canvas
           // Not plain `shadows`: three.js replaces that (removed) type at the first picture and builds every program again.
           shadows="percentage"
-          dpr={[1, maxDpr]}
+          dpr={sharpness.ratio}
           // The preview rests while it is scrolled out of view, but only once it is ready: it can be entered from anywhere on the page.
-          frameloop={!compiled || (preview && ready && !inView) || modelOpen ? "never" : "always"}
+          frameloop={!compiled || (preview && ready && !inView) || covered ? "never" : "always"}
           style={{ touchAction: "none" }}
-          camera={{ fov: 70, near: 0.05, far: 200, position: STORE_CONFIG.spawn }}
+          camera={{ fov: playFov(window.innerWidth / Math.max(1, window.innerHeight)), near: 0.05, far: 200, position: STORE_CONFIG.spawn }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
             // iOS drops the GL context under memory pressure / after backgrounding. three.js keeps the
@@ -264,9 +266,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
             });
           }}
         >
-          {/* Adaptive resolution: when the device can't hold its frame rate, render fewer pixels
-              (phones → 1×, weak laptop GPUs on high-DPI screens → 1.25×). */}
-          <PerformanceMonitor onDecline={() => setMaxDpr((d) => Math.min(d, lowPower ? 1 : 1.25))} flipflops={2} />
+          <ViewQuality sharpness={sharpness} onChange={setSharpness} />
           <color attach="background" args={["#e9e4da"]} />
           <fog attach="fog" args={["#e9e4da", 70, 195]} />
           <Suspense fallback={null}>

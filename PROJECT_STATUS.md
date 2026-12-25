@@ -28,7 +28,14 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
-Wardrobe, pro dances and champions' stage (branch `launch/club-wardrobe`, owner's OK to go live given on 2026-12-24). See "Characters", "Wardrobe" and "Champions' stage" in `ARCHITECTURE.md`.
+Wardrobe, pro dances and champions' stage: live since 2026-12-24 (PR #3, merge commit 7e3cf0b). Checked on the live site on a computer and in a phone view: 0 errors. Follow-up on branch `fix/shoes-on-the-floor` (PR #4, no database change, not live yet):
+- Dancer, other shoppers and bots stand on the visible floor (they were 8.8 cm too low).
+- Owner's wish: best shoppers' stage built into the left wall where the till was, the shopper's own character opposite on the right wall, till moved beside the doors, middle of the hall free; visitors start 2.3 m further back and see both.
+- Clearer picture: sharpness adapts both ways (before, one stutter left it blurred for the whole visit, down to a third of a phone's sharpness), a narrower natural view, smaller round map, key help on a dark label that leaves after a while, dance button out of the way.
+- Shelves: price tags in front of the shelf edge and more than twice as big (they were half hidden behind it), products without a photo show their name.
+- Fitting room opens before the avenues are built and the hall rests from the tap on: on a slow device both at once kept the first visitor waiting over 15 s (found by GitHub's browser tests).
+- Short messages stay long enough to be read, also when a slow device stands still for a moment (`hud/message-time.ts`).
+- Dance button: "stop" pressed just as the dance ends no longer opens the row of dances (on phones it lies over the cart button), and a tap beside the row closes it. GitHub shows the errors of failed browser tests as notes on the check.
 - 12 outfits, 9 hats, 6 things for the back, 12 dances: simple ones free, the rest by level or points earned (royal costume with crown at 1,000 points, golden set for level 5).
 - Fitting room (F, pause menu, magic mirror in the hall, `/store?wardrobe=1`), dances with G or number keys, seen from outside.
 - Champions' stage at the entrance: the three best members as characters, places 4–10 on the board; only with consent. Admin → Rewards club can take a name off.
