@@ -10,6 +10,9 @@ export const self = {
   yaw: 0,
   /** Where the dancing character looks. */
   face: 0,
+  /** Where they are seen dancing: where they stand, or a few steps ahead if there is no room for the camera. */
+  danceX: 0,
+  danceZ: 0,
   /** 0 = seen through their own eyes, 1 = seen from the front. */
   shown: 0,
 };
