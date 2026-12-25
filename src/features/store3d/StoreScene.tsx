@@ -61,6 +61,10 @@ export function StoreScene({ env, layout, catalog, lowPower = false, inMall = fa
   const previewOnly = useStoreUi((s) => s.stage === "preview");
   const storeRef = useRef<THREE.Group>(null);
   const [doorsOpen, setDoorsOpen] = useState(false);
+  // Building the avenues keeps a phone busy for seconds: not in the moment the fitting room is opening.
+  const wait = useStoreUi((s) => s.avatarPickerOpen && !s.fittingReady);
+  const [building, setBuilding] = useState(false);
+  if (doorsOpen && !wait && !building) setBuilding(true);
   useEffect(() => {
     if (!ready || previewOnly) return;
     const id = window.setTimeout(() => setDoorsOpen(true), AFTER_DOORS_MS);
@@ -72,7 +76,7 @@ export function StoreScene({ env, layout, catalog, lowPower = false, inMall = fa
   return (
     <>
       <Lighting lowPower={lowPower} />
-      <Mall shops={catalog.shops} lowPower={lowPower} storeRef={storeRef} kit={kit} pictures={pictures} build={inMall ? hallReady : doorsOpen} />
+      <Mall shops={catalog.shops} lowPower={lowPower} storeRef={storeRef} kit={kit} pictures={pictures} build={inMall ? hallReady : building} />
       <group ref={storeRef}>
       <Hall mats={kit.mats} pictures={pictures} lowPower={lowPower} supporters={catalog.supporters} products3d={catalog.products.some((p) => !!p.asset.glbUrl)} />
       {CHRISTMAS_ON && (

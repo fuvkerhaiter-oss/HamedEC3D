@@ -145,7 +145,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const [lowPower] = useState(() => ios || isCoarsePrimaryPointer());
   const [sharpness, setSharpness] = useState(() => startSharpness({ width: window.innerWidth, height: window.innerHeight, density: window.devicePixelRatio || 1, kind: ios ? "iphone" : lowPower ? "phone" : "computer" }));
   const contextLost = useStoreUi((s) => s.contextLost);
-  const modelOpen = useStoreUi((s) => s.modelOpen);
+  const covered = useStoreUi((s) => s.modelOpen || s.avatarPickerOpen);
   const stage = useStoreUi((s) => s.stage);
   const ready = useStoreUi((s) => s.ready);
   const root = useRef<HTMLDivElement>(null);
@@ -234,7 +234,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
           shadows="percentage"
           dpr={sharpness.ratio}
           // The preview rests while it is scrolled out of view, but only once it is ready: it can be entered from anywhere on the page.
-          frameloop={!compiled || (preview && ready && !inView) || modelOpen ? "never" : "always"}
+          frameloop={!compiled || (preview && ready && !inView) || covered ? "never" : "always"}
           style={{ touchAction: "none" }}
           camera={{ fov: playFov(window.innerWidth / Math.max(1, window.innerHeight)), near: 0.05, far: 200, position: STORE_CONFIG.spawn }}
           gl={{ antialias: true, powerPreference: "high-performance" }}
