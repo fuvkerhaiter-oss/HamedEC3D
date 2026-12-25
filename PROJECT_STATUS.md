@@ -34,6 +34,7 @@ Wardrobe, pro dances and champions' stage: live since 2026-12-24 (PR #3, merge c
 - Clearer picture: sharpness adapts both ways (before, one stutter left it blurred for the whole visit, down to a third of a phone's sharpness), a narrower natural view, smaller round map, key help on a dark label that leaves after a while, dance button out of the way.
 - Shelves: price tags in front of the shelf edge and more than twice as big (they were half hidden behind it), products without a photo show their name.
 - Fitting room opens before the avenues are built and the hall rests from the tap on: on a slow device both at once kept the first visitor waiting over 15 s (found by GitHub's browser tests).
+- Short messages stay long enough to be read, also when a slow device stands still for a moment (`hud/message-time.ts`).
 - 12 outfits, 9 hats, 6 things for the back, 12 dances: simple ones free, the rest by level or points earned (royal costume with crown at 1,000 points, golden set for level 5).
 - Fitting room (F, pause menu, magic mirror in the hall, `/store?wardrobe=1`), dances with G or number keys, seen from outside.
 - Champions' stage at the entrance: the three best members as characters, places 4–10 on the board; only with consent. Admin → Rewards club can take a name off.

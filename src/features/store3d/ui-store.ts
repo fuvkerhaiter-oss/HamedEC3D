@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { Slot } from "@/lib/club/wardrobe";
+import { whenRead } from "./hud/message-time";
 
 export type InteractionTarget =
   | { key: string; kind: "product"; productId: string; label: string }
@@ -126,7 +127,7 @@ export const useStoreUi = create<StoreUiState>()((set, get) => ({
   showToast: (text) => {
     const id = ++toastSeq;
     set({ toast: { id, text } });
-    setTimeout(() => set((s) => (s.toast?.id === id ? { toast: null } : s)), 2600);
+    whenRead(text, () => set((s) => (s.toast?.id === id ? { toast: null } : s)));
   },
   reset: () => set(initial),
 }));
