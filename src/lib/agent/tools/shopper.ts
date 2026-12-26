@@ -16,6 +16,7 @@ import { MARKETS, marketForCountry, type MarketId } from "../../markets";
 import { formatMoney } from "../../money";
 import { loadPublicShops } from "../../rentals/public";
 import { quoteShipping } from "../../shipping/quote";
+import { GUIDE_PLACES, type GuidePlace } from "../../store-guide";
 import type { ProductCard } from "../events";
 import { defineTool, ToolProblem, type AgentTool } from "../tool";
 import { MIND_TOOLS } from "./mind";
@@ -35,7 +36,12 @@ function priceText(p: Product, market: MarketId): string | null {
   const prices = new Set(p.variants.map((v) => priceIn(v, MARKETS[market].currency)?.amount).filter((n) => n !== undefined));
   return `${prices.size > 1 ? "from " : ""}${formatMoney(m)}`;
 }
+const inStore = (p: Product) => p.variants.length > 0 && !p.shelf?.hiddenInStore;
 const soldOut = (p: Product) => p.variants.every((v) => v.stockQuantity <= 0);
+
+const cardOf = (p: Product, market: MarketId): ProductCard => ({
+  slug: p.slug, name: p.name, imageUrl: p.imageUrl, price: priceText(p, market), soldOut: soldOut(p), inStore: inStore(p), variantId: p.variants.length === 1 ? p.variants[0]!.id : null,
+});
 
 const searchProducts = defineTool({
   name: "search_products",
@@ -52,7 +58,7 @@ const searchProducts = defineTool({
     const data = await shelf();
     const r = queryCatalog(data, { q: i.words ?? "", category: i.department ?? null, market: ctx.market, min: null, max: i.max_price ? i.max_price.toFixed(2) : null, inStock: i.in_stock_only ?? false, options: [], sort: i.sort ?? "relevance" });
     const dept = new Map(data.categories.map((c) => [c.id, c.name]));
-    const line = (p: (typeof r.products)[number]) => ({ slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p) });
+    const line = (p: (typeof r.products)[number]) => (ctx.found.set(p.slug, cardOf(p, ctx.market)), { slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p) });
     if (!r.products.length) {
       const every = queryCatalog(data, { q: "", category: null, market: ctx.market, min: null, max: null, inStock: false, options: [], sort: "relevance" });
       // A small shop: seeing all of it at once is better than guessing words again and again.
@@ -75,6 +81,7 @@ const productDetails = defineTool({
   async run(i, ctx) {
     const p = (await shelf()).products.find((x) => x.slug === i.slug);
     if (!p) throw new ToolProblem("There is no product with this slug. Use search_products.");
+    ctx.found.set(p.slug, cardOf(p, ctx.market));
     const reviews = await getProductReviews(p.id);
     return {
       name: p.name, brand: p.brand ?? null, description: plain(p.description, 3000), page: `/catalog/${p.slug}`,
@@ -95,12 +102,10 @@ const showProducts = defineTool({
   atMost: 2,
   async run(i, ctx) {
     const { products } = await shelf();
-    const items: ProductCard[] = i.slugs.flatMap((s) => products.find((p) => p.slug === s) ?? []).map((p) => ({
-      slug: p.slug, name: p.name, imageUrl: p.imageUrl, price: priceText(p, ctx.market), soldOut: soldOut(p), variantId: p.variants.length === 1 ? p.variants[0]!.id : null,
-    }));
+    const items: ProductCard[] = i.slugs.flatMap((s) => products.find((p) => p.slug === s) ?? []).map((p) => cardOf(p, ctx.market));
     if (!items.length) throw new ToolProblem("None of these products exist. Use search_products.");
     ctx.show({ kind: "products", items });
-    return `The person now sees ${items.map((x) => x.name).join(", ")} as cards with photo, price and button. Don't show or list them again. Write one or two sentences: why they fit, and what you would like to know.`;
+    return `The person now sees ${items.map((x) => x.name).join(", ")} as cards with photo, price and a button to walk there with you in the 3D store. Don't show or list them again. Write one or two sentences: why they fit, and that you would gladly take them there in the 3D store.`;
   },
 });
 
@@ -206,6 +211,33 @@ const mallShops = defineTool({
   },
 });
 
+const guideInStore = defineTool({
+  name: "guide_in_store",
+  description: "Walk the person to something in the 3D store: you run ahead of them there as a golden dog, and at the shelf you show them price, sizes and stock. Give exactly one: a product of the store (slug), a rented shop (shop, like shop-2), or a place. Use it when they ask where something is, want to see it, or are in the 3D store (page /store).",
+  input: z.strictObject({
+    product: slug.optional(),
+    shop: z.string().regex(/^shop-\d{1,3}$/).optional().describe("From mall_shops: visit /store?shop=shop-2 is shop-2"),
+    place: z.enum(Object.keys(GUIDE_PLACES) as [GuidePlace, ...GuidePlace[]]).optional(),
+  }).refine((i) => [i.product, i.shop, i.place].filter(Boolean).length === 1, "Give exactly one of product, shop or place"),
+  doing: "Calling the golden dog",
+  atMost: 1,
+  async run(i, ctx) {
+    let to: string, title: string;
+    if (i.product) {
+      const p = (await shelf()).products.find((x) => x.slug === i.product);
+      if (!p) throw new ToolProblem("There is no product with this slug. Use search_products.");
+      if (!inStore(p)) throw new ToolProblem("This product isn't on a shelf of the 3D store; it is only on the website. Show it with show_products.");
+      [to, title] = [`product:${p.slug}`, p.name];
+    } else if (i.shop) {
+      const s = (await loadPublicShops()).find((x) => x.id === i.shop);
+      if (!s) throw new ToolProblem("There is no such shop. Use mall_shops.");
+      [to, title] = [`shop:${s.id}`, s.storefront?.brand ?? s.brand ?? s.label];
+    } else [to, title] = [`place:${i.place!}`, GUIDE_PLACES[i.place!]];
+    ctx.show({ kind: "guide", to, title });
+    return `The person now sees a button that starts the walk to ${title} with you as the golden dog. Invite them in one short, warm sentence to come along; you run ahead and they only need to follow. Don't describe the way.`;
+  },
+});
+
 const rewards = defineTool({
   name: "rewards_club",
   description: "How the rewards club works, and the signed-in person's own points, level and vouchers.",
@@ -218,4 +250,4 @@ const rewards = defineTool({
   },
 });
 
-export const SHOPPER_TOOLS: readonly AgentTool[] = [searchProducts, productDetails, showProducts, addToCart, viewCart, deliveryPrices, myOrders, orderForm, mallShops, rewards, ...MIND_TOOLS, searchHelpTool, rentalInfoTool, showLinksTool, contactTeamTool, noteGapTool];
+export const SHOPPER_TOOLS: readonly AgentTool[] = [searchProducts, productDetails, showProducts, addToCart, viewCart, deliveryPrices, myOrders, orderForm, mallShops, guideInStore, rewards, ...MIND_TOOLS, searchHelpTool, rentalInfoTool, showLinksTool, contactTeamTool, noteGapTool];

@@ -4,8 +4,8 @@ import { logError } from "../log";
 import { type AgentSettings, MAX_TURNS } from "./config";
 import { type Outcome, runTurn } from "./brain";
 import { pause } from "./health";
-import type { AgentEvent, AgentRequest } from "./events";
-import type { ModelLine } from "./model";
+import type { AgentEvent, AgentRequest, ProductCard } from "./events";
+import type { Message, ModelLine } from "./model";
 import { appNote, systemPrompt } from "./prompt";
 import { closeAction, countAnswer, decideAction, finishTurn, listMemories, loadMessages, openConversation, proposeAction, recordSpend, spentToday, startConversation } from "./store";
 import { type AgentTool, resultText, toolDefinitions, type ToolContext, ToolProblem } from "./tool";
@@ -69,7 +69,11 @@ export async function answer(o: AnswerInput): Promise<void> {
   }
   const chat = conversation;
 
-  const ctx: ToolContext = { db, now, siteUrl: o.siteUrl, visitor: o.visitor, audience: body.audience, conversationId: chat.id, user: o.user, shop: o.shop, market: body.market, cart: body.cart, emit, show: (card) => emit({ t: "card", card }) };
+  const shown = new Set<string>();
+  const ctx: ToolContext = { db, now, siteUrl: o.siteUrl, visitor: o.visitor, audience: body.audience, conversationId: chat.id, user: o.user, shop: o.shop, market: body.market, cart: body.cart, emit, found: new Map(), show: (card) => {
+    shown.add(card.kind);
+    emit({ t: "card", card });
+  } };
   let saved: Parameters<typeof finishTurn>[2] = [];
   let closed = false;
   let model: string | undefined;
@@ -102,6 +106,8 @@ export async function answer(o: AnswerInput): Promise<void> {
       o.onPause?.();
     }
     if (result.outcome === "answered") {
+      const named = namedIn(result.messages, ctx.found);
+      if (named.length && !["products", "guide", "cart"].some((k) => shown.has(k))) ctx.show({ kind: "products", items: named });
       await countAnswer(db);
       emit({ t: "end", closed });
     } else if (result.outcome !== "left") say(result.outcome, closed);
@@ -111,6 +117,13 @@ export async function answer(o: AnswerInput): Promise<void> {
   } finally {
     await finishTurn(db, chat.id, saved, closed, model).catch((e) => logError("[agent] could not save the chat", e));
   }
+}
+
+/** The looked-up products the last answer calls by their name (at most three). */
+function namedIn(messages: readonly Message[], found: ToolContext["found"]): ProductCard[] {
+  const last = messages.at(-1);
+  const text = (last?.role === "assistant" ? last.content : []).map((b) => (b.type === "text" ? b.text : "")).join(" ").toLowerCase();
+  return [...found.values()].filter((p) => p.name.length > 3 && text.includes(p.name.toLowerCase())).slice(0, 3);
 }
 
 /** Does what the person confirmed (once), and puts it in words for the assistant. Null = nothing to decide any more. */

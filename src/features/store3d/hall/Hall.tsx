@@ -28,6 +28,7 @@ import { Champions } from "./Champions";
 import { Ducky } from "./Ducky";
 import { Mirror } from "./Mirror";
 import { balloonCat, balloonDog, pawCloud } from "./balloons";
+import { stagePicture } from "./stage-picture";
 import { buildHall, hallCeiling } from "./hall-building";
 
 const FONT_URL = "/fonts/helvetiker_bold.typeface.json";
@@ -112,7 +113,13 @@ function useStageReflection(materials: readonly THREE.MeshStandardMaterial[], hi
   const rt = useMemo(() => new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), [size]);
   const cam = useMemo(() => new THREE.CubeCamera(0.3, 90, rt), [rt]);
   // The (still empty) picture hangs there from the start, so taking it doesn't change the materials' programs.
-  useLayoutEffect(() => hangReflection(gl, rt, materials), [gl, rt, materials]);
+  useLayoutEffect(() => {
+    hangReflection(gl, rt, materials);
+    stagePicture.texture = rt.texture;
+    return () => {
+      stagePicture.texture = null;
+    };
+  }, [gl, rt, materials]);
   // Taken twice: before the first picture on screen, and again when everything in the hall has arrived.
   const at = useRef({ t: 0, n: 0 });
   useEffect(() => () => rt.dispose(), [rt]);

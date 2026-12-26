@@ -7,6 +7,7 @@ import { markEntered3d, track } from "@/features/analytics/track";
 import { isMusicMuted, startStoreMusic, subscribeMusicMuted, toggleMusicMuted } from "../music";
 import { getSensitivity, resetTouchInput, SENSITIVITY_LEVELS, setSensitivity, type SensitivityId } from "../input/touch-input";
 import { findPiece } from "@/lib/club/wardrobe";
+import { useGoldie } from "../goldie/goldie-store";
 import { useStoreUi } from "../ui-store";
 import { wasDressed } from "../wardrobe/wearing";
 
@@ -116,6 +117,8 @@ function ClothesRow() {
 export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter: () => void }) {
   const [sens, setSens] = useState<SensitivityId>(getSensitivity);
   const lockError = useStoreUi((s) => s.lockError);
+  const goldie = useGoldie((s) => s.on);
+  const waitingFor = useGoldie((s) => (s.phase === "calling" ? s.wantedTitle : null));
   const resumed = enteredOnce;
 
   const enter = () => {
@@ -145,8 +148,8 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
     onEnter();
   };
 
-  const title = resumed ? "Paused" : "Welcome in";
-  const action = resumed ? "Resume shopping" : "Enter the store";
+  const title = waitingFor ? "Goldie is waiting for you" : resumed ? "Paused" : "Welcome in";
+  const action = waitingFor ? "Follow Goldie" : resumed ? "Resume shopping" : "Enter the store";
 
   return (
     <div className="fixed inset-0 z-20 flex overflow-y-auto overscroll-contain bg-[#0d0f0e]/60 p-3 pt-[4.25rem] backdrop-blur-md sm:p-6 sm:pt-6 short:pt-[4.25rem]" role="dialog" aria-modal="true" aria-labelledby="pause-title">
@@ -160,7 +163,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
             </div>
             <h1 id="pause-title" className="mt-4 font-display text-3xl leading-tight text-[#0d0f0e] sm:text-4xl short:mt-3 short:text-2xl">{title}</h1>
             <p className="mt-1.5 text-sm text-[#5b615d]">
-              {touchMode ? "Walk up to a shelf, look at a product and tap the hand button to see it." : "Walk up to a shelf, aim at a product and press E to see it."}
+              {waitingFor ? `The golden dog runs ahead of you to “${waitingFor}”. Just walk after him.` : touchMode ? "Walk up to a shelf, look at a product and tap the hand button to see it." : "Walk up to a shelf, aim at a product and press E to see it."}
             </p>
 
             <h2 className="mt-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#5b615d] short:mt-3">Controls</h2>
@@ -171,6 +174,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <TouchRow icon={ICON.hand} title="Hand button" label="See the product in front of you" />
                 <TouchRow icon={ICON.cart} title="Cart button" label="Review your cart & pay" />
                 <TouchRow icon={ICON.map} title="Round map" label="Tap it to see the whole mall" />
+                {goldie && <TouchRow icon={ICON.hand} title="Goldie, the golden dog" label="Tap him: he walks you to anything" />}
               </ul>
             ) : (
               <ul className="mt-1 grid divide-y divide-[#ecebe3] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
@@ -180,6 +184,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <Row keys={<Key>E</Key>} label="See a product" hint="Details & add to trolley" />
                 <Row keys={<Key>N</Key>} label="Mall map" hint="Pin a place, follow the way" />
                 <Row keys={<Key>R</Key>} label="Rewards" hint="Points, vouchers, giveaways" />
+                {goldie && <Row keys={<Key>T</Key>} label="Talk to Goldie" hint="He walks you to anything" />}
                 <Row keys={<Key>F</Key>} label="Fitting room" hint="Clothes, hats, costumes" />
                 <Row keys={<Key>G</Key>} label="Dance" hint="Or a number key" />
                 <Row keys={<Key>C</Key>} label="Open cart" />

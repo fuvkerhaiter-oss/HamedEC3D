@@ -39,6 +39,7 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 
 **AI assistant "Goldie"** (live since 2026-12-26; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, test button, unanswered questions to teach, chats). Free and without a key: Google Gemma 4 on the shop's own Cloudflare account through the Worker `goldie-brain` (10,000 neurons a day, about 130 to 170 answers; then Goldie hides until midnight UTC). With a payment card on file at Vercel, NVIDIA Nemotron answers first.
 - Exam with the real free model (`BRAIN=free npm run agent:exam`, needs a temporary TEST_TOKEN on the Worker): 26 of 27, the miss was fixed and that situation then right 3 of 3 times.
+- Goldie also lives in the 3D store as a golden dog who walks people to products, shops and places and tells price, sizes and stock there (speech bubble at his head). Checked on a computer and in phone views; no measurable cost in speed.
 - ★ Owner: load the privacy texts again in Admin → Pages (paragraph about the assistant, EN and FR) and have them reviewed.
 ★ Nightly job: `CRON_SECRET` is not among the project's settings in Vercel, so `/api/cron/maintenance` answers 401 and never runs (old chats, unpaid orders, reminders).
 ★ Vercel's terms allow the Hobby plan only for personal, non-commercial use: the shop needs the Pro plan.

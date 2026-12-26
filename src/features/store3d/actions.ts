@@ -1,6 +1,7 @@
 "use client";
 
 import { useCart } from "@/features/cart/cart-store";
+import { openGoal, talkToGoldie } from "./goldie/goldie-store";
 import { useStoreUi } from "./ui-store";
 import { pressClaw } from "./wing/claw-machine";
 import { requestSpin } from "./wing/lucky-wheel";
@@ -13,7 +14,12 @@ import { requestSpin } from "./wing/lucky-wheel";
 /** Interact with what the crosshair is on. Returns false when nothing is targeted. */
 export function interactWithTarget(): boolean {
   const ui = useStoreUi.getState();
-  if (!ui.locked || !ui.target) return false;
+  if (!ui.locked) return false;
+  if (!ui.target) return openGoal(); // beside Goldie at the goal: no need to aim
+  if (ui.target.kind === "goldie") {
+    if (!openGoal()) talkToGoldie();
+    return true;
+  }
   if (ui.target.kind === "wheel") {
     requestSpin(); // stays in play: the shopper watches the wheel
     return true;

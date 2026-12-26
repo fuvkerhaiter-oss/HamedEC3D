@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 type P3 = readonly [number, number, number];
 
-interface Balloon {
+export interface Balloon {
   from: P3;
   to: P3;
   /** Thickest radius. */
@@ -23,7 +23,7 @@ interface Balloon {
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** One balloon as a closed surface along a gently bent line. */
-function balloon({ from, to, r, bow = [0, 0, 0], taper = 0, point = 0 }: Balloon, q: number): THREE.BufferGeometry {
+export function balloon({ from, to, r, bow = [0, 0, 0], taper = 0, point = 0 }: Balloon, q: number): THREE.BufferGeometry {
   const a = new THREE.Vector3(...from);
   const b = new THREE.Vector3(...to);
   const mid = a.clone().add(b).multiplyScalar(0.5).add(new THREE.Vector3(...bow).multiplyScalar(2));
@@ -74,7 +74,7 @@ function balloon({ from, to, r, bow = [0, 0, 0], taper = 0, point = 0 }: Balloon
   return g;
 }
 
-function knot([x, y, z]: P3, r: number): THREE.BufferGeometry {
+export function knot([x, y, z]: P3, r: number): THREE.BufferGeometry {
   const g = new THREE.SphereGeometry(r, 18, 12);
   g.deleteAttribute("uv");
   return g.translate(x, y, z);

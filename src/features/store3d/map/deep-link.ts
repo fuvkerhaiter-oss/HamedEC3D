@@ -1,3 +1,4 @@
+import { readGuide } from "@/lib/store-guide";
 import type { Vec3 } from "../env/types";
 import { allPlaces } from "./places";
 
@@ -16,6 +17,12 @@ export function startFromLink(search: string): { spawn: Vec3; yaw: number } | nu
 export const wantsWardrobe = (search: string): "outfit" | "champions" | null => {
   const v = new URLSearchParams(search).get("wardrobe");
   return v === null ? null : v === "champions" ? "champions" : "outfit";
+};
+
+/** /store?goldie=product:cat-fountain: Goldie waits at the doors and walks ahead to it (lib/store-guide). */
+export const wantsGoldie = (search: string): string | null => {
+  const to = new URLSearchParams(search).get("goldie");
+  return readGuide(to) ? to : null;
 };
 
 /** /store?map=1 opens with the mall map. */

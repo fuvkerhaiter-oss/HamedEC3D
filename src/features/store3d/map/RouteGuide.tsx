@@ -32,6 +32,12 @@ function arrowGeometry(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); // points along −z
 }
 
+/** Goldie's paw prints instead of arrows: heel and four toes, pointing along −z. */
+function pawGeometry(): THREE.BufferGeometry {
+  const oval = (x: number, y: number, rx: number, ry: number, turn: number) => new THREE.Shape().absellipse(x, y, rx, ry, 0, Math.PI * 2, false, turn);
+  return new THREE.ShapeGeometry([oval(0, -0.13, 0.19, 0.15, 0), oval(-0.23, 0.06, 0.065, 0.1, 0.4), oval(-0.09, 0.2, 0.07, 0.11, 0.12), oval(0.09, 0.2, 0.07, 0.11, -0.12), oval(0.23, 0.06, 0.065, 0.1, -0.4)], 10).rotateX(-Math.PI / 2);
+}
+
 /** Fills `out` with the point `d` metres further along the route from (seg, t); returns the heading, or null past its end. */
 function along(p: readonly Point[], seg: number, t: number, d: number, out: THREE.Vector3): number | null {
   let left = d;
@@ -50,14 +56,14 @@ function along(p: readonly Point[], seg: number, t: number, d: number, out: THRE
   return null;
 }
 
-export function RouteGuide() {
+export function RouteGuide({ paws = false }: { paws?: boolean }) {
   const dest = useRoute((s) => s.dest);
   const arrows = useRef<THREE.InstancedMesh>(null);
   const pin = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   const wait = useRef(0);
   const at = useRef({ off: 0, left: 0, seg: 0, t: 0 });
-  const geo = useMemo(() => arrowGeometry(), []);
+  const geo = useMemo(() => (paws ? pawGeometry() : arrowGeometry()), [paws]);
   useEffect(() => () => geo.dispose(), [geo]);
 
   useFrame(({ camera, clock }, dt) => {
@@ -69,8 +75,10 @@ export function RouteGuide() {
       wait.current = 0.2;
       at.current = progress(route.points, x, z);
       if (Math.hypot(goal.x - x, goal.z - z) < ARRIVED) {
-        useStoreUi.getState().showToast(`You have arrived: ${goal.name}`);
+        const { onArrive } = useRoute.getState();
         clear();
+        if (onArrive) onArrive();
+        else useStoreUi.getState().showToast(`You have arrived: ${goal.name}`);
         return;
       }
       if (at.current.off > LOST) {
@@ -82,11 +90,18 @@ export function RouteGuide() {
     const im = arrows.current;
     if (im) {
       const shift = (clock.elapsedTime * 1.5) % GAP;
+      const step = Math.floor((clock.elapsedTime * 1.5) / GAP);
       for (let i = 0; i < N; i++) {
         const d = 1.6 + i * GAP + shift;
         const yaw = along(route.points, at.current.seg, at.current.t, d, P);
         // Grow in close by, shrink away in the distance.
         const k = yaw === null ? 0 : Math.min(1, (d - 1.6) / 0.8, (1.6 + N * GAP - d) / 4);
+        // Left paw, right paw: a print keeps its side while it glides on.
+        if (paws && yaw !== null) {
+          const side = (i - step) % 2 ? 0.2 : -0.2;
+          P.x += Math.cos(yaw) * side;
+          P.z -= Math.sin(yaw) * side;
+        }
         P.y = MALL_FLOOR_Y + 0.03;
         im.setMatrixAt(i, M.compose(P, Q.setFromAxisAngle(UP, yaw ?? 0), S.setScalar(Math.max(0.0001, k))));
       }

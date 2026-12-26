@@ -87,6 +87,19 @@ test("a shopper asks, the assistant searches the real catalogue, shows cards, an
   assert.doesNotMatch(JSON.stringify(await t.sql`select * from public.agent_conversations`), new RegExp(one.chat.secret), "the secret itself is never stored");
 });
 
+test("a product it names gets its card and the way into the 3D store, also when it forgot to show it", async () => {
+  let name = "";
+  const r = await say([{ blocks: [{ tool: "search_products", input: {} }] }, (s) => {
+    name = JSON.parse(lastResult(s).content).products[1].name;
+    return { blocks: [{ text: `I would take the ${name}.` }] };
+  }], { message: "What is good?" });
+  assert.deepEqual(r.cards.map((c) => c.kind === "products" && c.items.map((i) => [i.name, i.inStore])), [[[name, true]]]);
+  const walk = await say([{ blocks: [{ tool: "guide_in_store", input: { place: "wheel" } }] }, { blocks: [{ text: "Come along!" }] }], { message: "Take me to the lucky wheel" });
+  assert.deepEqual(walk.cards, [{ kind: "guide", to: "place:wheel", title: "Lucky wheel" }]);
+  const no = await say([{ blocks: [{ tool: "guide_in_store", input: { product: "no-such-thing" } }] }, { blocks: [{ tool: "guide_in_store", input: {} }] }, { blocks: [{ text: "Sorry." }] }], { message: "Take me there" });
+  assert.deepEqual(no.cards, []);
+});
+
 test("the reviewer takes back an invented price, once", async () => {
   const r = await say([{ blocks: [{ text: "It costs only €3.33 today." }] }, (s) => {
     assert.match(String(s.messages.at(-1)!.content), /€3\.33 is in nothing you looked up/);

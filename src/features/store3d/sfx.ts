@@ -89,3 +89,24 @@ export function playWheelWin(): void {
     o.stop(t + 0.52);
   });
 }
+
+/** Goldie's voice: two short, soft squeaky barks (a balloon dog, after all). */
+export function playWoof(): void {
+  const a = audio();
+  if (!a) return;
+  [0, 0.17].forEach((wait, i) => {
+    const t = a.currentTime + wait;
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(330 + i * 60, t);
+    o.frequency.exponentialRampToValueAtTime(720 + i * 90, t + 0.035);
+    o.frequency.exponentialRampToValueAtTime(240, t + 0.13);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.075, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.14);
+    o.connect(g).connect(a.destination);
+    o.start(t);
+    o.stop(t + 0.15);
+  });
+}

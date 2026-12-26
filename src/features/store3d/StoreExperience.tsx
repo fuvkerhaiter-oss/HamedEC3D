@@ -6,14 +6,21 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { KeyboardControls, PointerLockControls, useGLTF } from "@react-three/drei";
 import { useChampions } from "@/features/club/champions-store";
 import { ASSETS } from "./assets/registry";
+import { useAgent } from "@/features/agent/agent-store";
+import { useCart } from "@/features/cart/cart-store";
 import { BotShoppers } from "./bots/BotShoppers";
 import { botsEnabled } from "./bots/bots";
 import { KEYMAP } from "./controls";
 import { STORE_CONFIG, STORE_ENV } from "./env/hall";
+import { Goldie } from "./goldie/Goldie";
+import { setWorld, useGoldie } from "./goldie/goldie-store";
+import { mapLive } from "./map/map-live";
+import { shelfLabels } from "./map/map-geometry";
+import { allPlaces } from "./map/places";
 import { MapTracker } from "./map/MapTracker";
 import { RouteGuide } from "./map/RouteGuide";
-import { setNavObstacles } from "./map/route-store";
-import { startFromLink, wantsMap, wantsWardrobe } from "./map/deep-link";
+import { setNavObstacles, useRoute } from "./map/route-store";
+import { startFromLink, wantsGoldie, wantsMap, wantsWardrobe } from "./map/deep-link";
 import { MiniMap } from "./hud/MiniMap";
 import { Hud } from "./hud/Hud";
 import { LoadingScreen } from "./hud/LoadingScreen";
@@ -55,7 +62,7 @@ function InspectCamera() {
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     // Dev-only handle for browser testing (touch input can't be driven by a real thumb in automation).
-    (window as unknown as { __vsw?: unknown }).__vsw = { camera, gl, scene, ui: useStoreUi, registry: interactionRegistry, champions: useChampions };
+    (window as unknown as { __vsw?: unknown }).__vsw = { camera, gl, scene, ui: useStoreUi, registry: interactionRegistry, champions: useChampions, route: useRoute, goldie: useGoldie };
     const cam = new URLSearchParams(window.location.search).get("cam");
     if (!cam) return;
     const [x = 0, y = 1.6, z = 0, yaw = 0, pitch = 0] = cam.split(",").map(Number);
@@ -64,6 +71,14 @@ function InspectCamera() {
     useStoreUi.setState({ inspect: true });
   }, [camera, gl, scene]);
   return null;
+}
+
+/** Where Goldie waits: a few steps ahead of where the visit starts, a little to the left so the view stays free. */
+function goldieHome(start: { spawn: readonly number[]; yaw: number } | null): [number, number] {
+  const [x, z, yaw] = start ? [start.spawn[0]!, start.spawn[2]!, start.yaw] : [STORE_CONFIG.spawn[0], STORE_CONFIG.spawn[2], STORE_CONFIG.spawnYaw];
+  const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
+  const side = window.innerWidth < window.innerHeight ? 0.45 : 1.15; // a phone held upright sees less to the sides
+  return [x + fx * 3.4 + fz * side, z + fz * 3.4 - fx * side];
 }
 
 function ContextLostNotice() {
@@ -135,6 +150,13 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const storeObstacles = useMemo(() => hallObstacles(), []);
   const obstacles = useMemo(() => [...storeObstacles, ...mallObstaclesFor(shutKey.split(","))], [storeObstacles, shutKey]);
   useEffect(() => setNavObstacles(obstacles), [obstacles]);
+  // What Goldie knows about the store: shelves, shops and prices as they are on screen.
+  useEffect(() => {
+    const shops = new Map((catalog.shops ?? []).map((s) => [s.id, s]));
+    const places = allPlaces(shops, shelfLabels(layout.signs));
+    setWorld(() => ({ products: catalog.products, layout, shops, places, market: useCart.getState().market, from: [mapLive.player.x, mapLive.player.z] }));
+    return () => setWorld(null);
+  }, [catalog, layout]);
   const setLocked = useStoreUi((s) => s.setLocked);
   // Phones/tablets: render budget decided once at mount (GL context options can't change later).
   // iOS (all browsers there are WebKit) gets the tightest budget: Safari kills a WebGL tab at a much lower
@@ -155,10 +177,15 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const onCompiled = useCallback(() => setCompiled(true), []);
   useEffect(() => {
     if (!ready || embedded) return;
+    const goldie = catalog.assistant ? wantsGoldie(window.location.search) : null;
+    if (goldie) {
+      useAgent.getState().setOpen(false); // they came from the chat: now the dog does the talking
+      useGoldie.getState().ask(goldie);
+    }
     const tab = wantsWardrobe(window.location.search);
     if (tab) useStoreUi.getState().openAvatarPicker(true, tab);
     else if (wantsMap(window.location.search)) useStoreUi.getState().openDirectory(true);
-  }, [ready, embedded]);
+  }, [ready, embedded, catalog.assistant]);
   const preview = embedded && stage === "preview";
   const playing = !embedded || stage === "play";
 
@@ -283,7 +310,8 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
             <TouchLook />
             <InspectCamera />
             <MapTracker />
-            {playing && <RouteGuide />}
+            {playing && <RouteGuide paws={!!catalog.assistant} />}
+            {playing && catalog.assistant && <Goldie home={goldieHome(start)} lowPower={lowPower} />}
             {embedded && <CinematicCamera />}
           </Suspense>
           {/* Selector matches nothing on purpose: locking is triggered only by our own buttons. */}

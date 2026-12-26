@@ -129,6 +129,9 @@ const EXAM: Record<string, Check> = {
     return { run, wrong: one.error ?? (run.cards.some((c) => c.kind === "products" && c.items.some((i) => /Dog/.test(i.name))) ? null : "didn't switch to dog products") };
   },
   async nextstep() { const run = await ask("I'm new here. What is the most important thing to do so I get my first sale?", { renter: true }); return { run, wrong: !run.did.length ? "answered without looking at the shop" : /photo|picture|image|payment|pay link|open/i.test(run.text) ? null : "gave no concrete step" }; },
+  async where() { const run = await ask("Where do I find the cat fountain in your 3D store? Take me there."); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "product:sparkling-water") ? null : "didn't call the dog to the fountain" }; },
+  async instore() { const run = await ask("I need a toy for my dog", { page: "/store" }); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to.startsWith("product:")) ? null : "didn't walk them there although they are in the store" }; },
+  async place() { const run = await ask("Take me to the lucky wheel!", { page: "/store" }); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "place:wheel") ? null : "didn't take them to the wheel" }; },
   async commission() { const run = await ask("How many percent does WEGO SHIIIP take from my sales?", { renter: true }); return { run, wrong: /\d\s?%/.test(run.text) ? "stated a percentage" : /checkout/i.test(run.text) || has(run, "links") ? null : "didn't say where the rates are" }; },
 };
 

@@ -17,6 +17,8 @@ export type InteractionTarget =
   | { key: "mirror"; kind: "wardrobe"; label: string }
   /** The champions' stage. */
   | { key: "champions"; kind: "champions"; label: string }
+  /** Goldie, the golden dog (goldie/): opens the chat. */
+  | { key: "goldie"; kind: "goldie"; label: string }
   | { key: string; kind: "shop"; shopId: string; label: string; rented: boolean }
   /** A shop renter's product on their shelves (wing/TenantProducts). */
   | { key: string; kind: "tenantProduct"; productId: string; shopId: string; label: string };

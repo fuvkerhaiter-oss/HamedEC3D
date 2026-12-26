@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowUp, ArrowUpRight, Check, Circle, CircleDot, Hourglass, RotateCcw, ShoppingCart, Square, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Check, Circle, CircleDot, Hourglass, PawPrint, RotateCcw, ShoppingCart, Square, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "@/components/SmartLink";
 import { useCart } from "@/features/cart/cart-store";
 import { MAX_MESSAGE, type AgentCard, type Audience } from "@/lib/agent/events";
 import { resizedImageUrl } from "@/lib/catalog/image";
+import { guideLink } from "@/lib/store-guide";
 import { type Entry, useAgent } from "./agent-store";
 import { GoldieIcon } from "./GoldieIcon";
 import { PageLink } from "./PageLink";
+import { useGuideHost } from "./guide-host";
 import { RichText } from "./RichText";
 
 const START: Record<Audience, { hello: string; ideas: string[] }> = {
-  shopper: { hello: "Hi, I'm Goldie. I can find the right thing for your pet, fill your cart, check your order or show you around the mall.", ideas: ["Help me find something for my dog", "Where is my order?", "What does delivery cost?", "I want to return something"] },
+  shopper: { hello: "Hi, I'm Goldie. I can find the right thing for your pet, fill your cart, check your order, or run ahead of you to any shelf of our 3D store.", ideas: ["Help me find something for my dog", "Where is my order?", "What does delivery cost?", "I want to return something"] },
   renter: { hello: "Hi, I'm Goldie. I can set up your shop with you: write your products, check what's missing and explain your numbers.", ideas: ["What should I do next?", "Write a new product with me", "How is my shop doing?", "Open my shop to shoppers"] },
 };
 
@@ -171,13 +173,32 @@ function Said({ entry, busy, leave }: { entry: Entry; busy: boolean; leave: () =
   );
 }
 
+/** Starts the walk with Goldie, the dog: right away inside the 3D store, by a link into it from everywhere else. */
+function WalkThere({ to, title, leave, small = false }: { to: string; title: string; leave: () => void; small?: boolean }) {
+  const go = useGuideHost((s) => s.go);
+  const look = small
+    ? "flex w-full items-center justify-center gap-2 rounded-lg bg-amber/25 px-3 py-2 text-sm font-semibold transition hover:bg-amber/45"
+    : "flex w-full items-center gap-3 rounded-xl bg-amber p-3 text-left font-semibold transition hover:bg-amber-deep";
+  const inside = small ? (
+    <><PawPrint aria-hidden className="h-4 w-4" />Goldie, take me there<span className="sr-only">: {title}</span></>
+  ) : (
+    <>
+      <GoldieIcon size={44} className="rounded-full" />
+      <span className="min-w-0 flex-1"><span className="block leading-snug">Goldie, take me there</span><span className="block truncate text-sm font-normal">{title}</span></span>
+      <PawPrint aria-hidden className="h-6 w-6 shrink-0" />
+    </>
+  );
+  if (go) return <button type="button" onClick={() => go(to)} className={look}>{inside}</button>;
+  return <Link href={guideLink(to)} onClick={leave} className={look}>{inside}</Link>;
+}
+
 function Card({ card, choice, busy, leave, decide }: { card: AgentCard; choice?: "yes" | "no"; busy: boolean; leave: () => void; decide: (yes: boolean) => void }) {
   switch (card.kind) {
     case "products":
       return (
         <ul className="divide-y divide-line overflow-hidden rounded-xl bg-white ring-1 ring-line">
           {card.items.map((p) => (
-            <li key={p.slug} className="flex items-center gap-3 p-2.5">
+            <li key={p.slug} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-2.5">
               <Link href={`/catalog/${p.slug}`} onClick={leave} className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand text-center text-[11px] leading-tight text-ink-soft">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -186,10 +207,13 @@ function Card({ card, choice, busy, leave, decide }: { card: AgentCard; choice?:
                 <span className="min-w-0"><span className="line-clamp-2 font-semibold leading-snug">{p.name}</span><span className="text-sm">{p.soldOut ? "Sold out" : (p.price ?? "")}</span></span>
               </Link>
               {p.variantId && !p.soldOut && <AddButton variantId={p.variantId} name={p.name} />}
+              {p.inStore && <WalkThere to={`product:${p.slug}`} title={p.name} leave={leave} small />}
             </li>
           ))}
         </ul>
       );
+    case "guide":
+      return <WalkThere to={card.to} title={card.title} leave={leave} />;
     case "links":
       return (
         <ul className="flex flex-wrap gap-2">

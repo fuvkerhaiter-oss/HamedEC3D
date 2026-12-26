@@ -12,11 +12,15 @@ export interface ProductCard {
   soldOut: boolean;
   /** Set when there is exactly one choice: it can go into the cart from the card. */
   variantId: string | null;
+  /** It stands on a shelf of the 3D store: Goldie can walk them there. */
+  inStore: boolean;
 }
 
 /** Things the assistant shows besides text. */
 export type AgentCard =
   | { kind: "products"; items: ProductCard[] }
+  /** Goldie, the dog in the 3D store, walks ahead of them (`to`: lib/store-guide). */
+  | { kind: "guide"; to: string; title: string }
   | { kind: "links"; items: { label: string; href: string }[] }
   /** The person proves an order is theirs in this form; nothing typed there goes through the assistant. */
   | { kind: "order-lookup"; target: "order" | "withdraw" }

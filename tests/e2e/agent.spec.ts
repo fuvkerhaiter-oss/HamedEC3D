@@ -63,6 +63,21 @@ test("the door refuses nonsense and other sites", async ({ request }) => {
   expect((await request.post("/api/agent", { data: { ...ok, message: "hi" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
 });
 
+test("from the chat into the 3D store: Goldie, the golden dog, waits to walk ahead", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/contact");
+  await page.getByRole("button", { name: "Ask Goldie" }).click();
+  const chat = page.getByRole("region", { name: "Goldie" });
+  await chat.getByRole("button", { name: "Help me find something for my dog" }).click();
+  const walk = chat.getByRole("link", { name: /Goldie, take me there/ }).first();
+  await expect(walk).toHaveAttribute("href", /^\/store\?goldie=product%3A[a-z0-9-]+$/);
+  await walk.click();
+  await expect(page.getByRole("heading", { name: "Goldie is waiting for you" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/The golden dog runs ahead of you to “.+”/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Follow Goldie" })).toBeVisible();
+  await expect(chat).toHaveCount(0); // the chat has made room
+});
+
 test("the owner tests Goldie with one button, and the switches stay as they were", async ({ page, baseURL }) => {
   const sql = createSql(`postgres://postgres:postgres@127.0.0.1:${E2E_DB_PORT}/postgres`, 1);
   const [email, password] = ["e2e-goldie@megamarket.test", "e2e-admin-password-42"];

@@ -113,6 +113,21 @@ function clear(g: NavGrid, a: Point, b: Point, tight: boolean): boolean {
   return true;
 }
 
+/** Can one walk straight from a to b? */
+export const inSight = (g: NavGrid, a: Point, b: Point): boolean => clear(g, a, b, true);
+
+/** The point `d` metres along a way. */
+export function pointAt(p: readonly Point[], d: number): Point {
+  let left = d;
+  for (let i = 1; i < p.length; i++) {
+    const [[ax, az], [bx, bz]] = [p[i - 1]!, p[i]!];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (left <= len) return len ? [ax + ((bx - ax) * left) / len, az + ((bz - az) * left) / len] : [ax, az];
+    left -= len;
+  }
+  return p[p.length - 1]!;
+}
+
 export interface Route {
   points: Point[];
   /** Metres. */

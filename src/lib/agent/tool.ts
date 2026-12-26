@@ -8,7 +8,7 @@ import type { CartLineInput } from "../cart/pricing";
 import type { MarketId } from "../markets";
 import type { LeaseRow } from "../rentals/service";
 import type { TenantRow } from "../tenants/service";
-import type { AgentCard, AgentEvent, Audience } from "./events";
+import type { AgentCard, AgentEvent, Audience, ProductCard } from "./events";
 
 export interface ToolContext {
   db: Db;
@@ -23,6 +23,8 @@ export interface ToolContext {
   shop: { tenant: TenantRow; leases: LeaseRow[] } | null;
   market: MarketId;
   cart: CartLineInput[];
+  /** Products it looked up in this answer: one it names gets its card, with the way into the 3D store, even if it forgot to show it. */
+  found: Map<string, ProductCard>;
   show(card: AgentCard): void;
   emit(event: AgentEvent): void;
 }

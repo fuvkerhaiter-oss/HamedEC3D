@@ -1,13 +1,17 @@
 "use client";
 
 import { Hand } from "lucide-react";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { CartButton } from "@/components/CartButton";
 import { AgentLauncher } from "@/features/agent/AgentLauncher";
+import { useAgent } from "@/features/agent/agent-store";
+import { useGuideHost } from "@/features/agent/guide-host";
 import { MarketSwitch } from "@/components/MarketSwitch";
 import { useCart } from "@/features/cart/cart-store";
 import { useClub } from "@/features/club/club-store";
 import { interactWithTarget, openCartFromStore, openClubFromStore, openWardrobeFromStore } from "../actions";
+import { GoldieSays } from "../goldie/GoldieSays";
+import { talkToGoldie, useGoldie } from "../goldie/goldie-store";
 import { useNet } from "../multiplayer/net";
 import { followClub } from "../wardrobe/wearing";
 import { getMusicVolume, isMusicMuted, setMusicDucked, setMusicVolume, stopStoreMusic, subscribeMusicMuted, toggleMusicMuted } from "../music";
@@ -56,6 +60,8 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
         openClubFromStore();
       } else if (e.code === "KeyF") {
         openWardrobeFromStore();
+      } else if (e.code === "KeyT") {
+        if (useGoldie.getState().on) talkToGoldie();
       } else if (e.code === "KeyM") {
         toggleMusicMuted();
       }
@@ -65,13 +71,29 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
   }, []);
 
   useEffect(() => followClub(), []);
+  // Before the first step into the store the start menu stays (it also dresses the shopper).
+  const chatOpen = useAgent((s) => s.open);
+  const [walked, setWalked] = useState(false);
+  if (locked && !walked) setWalked(true);
+  // "Goldie, take me there" in the chat: close it, back into the store, and off he goes.
+  useEffect(() => {
+    if (!catalog.assistant) return;
+    useGuideHost.setState({
+      go: (to) => {
+        useAgent.getState().setOpen(false);
+        useGoldie.getState().ask(to);
+        if (walked) useStoreUi.getState().requestLock();
+      },
+    });
+    return () => useGuideHost.setState({ go: null });
+  }, [catalog.assistant, walked]);
   const dancing = useNet((s) => s.myEmote !== null);
 
   // The club is loaded once the shopper walks in, so discoveries and the lucky wheel count from the first step.
-  const entered = locked && ready;
+  const inStore = locked && ready;
   useEffect(() => {
-    if (entered && !useClub.getState().data) void useClub.getState().load();
-  }, [entered]);
+    if (inStore && !useClub.getState().data) void useClub.getState().load();
+  }, [inStore]);
 
   // Background music: full volume while walking, quieter in menus, fades out when leaving the store.
   useEffect(() => {
@@ -94,7 +116,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
     [],
   );
 
-  const showPause = ready && !locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
+  const showPause = ready && !locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect && !(catalog.assistant && chatOpen && walked);
   const showTouchControls = touchMode && ready && locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
 
   return (
@@ -119,12 +141,13 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
             ) : (
               <kbd className="rounded-md bg-cream px-2 py-0.5 font-mono text-sm text-ink">E</kbd>
             )}
-            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "directory" ? "Open the mall map" : target.kind === "club" ? "Open your rewards" : target.kind === "wardrobe" ? "Change your clothes" : target.kind === "champions" ? "See the best shoppers" : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
+            <span className="truncate text-sm sm:text-base">{target.kind === "claw" ? clawPhaseLabel[clawPhase] : target.kind === "wheel" ? "Spin the lucky wheel" : target.kind === "tenantProduct" ? `See ${target.label}` : target.kind === "directory" ? "Open the mall map" : target.kind === "club" ? "Open your rewards" : target.kind === "wardrobe" ? "Change your clothes" : target.kind === "champions" ? "See the best shoppers" : target.kind === "goldie" ? "Talk to Goldie" : target.kind === "shop" ? (target.rented ? `${target.label} · rented` : `Rent ${target.label}`) : "Review cart & checkout"}</span>
           </div>
         </div>
       )}
 
-      {locked && !touchMode && <KeyHelp />}
+      {catalog.assistant && <GoldieSays />}
+      {locked && !touchMode && <KeyHelp goldie={!!catalog.assistant} />}
 
       {showTouchControls && <TouchControls />}
       {showTouchControls && <SupportersScrollButtons />}
@@ -205,12 +228,12 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
   );
 }
 
-const HELP: [string, string][] = [["WASD", "walk"], ["E", "look at it"], ["N", "map"], ["F", "clothes"], ["C", "cart"], ["Esc", "all keys"]];
+const HELP: [string, string][] = [["WASD", "walk"], ["E", "look at it"], ["T", "ask Goldie"], ["N", "map"], ["F", "clothes"], ["C", "cart"], ["Esc", "all keys"]];
 /** The most important keys, on every background readable. It leaves after a while, so nothing stands in the view. */
-function KeyHelp() {
+function KeyHelp({ goldie }: { goldie: boolean }) {
   return (
     <ul className="pointer-events-none fixed bottom-4 left-4 z-10 flex animate-[vsw-key-help_26s_ease-in_forwards] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-ink/80 px-3.5 py-2 text-xs text-cream shadow-lg backdrop-blur">
-      {HELP.map(([key, what]) => (
+      {HELP.filter(([key]) => goldie || key !== "T").map(([key, what]) => (
         <li key={key} className="flex items-center gap-1.5"><kbd className="rounded bg-cream px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">{key}</kbd>{what}</li>
       ))}
     </ul>
