@@ -1,3 +1,5 @@
+import { openCheckouts } from "../tenants/checkout/setup";
+import { connectProvider } from "../payments/connect";
 import { shopSize, SHOP_UNITS } from "@/features/store3d/env/shops";
 import { shopWhere, type PublicShop, type PublicStorefront } from "@/features/rentals/format";
 import { loadAdSlides, loadDoorStyles, loadShopLogos, loadSignFonts, loadStorefronts } from "../tenants/service";
@@ -60,6 +62,14 @@ async function readShops(): Promise<PublicShop[]> {
     part("shop sign fonts", loadSignFonts(sql)),
     part("shop ad slides", loadAdSlides(sql)),
   ]);
+  // Shops whose shoppers can pay right here (lib/tenants/checkout): their products get a "Buy now" button.
+  const { provider } = connectProvider();
+  const open = provider ? await openCheckouts(sql, Object.values(storefronts).map((s) => s.tenantId), provider.isTest).catch((e) => {
+    logError("shop checkouts failed", e);
+    partly = true;
+    return new Map<string, string>();
+  }) : new Map<string, string>();
+  for (const s of Object.values(storefronts)) for (const p of s.products) p.checkout = p.price > 0 && open.get(s.tenantId) === p.currency;
   const shops = toPublicShops(states, storefronts, doors, logos, signFonts, adSlides);
   if (partly) throw new PartlyLoaded(shops);
   return shops;
@@ -72,7 +82,7 @@ export function withEndedShopsFree(shops: PublicShop[], now = new Date()): Publi
 }
 
 const SHOPS_TTL_S = 900;
-const cachedShops = cachedPublic("public-shops-v1", SHOPS_TAG, readShops, {
+const cachedShops = cachedPublic("public-shops-v2", SHOPS_TAG, readShops, {
   ttl: SHOPS_TTL_S,
   fallback: (e) => {
     if (e instanceof PartlyLoaded) return e.shops;

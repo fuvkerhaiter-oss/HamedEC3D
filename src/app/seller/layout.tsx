@@ -1,3 +1,7 @@
+import { connectProvider } from "@/lib/payments/connect";
+import { getSql } from "@/lib/db/client";
+import { checkoutAllowed, ordersVisible } from "@/lib/tenants/checkout/setup";
+import { countShopOrders } from "@/lib/tenants/checkout/orders";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/SmartLink";
@@ -63,10 +67,13 @@ export default async function SellerLayout({ children }: { children: React.React
     );
   }
   const lease = currentLease(ctx.leases);
+  const sql = getSql();
+  const toOrder = (await ordersVisible(sql, ctx.tenant.id)) ? (await countShopOrders(sql, ctx.tenant.id)).todo : null;
+  const checkout = !!connectProvider().provider && (await checkoutAllowed(sql));
   const open = !!lease && ctx.tenant.storefront_open && !ctx.tenant.suspended;
   return (
     <div className="flex min-h-dvh flex-col bg-cream lg:flex-row">
-      <SellerNav brand={ctx.tenant.brand_name} shopLabel={lease ? shopLabel(lease.shop_id) : null} open={open} />
+      <SellerNav brand={ctx.tenant.brand_name} shopLabel={lease ? shopLabel(lease.shop_id) : null} open={open} toOrder={toOrder} checkout={checkout} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>

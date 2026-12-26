@@ -5,6 +5,7 @@ import { Badge, Card, Field, fmtDate, fmtMoney, PageHeader, Table } from "@/feat
 import { requirePage } from "@/lib/admin/guard";
 import { listMappings, listSuppliers } from "@/lib/admin/services/suppliers";
 import { getSql } from "@/lib/db/client";
+import { BrandText } from "@/components/Brand";
 import { adapterInfo } from "@/lib/suppliers/registry";
 import { deleteMappingAction } from "../../ops-actions";
 import { saveSourcingAction, saveSupplierCountriesAction } from "../../dropshipping/actions";
@@ -25,7 +26,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
   const info = adapterInfo(s.adapter_key);
   return (
     <>
-      <PageHeader eyebrow="Supplier" title={s.name} description={<span className="flex flex-wrap gap-2"><Badge tone={s.fulfillment_mode === "api" ? "blue" : "gray"}>{s.fulfillment_mode}</Badge>{s.is_mock && <Badge tone="ink">mock</Badge>}<span>{info.label}: {info.detail}</span></span>} actions={<Link className="btn-ghost" href="/admin/suppliers">← Suppliers</Link>} />
+      <PageHeader eyebrow="Supplier" title={s.name} description={<span className="flex flex-wrap gap-2"><Badge tone={s.fulfillment_mode === "api" ? "blue" : "gray"}>{s.fulfillment_mode}</Badge>{s.is_mock && <Badge tone="ink">mock</Badge>}<span><BrandText>{info.label}</BrandText>: <BrandText>{info.detail}</BrandText></span></span>} actions={<Link className="btn-ghost" href="/admin/suppliers">← Suppliers</Link>} />
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title={`Product mapping (${mappings.length})`} pad={false} className="xl:col-span-2">
           {mappings.length === 0 ? <p className="p-5 text-sm text-ink-soft">No SKUs mapped yet. Orders containing unmapped items are flagged for manual handling.</p> : (

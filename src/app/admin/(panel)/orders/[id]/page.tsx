@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import { randomUUID } from "node:crypto";
 import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
@@ -168,7 +169,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <ul className="mt-2 space-y-2">
                 {d.shipments.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-sm">
-                    <span className="font-medium">{s.carrier}</span>
+                    <span className="font-medium"><BrandText>{s.carrier}</BrandText></span>
                     {s.tracking_url ? <a href={s.tracking_url} target="_blank" rel="noreferrer noopener" className="font-mono text-brand underline">{s.tracking_number}</a> : <span className="font-mono">{s.tracking_number}</span>}
                     <StatusBadge status={s.status} />
                     {can("orders.manage") && (
@@ -260,7 +261,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <input type="hidden" name="requestId" value={randomUUID()} />{/* one refund per rendered form: a double submit is rejected */}
                   <Field label={`Amount (${paid.currency}, max ${toDecimalString({ amount: refundable, currency: paid.currency })})`}><input name="amount" inputMode="decimal" defaultValue={toDecimalString({ amount: refundable, currency: paid.currency })} className="admin-input font-mono" /></Field>
                   <Field label="Reason"><input name="reason" required placeholder="e.g. item arrived broken" className="admin-input" /></Field>
-                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="manual" className="h-4 w-4" /> I already refunded it myself in Stripe (just write it down here)</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="manual" className="h-4 w-4" /> <span><BrandText>I already refunded it myself in Stripe (just write it down here)</BrandText></span></label>
                   <input name="manualReference" placeholder="Refund number from Stripe (only if you ticked the box)" className="admin-input font-mono" aria-label="Provider refund reference" />
                 </ActionForm>
               </details>

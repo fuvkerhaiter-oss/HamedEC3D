@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandName } from "@/components/Brand";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import type { RentalCurrency, RentalPlanId, RentalQuote } from "@/lib/rentals/pricing";
@@ -351,7 +352,7 @@ export function RentShop({
                 <button type="submit" disabled={busy || !shopId} className="btn-yellow mt-6 w-full justify-center py-4 text-base disabled:opacity-60">
                   {busy ? "Opening secure payment…" : trial ? `Start my ${TRIAL_DAYS}-day free trial` : `Rent ${shop?.label ?? "shop"} · ${price}`}
                 </button>
-                <p className="mt-3 text-center text-xs text-white/70">Secure payment by Stripe. The shop is held for you for 30 minutes while you {trial ? "check your card" : "pay"}.</p>
+                <p className="mt-3 text-center text-xs text-white/70">Secure payment by <BrandName id="stripe" />. The shop is held for you for 30 minutes while you {trial ? "check your card" : "pay"}.</p>
               </div>
             </aside>
           </form>

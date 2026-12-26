@@ -9,18 +9,20 @@ const ITEMS = [
   { href: "/seller", label: "Overview", icon: "M3 12l9-8 9 8M5 10v10h14V10" },
   { href: "/seller/shop", label: "Brand & shop", icon: "M4 7h16l-1.5 4.5a2 2 0 01-1.9 1.5H7.4a2 2 0 01-1.9-1.5L4 7zm1 6v7h14v-7M9 20v-4h6v4" },
   { href: "/seller/products", label: "Products", icon: "M4 7l8-4 8 4-8 4-8-4zm0 0v10l8 4 8-4V7M12 11v10" },
+  { href: "/seller/orders", label: "Orders", icon: "M6 4h12v16l-3-2-3 2-3-2-3 2zM9 9h6M9 13h6" },
+  { href: "/seller/checkout", label: "Checkout", icon: "M4 5h2l2 10h9l2-7H7M10 19.5h.01M16 19.5h.01" },
   { href: "/seller/payments", label: "Getting paid", icon: "M3 7h18v10H3zM3 10h18M7 14h3" },
   { href: "/seller/billing", label: "Rent & billing", icon: "M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21zM10 8h4M10 12h4" },
 ];
 
 /** Dashboard navigation: sidebar on desktop, a collapsible bar on phones. */
-export function SellerNav({ brand, shopLabel, open }: { brand: string; shopLabel: string | null; open: boolean }) {
+export function SellerNav({ brand, shopLabel, open, toOrder, checkout }: { brand: string; shopLabel: string | null; open: boolean; /** New orders waiting; null = no Orders page. */ toOrder: number | null; checkout: boolean }) {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const active = (href: string) => (href === "/seller" ? path === href : path.startsWith(href));
   const links = (
     <nav className="flex flex-col gap-1" aria-label="Shop dashboard">
-      {ITEMS.map((i) => (
+      {ITEMS.filter((i) => (i.href === "/seller/orders" ? toOrder !== null : i.href === "/seller/checkout" ? checkout : true)).map((i) => (
         <Link
           key={i.href}
           href={i.href}
@@ -32,6 +34,7 @@ export function SellerNav({ brand, shopLabel, open }: { brand: string; shopLabel
             <path d={i.icon} />
           </svg>
           {i.label}
+          {i.href === "/seller/orders" && !!toOrder && <span className={`ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums ${active(i.href) ? "bg-ink text-white" : "bg-amber text-ink"}`}>{toOrder}<span className="sr-only"> to order</span></span>}
         </Link>
       ))}
     </nav>

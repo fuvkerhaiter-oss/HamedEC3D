@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, fmtMoney, Notice, PageHeader, StatusBadge, Table } from "@/features/admin/ui";
@@ -26,8 +27,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <div className="grid gap-3 md:grid-cols-2">
         {providers.map((p) => (
           <div key={p.id} className="rounded-2xl border border-line bg-white p-4">
-            <p className="flex items-center gap-2 font-medium">{p.name} <Badge tone={p.configured ? (p.mode === "live" ? "green" : "amber") : "gray"}>{p.configured ? p.mode : "not configured"}</Badge></p>
-            <p className="mt-1 text-sm text-ink-soft">{p.detail}</p>
+            <p className="flex items-center gap-2 font-medium"><BrandText>{p.name}</BrandText> <Badge tone={p.configured ? (p.mode === "live" ? "green" : "amber") : "gray"}>{p.configured ? p.mode : "not configured"}</Badge></p>
+            <p className="mt-1 text-sm text-ink-soft"><BrandText>{p.detail}</BrandText></p>
             {p.id === "stripe" && <p className="mt-2 font-mono text-[11px] text-ink-soft">Webhook endpoint: {site}/api/webhooks/stripe</p>}
           </div>
         ))}

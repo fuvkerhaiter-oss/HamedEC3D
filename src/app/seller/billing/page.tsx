@@ -1,3 +1,4 @@
+import { BrandName } from "@/components/Brand";
 import Link from "@/components/SmartLink";
 import { fmtDay, fmtPrice } from "@/features/rentals/format";
 import { ManageTrial } from "@/features/rentals/ManageTrial";
@@ -94,7 +95,7 @@ export default async function SellerBillingPage() {
               </>
             )}
           </Panel>
-          <Callout title="Invoices">Each payment&apos;s receipt comes from Stripe by email. Need an invoice with your company and VAT details? Contact us with your reference.</Callout>
+          <Callout title="Invoices">Each payment&apos;s receipt comes from <BrandName id="stripe" /> by email. Need an invoice with your company and VAT details? Contact us with your reference.</Callout>
         </div>
       </div>
     </>

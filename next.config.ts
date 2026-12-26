@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { baseSecurityHeaders, privateHeaders } from "./src/lib/security/headers";
+import { baseSecurityHeaders, privateHeaders, sellerSecurityHeaders } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
     const publicAsset = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
     return [
       { source: "/:path*", headers: base },
+      { source: "/seller/:path*", headers: sellerSecurityHeaders() },
       { source: "/models/:path*", headers: publicAsset },
       { source: "/audio/:path*", headers: publicAsset },
       { source: "/video/:path*", headers: publicAsset },
@@ -25,6 +26,7 @@ const nextConfig: NextConfig = {
       { source: "/fonts/:path*", headers: publicAsset },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/order", headers: noReferrer },
+      { source: "/shop-order", headers: noReferrer },
       // Token in the URL, but the page has a plain form: "no-referrer" would send "Origin: null" and the CSRF guard
       // would refuse the button. "same-origin" still never leaks the URL to other sites.
       { source: "/notify", headers: [{ key: "Referrer-Policy", value: "same-origin" }, { key: "Cache-Control", value: "private, no-store" }] },

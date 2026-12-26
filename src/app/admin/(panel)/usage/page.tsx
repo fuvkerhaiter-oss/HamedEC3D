@@ -1,3 +1,4 @@
+import { BrandName, BrandText } from "@/components/Brand";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, HBars, Notice, PageHeader } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";
@@ -32,7 +33,7 @@ function Meter({ item }: { item: UsageItem }) {
   return (
     <li className="py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="font-semibold">{item.label}</p>
+        <p className="font-semibold"><BrandText>{item.label}</BrandText></p>
         <Badge tone={level.tone}>{level.word}</Badge>
       </div>
       <div role="meter" aria-label={item.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-valuetext={`${pct}% used`} className="mt-2 h-2.5 overflow-hidden rounded-full bg-sand">
@@ -60,7 +61,7 @@ export default async function UsagePage() {
 
   return (
     <>
-      <PageHeader title="Limits & savings" description="How much of your Supabase and Vercel plans the shop uses, and what keeps it low." />
+      <PageHeader title="Limits & savings" description={<BrandText>How much of your Supabase and Vercel plans the shop uses, and what keeps it low.</BrandText>} />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card title="How full your plans are">
           <ul className="divide-y divide-line">{items.map((i) => <Meter key={i.id} item={i} />)}</ul>
@@ -77,8 +78,8 @@ export default async function UsagePage() {
           <p className="mt-4 border-t border-line pt-4 text-sm text-ink-soft">
             Database and files are measured. “About” means worked out from your own visitor log, on the high side. Every night the shop checks these numbers and puts a warning under Alerts from 70%.
             Supabase downloads (egress, {fmtBytes(PLANS.supabase[settings.supabase].downloads)} a month) can&apos;t be measured from here, but visitors no longer load files from Supabase. The official numbers are in{" "}
-            <a className="text-brand underline" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer">Supabase usage</a> and{" "}
-            <a className="text-brand underline" href="https://vercel.com/dashboard/usage" target="_blank" rel="noreferrer">Vercel usage</a>.
+            <a className="text-brand underline" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noreferrer"><BrandName id="supabase">Supabase usage</BrandName></a> and{" "}
+            <a className="text-brand underline" href="https://vercel.com/dashboard/usage" target="_blank" rel="noreferrer"><BrandName id="vercel">Vercel usage</BrandName></a>.
           </p>
         </Card>
 

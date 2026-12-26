@@ -304,8 +304,8 @@ async function queueLeaseConfirmation(tx: Db, l: LeaseRow) {
     ? [{ title: "Nothing to do.", body: "Your shop, sign and branding stay exactly as they are." }]
     : [
         { title: "We check your brand", body: "and put your brand name on your shop's sign in the 3D store, usually within 2 business days." },
-        { title: "Send us your branding:", body: "reply to this email with your logo, colours and the products you want shown." },
-        { title: "Your shop opens", body: "and shoppers walking the 3D store see it. We'll email you when it's live." },
+        { title: "Fill your shelves:", body: `sign in at ${site}/seller with this email address. Import your products from Shopify or a file, or add them by hand, and add your logo and colours. Prefer our help? Reply to this email with your logo and products.` },
+        { title: "Open your shop", body: "from the same dashboard when you're ready, and shoppers walking the 3D store can walk in." },
       ];
   const text = [
     `Hi ${l.contact_name},`,

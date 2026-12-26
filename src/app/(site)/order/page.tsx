@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import type { Metadata } from "next";
 import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
@@ -54,7 +55,7 @@ export default async function OrderPage({ searchParams }: { searchParams: Promis
           <ul className="mt-4 space-y-2 text-sm">
             {o.shipments.map((s) => (
               <li key={s.trackingNumber}>
-                {s.carrier} · {s.trackingUrl ? <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer" className="underline">{s.trackingNumber}</a> : s.trackingNumber}
+                <BrandText>{s.carrier}</BrandText> · {s.trackingUrl ? <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer" className="underline">{s.trackingNumber}</a> : s.trackingNumber}
                 <span className="text-ink-soft"> ({s.status.replaceAll("_", " ")})</span>
                 {s.events && s.events.length > 0 && (
                   <ol className="mt-2 space-y-1 border-l border-line pl-3 text-xs text-ink-soft">

@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo, BrandName, BrandText } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useMemo, useRef, useState } from "react";
@@ -35,7 +36,7 @@ export function Result({ state }: { state: SellerResult | null }) {
   );
 }
 
-export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: React.ReactNode; error?: string; children: React.ReactNode; htmlFor?: string }) {
+export function Field({ label, hint, error, children, htmlFor }: { label: React.ReactNode; hint?: React.ReactNode; error?: string; children: React.ReactNode; htmlFor?: string }) {
   return (
     <div>
       <label htmlFor={htmlFor} className="mb-1 block text-sm font-semibold">
@@ -58,7 +59,7 @@ export function PaymentLinkField({ name, defaultValue, error, label = "Payment l
         <p className={`mt-1.5 flex flex-wrap items-center gap-2 text-xs ${check.ok ? "text-emerald-800" : "text-red-700"}`}>
           {check.ok ? (
             <>
-              <span className="font-semibold">✓ {check.provider ? check.provider.name : `Link to ${check.host}`}</span>
+              <span className="font-semibold">✓ {check.provider ? <><BrandLogo id={check.provider.id} /> {check.provider.name}</> : `Link to ${check.host}`}</span>
               <a href={check.url} target="_blank" rel="noopener noreferrer" className="underline">
                 Test it<ArrowUpRight aria-hidden className="ml-1 inline h-3.5 w-3.5 align-[-3px]" />
               </a>
@@ -145,10 +146,10 @@ export function ProfileForm({
             <Field label="Website" htmlFor="website" error={fe.website}>
               <input id="website" name="website" className={inputCls} defaultValue={t.website ?? ""} placeholder="mybrand.com" />
             </Field>
-            <Field label="Instagram" htmlFor="instagram" error={fe.instagram}>
+            <Field label={<BrandName id="instagram" />} htmlFor="instagram" error={fe.instagram}>
               <input id="instagram" name="instagram" className={inputCls} defaultValue={t.instagram ?? ""} placeholder="mybrand" />
             </Field>
-            <Field label="TikTok" htmlFor="tiktok" error={fe.tiktok}>
+            <Field label={<BrandName id="tiktok" />} htmlFor="tiktok" error={fe.tiktok}>
               <input id="tiktok" name="tiktok" className={inputCls} defaultValue={t.tiktok ?? ""} placeholder="mybrand" />
             </Field>
             <Field label="Customer contact email" htmlFor="contactEmail" error={fe.contactEmail}>
@@ -217,7 +218,7 @@ export function DefaultLinkForm({ t, signName }: { t: Parameters<typeof ProfileF
       ).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v ?? ""} />
       ))}
-      <PaymentLinkField name="defaultPaymentUrl" defaultValue={t.default_payment_url} error={fe.defaultPaymentUrl} label="Default payment link (optional)" hint="Used for any product without its own link, e.g. your whole Shopify store or a PayPal.me link." />
+      <PaymentLinkField name="defaultPaymentUrl" defaultValue={t.default_payment_url} error={fe.defaultPaymentUrl} label="Default payment link (optional)" hint={<BrandText>Used for any product without its own link, e.g. your whole Shopify store or a PayPal.me link.</BrandText>} />
       <div className="flex flex-wrap items-center gap-3">
         <Submit>Save link</Submit>
         <Result state={state} />

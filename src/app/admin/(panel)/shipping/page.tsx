@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, Field, fmtMoney, Notice, PageHeader } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";
@@ -79,7 +80,7 @@ export default async function ShippingPage() {
                   <li key={m.id}>
                     <details className="rounded-xl border border-line">
                       <summary className="flex cursor-pointer flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                        <span className="font-medium">{m.name}</span>{m.carrier && <span className="text-ink-soft">{m.carrier}</span>}
+                        <span className="font-medium">{m.name}</span>{m.carrier && <span className="text-ink-soft"><BrandText>{m.carrier}</BrandText></span>}
                         <Badge>{m.rateType.replace("_", " ")}</Badge>{!m.isActive && <Badge>inactive</Badge>}
                         <span className="ml-auto font-mono text-xs">
                           {m.rateType === "fixed" ? fmtMoney(m.fixedAmount, m.currency) : `${m.rates.length} tier(s)`}{m.freeOverAmount !== null && ` · free ≥ ${fmtMoney(m.freeOverAmount, m.currency)}`}{m.minDays !== null && ` · ${m.minDays}–${m.maxDays ?? "?"} d`}

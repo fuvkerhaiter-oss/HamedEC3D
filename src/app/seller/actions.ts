@@ -7,7 +7,7 @@ import { bool } from "@/lib/admin/form";
 import { getMediaStorage } from "@/lib/media/storage";
 import { DoorStyleInput } from "@/lib/rentals/door-style";
 import { ownHosts, sellerAction } from "@/lib/tenants/access";
-import { ProductInput, ProfileInput } from "@/lib/tenants/schema";
+import { ProductInput, ProfileInput, SupplierInput } from "@/lib/tenants/schema";
 import {
   createProduct,
   deleteAdSlide,
@@ -19,6 +19,7 @@ import {
   setLogo,
   setProductStatus,
   setStorefrontOpen,
+  setSupplier,
   updateProduct,
   updateProfile,
 } from "@/lib/tenants/service";
@@ -71,6 +72,13 @@ export const saveProductAction = sellerAction(
     return { ok: true, message: p.publish ? "Saved and on your shelves." : "Saved as a draft (not shown in the store)." };
   },
 );
+
+/** Private supplier details: nothing public changes, so the store's pages stay as they are. */
+export const saveSupplierAction = sellerAction(SupplierInput.extend({ id: uuid }), async ({ id, ...s }, { sql, tenant }) => {
+  await setSupplier(sql, tenant.id, id, s);
+  revalidatePath("/seller", "layout");
+  return { ok: true, message: "Saved. Only you can see this." };
+});
 
 export const productStatusAction = sellerAction(z.object({ id: uuid, publish: bool }), async ({ id, publish }, { sql, tenant }) => {
   await setProductStatus(sql, tenant.id, id, publish);

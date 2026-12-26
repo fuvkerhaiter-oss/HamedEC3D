@@ -1,3 +1,5 @@
+import { brandOf } from "@/lib/brands";
+import { BrandLogo } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "@/components/SmartLink";
@@ -16,6 +18,7 @@ export default async function LeavingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const info = isDbConfigured() ? await leaveInfo(getSql(), id) : null;
   if (!info) notFound();
+  const paysOn = brandOf(info.host);
   return (
     <div className="mx-auto w-full max-w-xl px-5 py-16">
       <p className="eyebrow text-ink-soft">Leaving WEGO SHIIIP</p>
@@ -26,7 +29,7 @@ export default async function LeavingPage({ params }: { params: Promise<{ id: st
         </p>
         <p>
           You will pay {info.brand} directly on <b className="font-mono">{info.host}</b>
-          {info.recognised ? <> ({info.recognised})</> : null}. They are the seller: they handle payment, delivery, returns and support.
+          {info.recognised ? <> ({paysOn && <BrandLogo id={paysOn} />} {info.recognised})</> : null}. They are the seller: they handle payment, delivery, returns and support.
           WEGO SHIIIP is not part of that sale and does not receive your payment details.
         </p>
         {!info.recognised && (
@@ -40,7 +43,7 @@ export default async function LeavingPage({ params }: { params: Promise<{ id: st
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <a href={`/api/shop-products/${id}/buy`} rel="noopener noreferrer nofollow" className="btn-yellow px-6 py-3">
-          Continue to {info.host}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" />
+          {paysOn && <BrandLogo id={paysOn} className="mr-2" />}Continue to {info.host}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" />
         </a>
         <Link href="/store" className="btn-ghost px-6 py-3">Back to the store</Link>
       </div>

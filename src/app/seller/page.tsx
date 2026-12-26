@@ -1,3 +1,5 @@
+import { connectProvider } from "@/lib/payments/connect";
+import { openCheckouts } from "@/lib/tenants/checkout/setup";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/SmartLink";
 import { fmtDay } from "@/features/rentals/format";
@@ -20,6 +22,8 @@ export default async function SellerOverview() {
   const sql = getSql();
   const [stats, products] = await Promise.all([tenantStats(sql, tenant.id), listProducts(sql, tenant.id)]);
   const now = new Date();
+  const { provider } = connectProvider();
+  const sellsHere = !!provider && (await openCheckouts(sql, [tenant.id], provider.isTest)).has(tenant.id);
   const lease = currentLease(leases, now);
   const upcoming = !lease ? leases.find((l) => l.status === "active" && l.starts_at && l.starts_at > now) : null;
   const pendingPay = leases.find((l) => l.status === "pending_payment");
@@ -35,8 +39,8 @@ export default async function SellerOverview() {
   const steps = [
     { done: !!tenant.tagline && !!tenant.logo_path, label: "Add your logo and tagline", href: "/seller/shop" },
     { done: signApproved, label: signName && !signApproved ? "Sign name waiting for approval" : "Choose the name on your sign", href: "/seller/shop" },
-    { done: stats.published > 0, label: "Put your first product on the shelves", href: "/seller/products/new" },
-    { done: products.length > 0 && missingLinks === 0 && (products.some((p) => p.payment_url) || !!tenant.default_payment_url), label: "Add your payment links", href: "/seller/payments" },
+    { done: stats.published > 0, label: "Put your products on the shelves (import them or add them by hand)", href: "/seller/products" },
+    { done: sellsHere || products.length > 0 && missingLinks === 0 && (products.some((p) => p.payment_url) || !!tenant.default_payment_url), label: "Add your payment links", href: "/seller/payments" },
     { done: isOpen, label: "Open your shop to shoppers", href: "#open" },
   ];
   const doneCount = steps.filter((s) => s.done).length;

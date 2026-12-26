@@ -14,7 +14,7 @@ import { doorStyleFrom, type DoorStyle } from "../rentals/door-style";
 import type { LeaseRow } from "../rentals/service";
 import type { PublicStorefront } from "@/features/rentals/format";
 import { checkPaymentLink, linkHost } from "./payment-links";
-import type { ProductInput, ProfileInput } from "./schema";
+import type { ProductInput, ProfileInput, SupplierInput } from "./schema";
 
 /** Products a tenant can have (one per gondola bay face in the shop, see env/shop-interior.ts). */
 export const MAX_PRODUCTS = 48;
@@ -81,6 +81,13 @@ export interface TenantProductRow {
   sort: number;
   views: number;
   buy_clicks: number;
+  /** Private to the renter (migration 20261226000001; missing before it is run). Cost: minor units, same currency as the price. */
+  supplier_url?: string | null;
+  supplier_cost?: number | null;
+  supplier_note?: string | null;
+  import_key?: string | null;
+  /** A photo still to be copied from the renter's store. */
+  photo_source_url?: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -195,12 +202,17 @@ export async function setLogo(db: Db, tenantId: string, bucket: string | null, p
 /** Storage key for a new tenant image: {tenantId}/{uuid}.webp (matches media OBJECT_KEY). */
 export const newImageKey = (tenantId: string) => `${tenantId}/${randomUUID()}.webp`;
 
+/** Whether the order tables exist (migration 20261227000001). */
+export const hasShopOrders = async (db: Db): Promise<boolean> => (await db<{ ok: boolean }[]>`select to_regclass('public.tenant_order_items') is not null as ok`)[0]?.ok === true;
+
 /** Remove a stored image unless something still references it. */
 export async function removeImageIfUnused(db: Db, storage: MediaStorage, bucket: string, path: string): Promise<void> {
   const [r] = await db<{ n: number }[]>`
     select (select count(*) from public.tenant_products where image_bucket = ${bucket} and image_path = ${path})::int
          + (select count(*) from public.tenant_accounts where logo_bucket = ${bucket} and logo_path = ${path})::int
          + (select count(*) from public.tenant_ad_slides where image_bucket = ${bucket} and image_path = ${path})::int as n`;
+  // Orders keep the photo of what was bought, also after the product is gone.
+  if (await hasShopOrders(db) && (await db`select 1 from public.tenant_order_items where image_bucket = ${bucket} and image_path = ${path} limit 1`).length) return;
   if ((r?.n ?? 0) === 0 && storage.bucket === bucket) {
     try {
       await storage.remove([path]);
@@ -320,6 +332,13 @@ export async function setProductImage(db: Db, tenantId: string, id: string, buck
   if (!old) throw new TenantError("That product no longer exists.");
   await db`update public.tenant_products set image_bucket = ${bucket}, image_path = ${path}, updated_at = now() where id = ${id}`;
   return old.image_bucket && old.image_path ? { bucket: old.image_bucket, path: old.image_path } : null;
+}
+
+/** What the renter pays their own supplier for a product (private: never part of the public storefront). */
+export async function setSupplier(db: Db, tenantId: string, id: string, s: SupplierInput): Promise<void> {
+  const r = await db`update public.tenant_products set supplier_url = ${s.supplierUrl}, supplier_cost = ${s.supplierCost}, supplier_note = ${s.supplierNote}, updated_at = now()
+                     where id = ${id} and tenant_id = ${tenantId} returning id`;
+  if (!r.length) throw new TenantError("That product no longer exists.");
 }
 
 // ───────────────────────────── stats ─────────────────────────────

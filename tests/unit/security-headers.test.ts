@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { baseSecurityHeaders, contentSecurityPolicy, isCrossSiteRequest } from "../../src/lib/security/headers";
+import { baseSecurityHeaders, contentSecurityPolicy, isCrossSiteRequest, sellerSecurityHeaders } from "../../src/lib/security/headers";
 import { clientIp, rateLimited } from "../../src/lib/rate-limit";
 
 const prod = { NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" };
@@ -12,6 +12,13 @@ test("CSP: production policy locks down scripts, framing, plugins and form targe
   assert.doesNotMatch(csp, /'unsafe-eval'/);
   assert.doesNotMatch(csp, /script-src[^;]*https:/, "no external script hosts");
   assert.ok(contentSecurityPolicy({ NODE_ENV: "development" }).includes("'unsafe-eval'"), "dev keeps HMR working");
+});
+
+test("CSP: only the shop dashboard may read Shopify stores", () => {
+  const seller = sellerSecurityHeaders(prod)[0]!.value;
+  assert.match(seller, /connect-src [^;]*https:\/\/\*\.myshopify\.com/);
+  assert.doesNotMatch(contentSecurityPolicy(prod), /myshopify/);
+  assert.equal(seller.replace(" https://*.myshopify.com", ""), contentSecurityPolicy(prod), "nothing else differs");
 });
 
 test("headers: HSTS only in production, framing denied", () => {

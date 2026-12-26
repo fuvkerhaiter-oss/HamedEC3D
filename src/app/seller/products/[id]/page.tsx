@@ -1,8 +1,14 @@
+import { connectProvider } from "@/lib/payments/connect";
+import { checkoutAllowed, listOptions, openCheckouts } from "@/lib/tenants/checkout/setup";
+import { OptionsForm } from "@/features/seller/checkout-forms";
+import { brandOf } from "@/lib/brands";
+import { BrandLogo } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
 import { fmtPrice } from "@/features/rentals/format";
 import { ImageUploader, ProductForm, RowAction } from "@/features/seller/forms";
+import { SupplierForm } from "@/features/seller/SupplierForm";
 import { Callout, PageTitle, Panel } from "@/features/seller/ui";
 import { getSql } from "@/lib/db/client";
 import { toDecimalString } from "@/lib/money";
@@ -22,6 +28,13 @@ export default async function EditProductPage({ params, searchParams }: { params
   if (!p) notFound();
   const img = mediaUrl(p.image_bucket, p.image_path);
   const host = linkHost(p.payment_url ?? ctx.tenant.default_payment_url);
+  const paysOn = brandOf(host);
+  const sql = getSql();
+  const { provider } = connectProvider();
+  const allowed = !!provider && (await checkoutAllowed(sql));
+  const options = allowed ? await listOptions(sql, [p.id]) : [];
+  const buyHere = allowed && p.price > 0 && (await openCheckouts(sql, [ctx.tenant.id], provider!.isTest)).get(ctx.tenant.id) === p.currency;
+  const dec = (n: number | null) => (n === null ? "" : toDecimalString({ amount: n, currency: p.currency }));
   return (
     <>
       <PageTitle title={p.title} eyebrow="Product" actions={<Link href="/seller/products" className="btn-ghost px-5 py-2.5">← All products</Link>} />
@@ -47,6 +60,22 @@ export default async function EditProductPage({ params, searchParams }: { params
               hasDefaultLink={!!ctx.tenant.default_payment_url}
             />
           </Panel>
+          {allowed && (
+            <Panel title="Sizes, colours and other options" description="Used when shoppers buy with checkout in your shop. Each one can have its own price and cost.">
+              <OptionsForm key={p.id} id={p.id} currency={p.currency} price={dec(p.price)} options={options.map((o) => ({ label: o.label, price: dec(o.price), cost: dec(o.supplier_cost), available: o.available }))} />
+            </Panel>
+          )}
+          <Panel title="Supplier and profit" description="For dropshipping. Only you see this, never your shoppers.">
+            <SupplierForm
+              key={`${p.price}-${p.currency}`}
+              id={p.id}
+              price={p.price}
+              currency={p.currency}
+              url={p.supplier_url ?? null}
+              cost={typeof p.supplier_cost === "number" ? toDecimalString({ amount: p.supplier_cost, currency: p.currency }) : ""}
+              note={p.supplier_note ?? null}
+            />
+          </Panel>
         </div>
         <div className="space-y-6">
           <Panel title="In the store">
@@ -60,7 +89,7 @@ export default async function EditProductPage({ params, searchParams }: { params
                 <p className="text-xs font-bold uppercase tracking-wider" style={{ color: ctx.tenant.accent_color === "#ffffff" ? undefined : ctx.tenant.accent_color }}>{ctx.tenant.brand_name}</p>
                 <p className="font-semibold">{p.title}</p>
                 <p className="mt-1 font-display text-xl font-extrabold">{fmtPrice(p.price, p.currency)}</p>
-                <span className={`mt-3 flex w-full justify-center rounded-full py-2.5 text-sm font-semibold ${host ? "bg-amber text-ink" : "bg-sand text-ink-soft"}`}>{host ? <>Buy on {host}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" /></> : "No payment link yet"}</span>
+                <span className={`mt-3 flex w-full justify-center rounded-full py-2.5 text-sm font-semibold ${host || buyHere ? "bg-amber text-ink" : "bg-sand text-ink-soft"}`}>{buyHere ? "Buy now" : host ? <>Buy on&nbsp;{paysOn && <BrandLogo id={paysOn} className="mr-1" />}{host}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" /></> : "No payment link yet"}</span>
               </div>
             </div>
             <p className="mt-3 text-xs text-ink-soft">{p.views} views · {p.buy_clicks} buy clicks (all time)</p>

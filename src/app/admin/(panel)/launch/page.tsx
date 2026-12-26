@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import Link from "@/components/SmartLink";
 import { redirect } from "next/navigation";
 import { CheckCircle2, CircleAlert, CircleX } from "lucide-react";
@@ -107,10 +108,10 @@ function CheckList({ checks, gating = false }: { checks: LaunchCheck[]; gating?:
               <Badge tone={c.status === "pass" ? "green" : c.status === "warn" ? "amber" : "red"}>{WORD[c.status]}</Badge>
               {gating && <Badge tone="gray">gates checkout</Badge>}
             </p>
-            <p className="mt-0.5 text-sm text-ink-soft">{c.detail}</p>
+            <p className="mt-0.5 text-sm text-ink-soft"><BrandText>{c.detail}</BrandText></p>
             {c.fix && (
               <p className="mt-1 text-sm">
-                <b>Fix:</b> {c.fix} {c.href && <Link href={c.href} className="underline">Open</Link>}
+                <b>Fix:</b> <BrandText>{c.fix}</BrandText> {c.href && <Link href={c.href} className="underline">Open</Link>}
               </p>
             )}
           </div>

@@ -1,3 +1,8 @@
+import { tenantCheckoutAction } from "./actions";
+import { checkoutAllowed } from "@/lib/tenants/checkout/setup";
+import { connectProvider } from "@/lib/payments/connect";
+import { ActionForm } from "@/features/admin/ActionForm";
+import { BrandLogo, BrandName, BrandText } from "@/components/Brand";
 import Link from "@/components/SmartLink";
 import { Badge, Card, EmptyState, fmtDate, fmtMoney, PageHeader, Stat, Table } from "@/features/admin/ui";
 import { requirePage } from "@/lib/admin/guard";
@@ -10,10 +15,11 @@ export const metadata = { title: "Shop tenants" };
 export const dynamic = "force-dynamic";
 
 export default async function TenantsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await requirePage("orders.view");
+  const canSwitch = (await requirePage("orders.view")).permissions.has("settings.manage");
   const { q = "" } = await searchParams;
   const tenants = await listTenants(getSql(), q);
   const now = new Date();
+  const [checkoutOn, { provider, reason }] = [await checkoutAllowed(getSql()), connectProvider()];
   const live = tenants.filter((t) => t.shop_id && t.lease_until && t.lease_until > now);
   const open = live.filter((t) => t.storefront_open && !t.suspended);
   const fees = new Map<string, number>();
@@ -35,6 +41,22 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
         <Stat label="Product views · 30 days" value={views} hint={`${clicks} Buy clicks to tenants' payment pages`} />
         <Stat label="Need you" value={attention} tone={attention ? "warn" : "default"} hint="Sign names to approve, paused shops" href="/admin/rentals?status=current" />
       </div>
+
+      <Card className="mt-6" title={<span className="flex items-center gap-2"><BrandLogo id="stripe" size={24} />Checkout in rented shops <Badge tone={checkoutOn ? "green" : "gray"}>{checkoutOn ? "on" : "off"}</Badge>{provider?.isTest && <Badge tone="amber">test mode</Badge>}</span>}>
+        <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+          <div className="space-y-2 text-sm text-ink-soft">
+            <p>When this is on, renters can connect their own <BrandName id="stripe" /> account and sell with a checkout on this site. Shoppers pay the renter directly; you never hold the money. Renters stay the seller: delivery, returns, refunds and taxes are theirs.</p>
+            <p>It also makes you an online marketplace, with duties of your own: checking who your sellers are, showing it to shoppers, handling reports, and reporting sellers&apos; income to the tax office. Ask your lawyer before you turn it on with real payments.</p>
+            {!provider && <p className="font-semibold text-ink"><BrandText>{`Not available yet: ${reason}`}</BrandText></p>}
+          </div>
+          {canSwitch && (
+            <ActionForm action={tenantCheckoutAction} submitLabel={checkoutOn ? "Turn off for everyone" : "Turn on"} variant={checkoutOn ? "danger" : undefined} confirm={checkoutOn ? "Stop checkout in every rented shop? Orders already paid can still be finished." : undefined}>
+              <input type="hidden" name="on" value={checkoutOn ? "false" : "true"} />
+              {!checkoutOn && provider && !provider.isTest && <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirmed" className="mt-0.5 h-4 w-4" />A lawyer has checked our duties as a marketplace.</label>}
+            </ActionForm>
+          )}
+        </div>
+      </Card>
 
       <Card className="mt-6" title="All tenants" actions={
         <form className="flex gap-2">

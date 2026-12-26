@@ -134,7 +134,7 @@ test("cleanup knows every place in the database that can hold a file", async () 
   // A new place? Add it to filesInUse in src/lib/admin/services/images.ts FIRST, then here. Otherwise its files are deleted.
   assert.deepEqual(rows.map((r) => r.place), [
     "product_3d_assets.storage_path", "product_images.bucket", "product_images.storage_path", "tenant_accounts.logo_bucket",
-    "tenant_ad_slides.image_bucket", "tenant_ad_slides.image_path", "tenant_products.image_bucket", "tenant_products.image_path",
+    "tenant_ad_slides.image_bucket", "tenant_ad_slides.image_path", "tenant_order_items.image_bucket", "tenant_order_items.image_path", "tenant_products.image_bucket", "tenant_products.image_path",
   ]);
 });
 

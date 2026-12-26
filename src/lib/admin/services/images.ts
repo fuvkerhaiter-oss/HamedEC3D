@@ -11,6 +11,7 @@ import { inTx, type Db } from "../../db/client";
 import { LOCAL_MODEL_PREFIX, publicStorageUrl } from "../../catalog/source-map";
 import { MODEL_KEY, OBJECT_KEY, type MediaStorage } from "../../media/storage";
 import type { ProcessedImage } from "../../media/process";
+import { hasShopOrders } from "../../tenants/service";
 import { logActivity, type Actor } from "../audit";
 
 export class ImageError extends Error {
@@ -181,6 +182,7 @@ async function filesInUse(db: Db, storage: MediaStorage): Promise<Set<string>> {
     union all select image_path from public.tenant_products where image_bucket = ${storage.bucket} and image_path is not null
     union all select logo_path from public.tenant_accounts where logo_bucket = ${storage.bucket} and logo_path is not null
     union all select image_path from public.tenant_ad_slides where image_bucket = ${storage.bucket}
+    ${await hasShopOrders(db) ? db`union all select image_path from public.tenant_order_items where image_bucket = ${storage.bucket} and image_path is not null` : db``}
     union all select storage_path from public.product_3d_assets`;
   return new Set(rows.map((r) => (r.path.startsWith(LOCAL_MODEL_PREFIX) ? r.path.slice(LOCAL_MODEL_PREFIX.length) : r.path)));
 }
