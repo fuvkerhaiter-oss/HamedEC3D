@@ -7,6 +7,7 @@ import type { Tx } from "../../src/lib/db/client";
 import { createConnectSimulator, type ConnectEvent, type ShopPayment } from "../../src/lib/payments/connect";
 import { addTracking, closeStaleShopOrders, countShopOrders, getShopOrder, listShopOrders, loadBuyShop, markDelivered, markOrdered, refundShopOrder, shopperOrder, startShopOrder } from "../../src/lib/tenants/checkout/orders";
 import { CHECKOUT_SETTING, getSetup, listOptions, openCheckouts, ordersVisible, saveOptions, saveSetup, setCheckoutEnabled, startStripe } from "../../src/lib/tenants/checkout/setup";
+import { FEES_SETTING, type FeeSettings } from "../../src/lib/tenants/checkout/fees";
 import { handleConnectWebhook } from "../../src/lib/tenants/checkout/webhook";
 import { cleanupOrphans } from "../../src/lib/admin/services/images";
 import type { MediaStorage } from "../../src/lib/media/storage";
@@ -21,6 +22,8 @@ let bed: string;
 const sim = createConnectSimulator({ secret: "integration-test-secret", baseUrl: "http://localhost", env: "test" });
 const SITE = "http://localhost";
 const setup = { currency: "EUR" as const, legalName: "Paws SAS", address: "1 rue de Test, 75001 Paris", country: "FR", registration: "123 456 789", vatId: null, supportEmail: "help@paws.test", shipCountries: ["FR", "DE"], shipPrice: 490, shipFreeFrom: 10000, shipDaysMin: 5, shipDaysMax: 9, returnsPolicy: "Send it back within 14 days.", terms: true };
+const FEES: FeeSettings = { percentBps: 1000, processingBps: 150, processingFixed: { EUR: 25, USD: 30 }, holdDays: 14, minWithdrawal: { EUR: 1000, USD: 1000 }, instant: false, onlyCheckout: false, next: null };
+const setFees = (f: FeeSettings | null) => t.sql`insert into public.store_settings (key, value) values (${FEES_SETTING}, ${t.sql.json(JSON.parse(JSON.stringify(f ?? {})))}) on conflict (key) do update set value = excluded.value`;
 const allow = (on: boolean) => t.sql`insert into public.store_settings (key, value) values (${CHECKOUT_SETTING}, ${t.sql.json(on)}) on conflict (key) do update set value = excluded.value`;
 
 before(async () => {
@@ -60,12 +63,16 @@ test("nothing can be bought until the super admin, Stripe and the renter all say
   assert.equal((await getSetup(t.sql, a))!.stripe_account_id, account());
   await assert.rejects(setCheckoutEnabled(t.sql, a, true, true), TenantError);
   await saveSetup(t.sql, a, setup);
+  await setFees(FEES);
   await assert.rejects(setCheckoutEnabled(t.sql, a, true, true), TenantError, "Stripe hasn't approved the account yet");
   assert.equal((await send(ev({ type: "account.updated" }))).status, "processed");
   await setCheckoutEnabled(t.sql, a, true, true);
   assert.equal((await openCheckouts(t.sql, [a, b], true)).size, 0, "the super admin's switch is still off");
   await allow(true);
   assert.deepEqual([...(await openCheckouts(t.sql, [a, b], true))], [[a, "EUR"]]);
+  await setFees(null);
+  assert.equal((await openCheckouts(t.sql, [a], true)).size, 0, "no sale without clear rates");
+  await setFees(FEES);
   assert.equal((await openCheckouts(t.sql, [a], false)).size, 0, "a test account never sells in live mode");
   assert.equal((await loadBuyShop(t.sql, sim, toy))!.products.length, 2);
 });

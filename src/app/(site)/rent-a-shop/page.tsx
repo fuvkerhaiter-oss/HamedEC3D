@@ -9,7 +9,9 @@ import avenue from "@/assets/home/mall/avenue.webp";
 import Link from "@/components/SmartLink";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { RentShop } from "@/features/rentals/RentShop";
-import { fmtDay } from "@/features/rentals/format";
+import { fmtDay, fmtPrice } from "@/features/rentals/format";
+import { percentText, ratesAt, type Rates } from "@/lib/tenants/checkout/fees";
+import { loadFees } from "@/lib/tenants/checkout/wallet";
 import { shopsFreeText } from "@/features/rentals/free-text";
 import { checkoutProvider, checkoutUnavailableReason } from "@/lib/checkout/service";
 import { RENEWAL_GRACE_DAYS, TRIAL_DAYS, trialEnd } from "@/lib/rentals/trial";
@@ -39,7 +41,7 @@ const FEATURES = [
   { title: "EU + US shoppers", body: "The 3D store runs in the browser on computers and phones, for shoppers in Europe and the United States." },
   { title: "Your products, imported", body: "Bring them in from your Shopify store or a product file, with photos, prices and Buy links. Up to 48 on your shelves." },
   { title: "Ready for dropshipping", body: "Keep each product's supplier link and cost in your dashboard and see your profit per sale. Shoppers never see it." },
-  { title: "You keep every sale", body: "Shoppers pay on your own store or payment page. The money goes straight to you, and we take nothing from your sales." },
+  { title: "Your store, your payments", body: "Your Buy buttons open your own store or payment page, and shoppers pay you there." },
   { title: "Help if you want it", body: "No time to set it up? Send us your logo and products, and our team dresses your shop. Nothing to install." },
 ];
 
@@ -57,7 +59,7 @@ const TOOLS = [
 ] as const;
 
 /** Shown only while renters can really use it (live payments and the super admin's switch). */
-const CHECKOUT_FEATURE = { title: "Checkout built in", body: "Connect your Stripe account and shoppers buy without leaving the mall. Orders reach your dashboard with the address and your supplier link; add a tracking number and we email your customer." };
+const checkoutFeature = (r: Rates) => ({ title: "Checkout built in", body: `Connect your Stripe account and shoppers buy without leaving the mall. Orders reach your dashboard with the address and your supplier link. Per sale we keep ${percentText(r.percentBps)} commission, plus ${percentText(r.processingBps)} and ${fmtPrice(r.processingFixed.EUR, "EUR")} for card costs. You withdraw the rest to your bank account.` });
 
 const TERMS = [
   `Free trial (monthly and yearly plans): ${TRIAL_DAYS} days, once per business. It starts when your card check is accepted. If you don't cancel before the trial ends, we charge the plan price shown when you booked, and charge it again every month or year until you cancel.`,
@@ -89,7 +91,8 @@ export default async function RentAShopPage({ searchParams }: { searchParams: Pr
   const now = new Date();
   const { provider: renters } = connectProvider();
   const checkout = !!renters && !renters.isTest && isDbConfigured() && (await checkoutAllowed(getSql()).catch(() => false));
-  const features = checkout ? [...FEATURES.slice(0, 5), CHECKOUT_FEATURE, ...FEATURES.slice(5)] : FEATURES;
+  const fees = checkout ? await loadFees(getSql()) : null;
+  const features = fees ? [...FEATURES.slice(0, 5), checkoutFeature(ratesAt(fees)), ...FEATURES.slice(5)].filter((f) => !fees.onlyCheckout || f.title !== "Your store, your payments") : FEATURES;
   const quotes = { USD: quoteAll("USD", now), EUR: quoteAll("EUR", now) };
   const promo = promoActive(now);
   const provider = checkoutProvider();

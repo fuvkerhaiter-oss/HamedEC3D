@@ -4,11 +4,17 @@ import type { Db } from "../../db/client";
 import type { ConnectProvider } from "../../payments/connect";
 import type { CheckoutInput } from "../schema";
 import { TenantError, type TenantRow } from "../service";
+import { FEES_SETTING, parseFeeSettings, ratesAt } from "./fees";
 import { missingSteps, type CheckoutSetup } from "./rules";
 
 /** The super admin's switch for the whole mall (off until set). Nothing below runs, and no new table is read, while it is off. */
 export const CHECKOUT_SETTING = "tenants.checkout";
 export const checkoutAllowed = async (db: Db): Promise<boolean> => (await getSetting(db, CHECKOUT_SETTING)) === true;
+
+/** "Every sale through the checkout": products then lose their outside Buy links. Only with real payments, so a test never closes a shop. */
+export async function outsideLinksClosed(db: Db, provider: ConnectProvider | null): Promise<boolean> {
+  return !!provider && !provider.isTest && (await checkoutAllowed(db)) && parseFeeSettings(await getSetting(db, FEES_SETTING))?.onlyCheckout === true;
+}
 
 /** The renter's Orders pages: while checkout is offered, and afterwards for as long as they have orders to finish. */
 export async function ordersVisible(db: Db, tenantId: string): Promise<boolean> {
@@ -44,7 +50,7 @@ export async function startStripe(db: Db, provider: ConnectProvider, tenant: Ten
     account = await provider.createAccount({ tenantId: tenant.id, email: o.email, country: o.country, website: tenant.website });
     await db`
       insert into public.tenant_checkout (tenant_id, stripe_account_id, stripe_test, currency) values (${tenant.id}, ${account}, ${provider.isTest}, ${o.country === "US" ? "USD" : "EUR"})
-      on conflict (tenant_id) do update set stripe_account_id = excluded.stripe_account_id, stripe_test = excluded.stripe_test, charges_enabled = false, details_submitted = false, updated_at = now()`;
+      on conflict (tenant_id) do update set stripe_account_id = excluded.stripe_account_id, stripe_test = excluded.stripe_test, charges_enabled = false, payouts_enabled = false, details_submitted = false, updated_at = now()`;
   }
   return provider.onboardingUrl(account, o);
 }
@@ -52,18 +58,21 @@ export async function startStripe(db: Db, provider: ConnectProvider, tenant: Ten
 /** Asks Stripe whether this account may take payments now. */
 export async function refreshStripe(db: Db, provider: ConnectProvider, accountId: string): Promise<void> {
   const a = await provider.getAccount(accountId);
-  await db`update public.tenant_checkout set charges_enabled = ${a.chargesEnabled}, details_submitted = ${a.detailsSubmitted}, updated_at = now()
+  await db`update public.tenant_checkout set charges_enabled = ${a.chargesEnabled}, payouts_enabled = ${a.payoutsEnabled}, details_submitted = ${a.detailsSubmitted}, updated_at = now()
            where stripe_account_id = ${accountId} and stripe_test = ${provider.isTest}`;
 }
 
 export async function setCheckoutEnabled(db: Db, tenantId: string, on: boolean, paymentsAreTest: boolean): Promise<void> {
-  if (on && missingSteps(await getSetup(db, tenantId), paymentsAreTest).length) throw new TenantError("Finish the steps above first.");
-  await db`update public.tenant_checkout set enabled = ${on}, updated_at = now() where tenant_id = ${tenantId}`;
+  const fees = parseFeeSettings(await getSetting(db, FEES_SETTING));
+  if (on && (!fees || missingSteps(await getSetup(db, tenantId), paymentsAreTest).length)) throw new TenantError("Finish the steps above first.");
+  // Turning it on = agreeing to today's commission; kept as proof.
+  if (on) await db`update public.tenant_checkout set enabled = true, accepted_fees = ${db.json(JSON.parse(JSON.stringify(ratesAt(fees!))))}, accepted_fees_at = now(), updated_at = now() where tenant_id = ${tenantId}`;
+  else await db`update public.tenant_checkout set enabled = false, updated_at = now() where tenant_id = ${tenantId}`;
 }
 
 /** Of these renters, the ones whose shoppers can pay here now, with the currency they sell in. */
 export async function openCheckouts(db: Db, tenantIds: readonly string[], paymentsAreTest: boolean): Promise<Map<string, "EUR" | "USD">> {
-  if (!tenantIds.length || !(await checkoutAllowed(db))) return new Map();
+  if (!tenantIds.length || !(await checkoutAllowed(db)) || !parseFeeSettings(await getSetting(db, FEES_SETTING))) return new Map(); // no sale without clear rates
   const rows = await db<SetupRow[]>`select * from public.tenant_checkout where enabled and tenant_id in ${db([...tenantIds])}`;
   return new Map(rows.filter((r) => !missingSteps(r, paymentsAreTest).length).map((r) => [r.tenant_id, r.currency]));
 }

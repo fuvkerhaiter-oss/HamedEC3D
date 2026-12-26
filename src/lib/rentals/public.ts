@@ -1,4 +1,4 @@
-import { openCheckouts } from "../tenants/checkout/setup";
+import { openCheckouts, outsideLinksClosed } from "../tenants/checkout/setup";
 import { connectProvider } from "../payments/connect";
 import { shopSize, SHOP_UNITS } from "@/features/store3d/env/shops";
 import { shopWhere, type PublicShop, type PublicStorefront } from "@/features/rentals/format";
@@ -69,7 +69,11 @@ async function readShops(): Promise<PublicShop[]> {
     partly = true;
     return new Map<string, string>();
   }) : new Map<string, string>();
-  for (const s of Object.values(storefronts)) for (const p of s.products) p.checkout = p.price > 0 && open.get(s.tenantId) === p.currency;
+  const closed = await outsideLinksClosed(sql, provider).catch(() => false);
+  for (const s of Object.values(storefronts)) for (const p of s.products) {
+    p.checkout = p.price > 0 && open.get(s.tenantId) === p.currency;
+    if (closed) p.buyHost = null;
+  }
   const shops = toPublicShops(states, storefronts, doors, logos, signFonts, adSlides);
   if (partly) throw new PartlyLoaded(shops);
   return shops;

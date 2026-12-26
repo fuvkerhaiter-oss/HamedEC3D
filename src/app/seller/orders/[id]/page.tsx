@@ -1,3 +1,4 @@
+import { percentText, renterShare } from "@/lib/tenants/checkout/fees";
 import { ArrowUpRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { BrandLogo, BrandText } from "@/components/Brand";
@@ -21,7 +22,7 @@ import { deliveredAction } from "../../checkout-actions";
 import { STATUS_TONE } from "../tone";
 
 export const metadata = { title: "Order" };
-const EVENT: Record<string, string> = { pending: "Payment page opened", paid: "Paid", ordered: "Ordered from supplier", shipped: "Sent", tracking_changed: "Tracking changed", delivered: "Delivered", refunded: "Refunded", partial_refund: "Partly refunded", cancelled: "Payment page closed", review: "Needs a look" };
+const EVENT: Record<string, string> = { pending: "Payment page opened", paid: "Paid", ordered: "Ordered from supplier", shipped: "Sent", tracking_changed: "Tracking changed", delivered: "Delivered", refunded: "Refunded", partial_refund: "Partly refunded", cancelled: "Payment page closed", commission_returned: "Part of our commission returned to you", review: "Needs a look" };
 
 export default async function SellerOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireSeller();
@@ -79,7 +80,7 @@ export default async function SellerOrderPage({ params }: { params: Promise<{ id
             </Panel>
           )}
           <Panel title="What happened">
-            <ol className="space-y-2 text-sm">{events.map((e, n) => <li key={n} className="flex gap-4"><time className="w-36 shrink-0 text-ink-soft" dateTime={e.at.toISOString()}>{e.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}</time><span>{EVENT[e.kind] ?? e.kind}{e.kind === "partial_refund" ? `: ${money(Number(e.note))}` : e.note && e.kind !== "review" ? `: ${e.note}` : ""}</span></li>)}</ol>
+            <ol className="space-y-2 text-sm">{events.map((e, n) => <li key={n} className="flex gap-4"><time className="w-36 shrink-0 text-ink-soft" dateTime={e.at.toISOString()}>{e.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}</time><span>{EVENT[e.kind] ?? e.kind}{e.kind === "partial_refund" || e.kind === "commission_returned" ? `: ${money(Number(e.note))}` : e.note && e.kind !== "review" ? `: ${e.note}` : ""}</span></li>)}</ol>
           </Panel>
         </div>
         <div className="space-y-6">
@@ -89,7 +90,12 @@ export default async function SellerOrderPage({ params }: { params: Promise<{ id
               <div className="flex justify-between"><dt className="text-ink-soft">Delivery</dt><dd className="tabular-nums">{money(o.shipping_total)}</dd></div>
               <div className="flex justify-between font-bold"><dt>Customer paid</dt><dd className="tabular-nums">{money(o.total)}</dd></div>
               {o.refunded_total > 0 && <div className="flex justify-between text-red-700"><dt>Refunded</dt><dd className="tabular-nums">−{money(o.refunded_total)}</dd></div>}
-              {profit !== null ? <div className="flex justify-between border-t border-line pt-2"><dt>Your profit<span className="block text-xs text-ink-soft">Before Stripe&apos;s fee, taxes and ads</span></dt><dd className={`font-display text-xl font-extrabold tabular-nums ${profit > 0 ? "text-brand-light" : "text-red-700"}`}>{money(profit)}</dd></div> : null}
+              {o.commission + o.processing > 0 && <>
+                <div className="flex justify-between"><dt className="text-ink-soft">Our commission ({percentText(o.commission_bps)})</dt><dd className="tabular-nums">−{money(o.commission - o.commission_returned)}</dd></div>
+                <div className="flex justify-between"><dt className="text-ink-soft">Card costs</dt><dd className="tabular-nums">−{money(o.processing)}</dd></div>
+                <div className="flex justify-between border-t border-line pt-2 font-bold"><dt>You get</dt><dd className="tabular-nums">{money(renterShare(o))}</dd></div>
+              </>}
+              {profit !== null ? <div className="flex justify-between border-t border-line pt-2"><dt>Your profit<span className="block text-xs text-ink-soft">After supplier costs, before taxes and ads</span></dt><dd className={`font-display text-xl font-extrabold tabular-nums ${profit > 0 ? "text-brand-light" : "text-red-700"}`}>{money(profit)}</dd></div> : null}
             </dl>
             {profit === null && <p className="mt-1.5 border-t border-line pt-2 text-xs text-ink-soft">Add your costs to the products to see your profit on the next orders.</p>}
           </Panel>

@@ -1,4 +1,5 @@
 "use server";
+import { loadFees } from "@/lib/tenants/checkout/wallet";
 import { CHECKOUT_SETTING } from "@/lib/tenants/checkout/setup";
 import { setSetting } from "@/lib/admin/services/settings";
 import { connectProvider } from "@/lib/payments/connect";
@@ -108,7 +109,8 @@ export const tenantCheckoutAction = adminAction("settings.manage", z.object({ on
     const { provider, reason } = connectProvider();
     if (!provider) throw new UserError(reason);
     if (!provider.isTest && !confirmed) throw new UserError("Tick the box first: a lawyer must have checked your duties as a marketplace.");
-    const [t] = await sql<{ ok: boolean }[]>`select to_regclass('public.tenant_orders') is not null as ok`;
+    const [t] = await sql<{ ok: boolean }[]>`select to_regclass('public.tenant_withdrawals') is not null as ok`;
+    if (!(await loadFees(sql))) throw new UserError("Set your commission first: Admin → Commission.");
     if (!t?.ok) throw new UserError("The database needs an update first: run docs/live-database-update.sql in the Supabase SQL editor.");
   }
   await setSetting(sql, actor, CHECKOUT_SETTING, on);

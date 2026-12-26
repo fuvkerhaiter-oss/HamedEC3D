@@ -15,7 +15,9 @@ import { getPaymentProvider } from "@/lib/payments/registry";
 import { queueRentalReminders } from "@/lib/rentals/service";
 import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
 import { getMediaStorage } from "@/lib/media/storage";
-import { closeStaleShopOrders } from "@/lib/tenants/checkout/orders";
+import { connectProvider } from "@/lib/payments/connect";
+import { maintainWithdrawals } from "@/lib/tenants/checkout/wallet";
+import { closeStaleShopOrders, settleCommissions } from "@/lib/tenants/checkout/orders";
 import { checkoutAllowed } from "@/lib/tenants/checkout/setup";
 import { purgeHelperRows } from "@/lib/usage/cleanup";
 import { updateUsage } from "@/lib/usage/watch";
@@ -58,6 +60,12 @@ export async function GET(req: Request) {
   const visitsPurged = await step("visit-retention", () => purgeOldVisits(db)); // visitor log retention (privacy policy)
   const clubEntriesPurged = await step("giveaway-retention", () => purgeOldEntries(db)); // see the giveaway rules
   await step("stale-shop-orders", async () => ((await checkoutAllowed(db)) ? closeStaleShopOrders(db) : 0)); // renters' payment pages nobody finished
+  const { provider: connect } = connectProvider();
+  // Also with the checkout switched off: money already earned must keep moving.
+  if (connect && (await step("shop-money-tables", async () => (await db`select to_regclass('public.tenant_withdrawals') is not null as ok`)[0]?.ok === true))) {
+    await step("shop-commission-returns", () => settleCommissions(db, connect));
+    await step("shop-withdrawals", () => maintainWithdrawals(db, connect));
+  }
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
   const helperRows = await step("helper-rows", () => purgeHelperRows(db)); // bots' visits, old sessions, logs and alerts
   // Sundays: files no product or shop uses any more (a day of grace; stops by itself when the result looks wrong).

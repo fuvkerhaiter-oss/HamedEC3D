@@ -28,7 +28,7 @@ export default async function SellerPaymentsPage() {
   }
   return (
     <>
-      <PageTitle title="Getting paid" description="Shoppers pay you directly, on your own payment page. The money goes straight to your account: we never touch it and take nothing from your sales." />
+      <PageTitle title="Getting paid" description="Shoppers pay you directly, on your own payment page. The money goes straight to your account." />
 
       {connectProvider().provider && (await checkoutAllowed(getSql())) && (
         <div className="mb-6"><Callout tone="ok" title="New: checkout in your own shop">Shoppers can buy here with your own Stripe account, and orders arrive in your dashboard. <Link href="/seller/checkout" className="font-semibold underline">Set up checkout</Link>. Your links below keep working until you turn it on.</Callout></div>

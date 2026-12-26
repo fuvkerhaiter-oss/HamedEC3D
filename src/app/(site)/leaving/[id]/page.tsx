@@ -1,4 +1,6 @@
 import { brandOf } from "@/lib/brands";
+import { connectProvider } from "@/lib/payments/connect";
+import { outsideLinksClosed } from "@/lib/tenants/checkout/setup";
 import { BrandLogo } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "You are leaving WEGO SHIIIP", robots
  */
 export default async function LeavingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const info = isDbConfigured() ? await leaveInfo(getSql(), id) : null;
+  const info = isDbConfigured() && !(await outsideLinksClosed(getSql(), connectProvider().provider)) ? await leaveInfo(getSql(), id) : null;
   if (!info) notFound();
   const paysOn = brandOf(info.host);
   return (

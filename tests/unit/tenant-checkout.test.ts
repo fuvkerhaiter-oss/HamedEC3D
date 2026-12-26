@@ -17,8 +17,8 @@ test("totals in whole cents, one delivery price per order, free from an amount",
 test("order states: no shortcuts, a finished refund is final", () => {
   assert.ok(canMove("pending", "paid") && canMove("cancelled", "paid") && canMove("paid", "shipped") && canMove("delivered", "refunded"));
   for (const [a, b] of [["pending", "shipped"], ["pending", "refunded"], ["cancelled", "shipped"], ["refunded", "paid"], ["shipped", "ordered"], ["paid", "delivered"], ["paid", "cancelled"]] as const) assert.equal(canMove(a, b), false, `${a} → ${b}`);
-  assert.equal(orderProfit({ total: 5000, refunded_total: 1000 }, [{ supplier_cost: 700, quantity: 2 }]), 2600);
-  assert.equal(orderProfit({ total: 5000, refunded_total: 0 }, [{ supplier_cost: null, quantity: 1 }]), null);
+  assert.equal(orderProfit({ total: 5000, refunded_total: 1000, commission: 500, processing: 100, commission_returned: 100 }, [{ supplier_cost: 700, quantity: 2 }]), 2100);
+  assert.equal(orderProfit({ total: 5000, refunded_total: 0, commission: 0, processing: 0, commission_returned: 0 }, [{ supplier_cost: null, quantity: 1 }]), null);
 });
 
 const ready: CheckoutSetup = {
@@ -44,7 +44,7 @@ test("renter forms: checked and turned into cents", () => {
   assert.equal(TrackingInput.safeParse({ carrier: "DHL", number: "123456", url: "javascript:alert(1)" }).success, false);
 });
 
-test("Stripe requests: standard accounts, payments made on the renter's own account", async () => {
+test("Stripe requests: accounts that allow withdrawals from here, payments on the renter's own account, commission to ours", async () => {
   const calls: { url: string; headers: Record<string, string>; body: URLSearchParams }[] = [];
   const reply: Record<string, object> = { "/accounts": { id: "acct_9" }, "/account_links": { url: "https://connect.stripe.com/x" }, "/checkout/sessions": { id: "cs_1", url: "https://checkout.stripe.com/x" }, "/refunds": { id: "re_1", status: "succeeded" } };
   const fake = (async (url: string, init: RequestInit) => {
@@ -54,8 +54,9 @@ test("Stripe requests: standard accounts, payments made on the renter's own acco
   const c = createStripeConnect({ secretKey: "sk_test_x", webhookSecret: "whsec_connect", fetch: fake, now: () => 1_000_000 });
   assert.equal(await c.createAccount({ tenantId: "t1", email: "a@b.co", country: "FR", website: null }), "acct_9");
   const a = calls[0]!.body;
-  assert.deepEqual([a.get("controller[stripe_dashboard][type]"), a.get("controller[requirement_collection]"), a.get("controller[losses][payments]"), a.get("controller[fees][payer]")], ["full", "stripe", "stripe", "account"]);
-  await c.createCheckout({ accountId: "acct_9", orderId: "o1", label: "S-1", currency: "EUR", lines: [{ name: "Toy", unitAmount: 1990, quantity: 2, imageUrl: "http://localhost/x.webp" }], shipping: { amount: 490, label: "Delivery", daysMin: 5, daysMax: 9 }, country: "FR", successUrl: "https://s/ok", cancelUrl: "https://s/no", notice: "n" });
+  assert.deepEqual([a.get("controller[stripe_dashboard][type]"), a.get("controller[requirement_collection]"), a.get("controller[losses][payments]"), a.get("controller[fees][payer]")], ["express", "stripe", "application", "application"]);
+  assert.equal(a.get("settings[payouts][schedule][interval]"), "manual");
+  await c.createCheckout({ accountId: "acct_9", orderId: "o1", label: "S-1", currency: "EUR", lines: [{ name: "Toy", unitAmount: 1990, quantity: 2, imageUrl: "http://localhost/x.webp" }], shipping: { amount: 490, label: "Delivery", daysMin: 5, daysMax: 9 }, country: "FR", platformFee: 512, successUrl: "https://s/ok", cancelUrl: "https://s/no", notice: "n" });
   const s = calls[1]!;
   assert.equal(s.headers["Stripe-Account"], "acct_9");
   assert.equal(s.headers["Idempotency-Key"], "shop-order:o1");
@@ -63,9 +64,24 @@ test("Stripe requests: standard accounts, payments made on the renter's own acco
   assert.equal(s.body.get("shipping_address_collection[allowed_countries][0]"), "FR");
   assert.equal(s.body.get("client_reference_id"), "shoporder_o1");
   assert.equal(s.body.get("line_items[0][price_data][product_data][images][0]"), null, "only public https pictures");
-  assert.equal(s.body.get("payment_intent_data[application_fee_amount]"), null, "we take nothing from the sale");
+  assert.equal(s.body.get("payment_intent_data[application_fee_amount]"), "512");
   await c.refund("acct_9", "pi_1", 500, "k1");
   assert.equal(calls[2]!.headers["Stripe-Account"], "acct_9");
+  assert.equal(calls[2]!.body.get("refund_application_fee"), "false", "the commission is returned separately, to the cent");
+  // Commission back: found through the renter's account, paid from ours.
+  Object.assign(reply, { "/payment_intents/pi_1?expand[]=latest_charge": { latest_charge: { application_fee: "fee_1" } }, "/application_fees/fee_1/refunds": { id: "fr_1" } });
+  await c.returnFee("acct_9", "pi_1", 51, "k3");
+  assert.deepEqual([calls.at(-2)!.headers["Stripe-Account"], calls.at(-1)!.headers["Stripe-Account"], calls.at(-1)!.body.get("amount"), calls.at(-1)!.headers["Idempotency-Key"]], ["acct_9", undefined, "51", "k3"]);
+  reply["/payment_intents/pi_2?expand[]=latest_charge"] = { latest_charge: { application_fee: null } };
+  await assert.rejects(c.returnFee("acct_9", "pi_2", 51, "k4"), /isn't booked yet/);
+  // Balance and withdrawals act on the renter's account.
+  reply["/balance"] = { available: [{ amount: 700, currency: "eur" }, { amount: 50, currency: "usd" }], instant_available: [{ amount: 300, currency: "eur" }] };
+  assert.deepEqual([await c.getAvailable("acct_9", "EUR", false), await c.getAvailable("acct_9", "EUR", true), await c.getAvailable("acct_9", "USD", true)], [700, 300, 0]);
+  reply["/accounts/acct_9/external_accounts?limit=20"] = { data: [{ id: "ba_1", object: "bank_account", bank_name: "BNP", last4: "1234", currency: "eur", available_payout_methods: ["standard"], default_for_currency: true }, { id: "card_1", object: "card", brand: "Visa", last4: "5556", currency: "eur", available_payout_methods: ["standard", "instant"] }] };
+  assert.deepEqual((await c.getDestinations("acct_9")).map((d) => [d.label, d.kind, d.instant, d.isDefault]), [["BNP •••• 1234", "bank", false, true], ["Visa •••• 5556", "card", true, false]]);
+  reply["/payouts"] = { id: "po_1", status: "pending", arrival_date: 1_700_000_000 };
+  const po = await c.createPayout("acct_9", { withdrawalId: "w1", amount: 700, currency: "EUR", method: "standard", destinationId: "ba_1" });
+  assert.deepEqual([po.status, calls.at(-1)!.headers["Stripe-Account"], calls.at(-1)!.headers["Idempotency-Key"], calls.at(-1)!.body.get("metadata[withdrawal_id]")], ["on_the_way", "acct_9", "withdrawal:w1", "w1"]);
   reply["/refunds"] = { id: "re_2", status: "failed" };
   await assert.rejects(c.refund("acct_9", "pi_1", 500, "k2"), StripeApiError);
 });
@@ -81,6 +97,9 @@ test("Stripe messages: signature, renter accounts only, address in both known pl
   assert.equal(e("checkout.session.completed", { id: "cs", payment_status: "unpaid" }), null);
   assert.equal(e("charge.refunded", { payment_intent: "pi", amount_refunded: 5 }, ""), null, "our own account's messages are not for this address");
   assert.equal(e("invoice.paid", {}), null);
+  assert.deepEqual(e("payout.failed", { id: "po_1", status: "failed", failure_message: "Account closed", metadata: { withdrawal_id: "w1" } }), { eventId: "e", accountId: "acct_9", test: true, type: "payout", payoutId: "po_1", status: "failed", failure: "Account closed", withdrawalId: "w1" });
+  assert.equal(mapSession({ currency: "eur", amount_total: 100, payment_status: "paid", payment_intent: { id: "pi_9", application_fee_amount: 12 } }).platformFee, 12);
+  assert.equal(mapSession({ currency: "eur", amount_total: 100, payment_status: "paid", payment_intent: { id: "pi_9" } }).paymentId, "pi_9");
 
   const base = { currency: "eur", amount_total: 4470, payment_status: "paid", payment_intent: "pi_1", client_reference_id: "shoporder_o1", customer_details: { email: "x@y.z", name: "Card Name", phone: "+33" } };
   const ship = { name: "Ann", address: { line1: "1 rue", city: "Paris", postal_code: "75001", country: "FR" } };

@@ -10,6 +10,8 @@ import type { ConnectProvider, ShipTo, ShopPayment } from "../../payments/connec
 import { resizedImageUrl } from "../../catalog/image";
 import { mediaUrl, TenantError, type TenantProductRow } from "../service";
 import { emailOrderPaid, emailOrderRefunded, emailOrderShipped } from "./emails";
+import { commissionBack, feesOf, ratesAt, renterShare, type FeeOrder } from "./fees";
+import { loadFees } from "./wallet";
 import { canMove, MAX_LINES, MAX_QUANTITY, orderName, totalsOf, type ShopOrderStatus } from "./rules";
 import { getSetup, listOptions, openCheckouts, type SetupRow } from "./setup";
 
@@ -36,6 +38,11 @@ export interface ShopOrderRow {
   shipping_total: number;
   total: number;
   refunded_total: number;
+  commission_bps: number;
+  commission: number;
+  processing: number;
+  commission_returned: number;
+  hold_days: number;
   country: string;
   customer_email: string | null;
   customer_name: string | null;
@@ -145,11 +152,15 @@ export async function startShopOrder(db: Db, provider: ConnectProvider, input: {
   });
   const totals = totalsOf(items, { price: setup.ship_price, freeFrom: setup.ship_free_from });
   const seller = snapshot(tenant.brand_name, setup);
+  const settings = await loadFees(db);
+  if (!settings) throw new TenantError("This shop can't take orders right now.");
+  const rates = ratesAt(settings);
+  const fees = feesOf(totals.total, setup.currency, rates);
 
   const order = await inTx(db, async (tx) => {
     const [o] = await tx<ShopOrderRow[]>`
-      insert into public.tenant_orders (tenant_id, currency, items_total, shipping_total, total, country, provider, is_test, account_id, seller)
-      values (${tenant.id}, ${setup.currency}, ${totals.items}, ${totals.shipping}, ${totals.total}, ${input.country}, ${provider.id}, ${provider.isTest}, ${setup.stripe_account_id!}, ${tx.json(JSON.parse(JSON.stringify(seller)))})
+      insert into public.tenant_orders (tenant_id, currency, items_total, shipping_total, total, commission_bps, commission, processing, hold_days, country, provider, is_test, account_id, seller)
+      values (${tenant.id}, ${setup.currency}, ${totals.items}, ${totals.shipping}, ${totals.total}, ${rates.percentBps}, ${fees.commission}, ${fees.processing}, ${settings.holdDays}, ${input.country}, ${provider.id}, ${provider.isTest}, ${setup.stripe_account_id!}, ${tx.json(JSON.parse(JSON.stringify(seller)))})
       returning *`;
     for (const [sort, i] of items.entries()) {
       await tx`insert into public.tenant_order_items (order_id, product_id, title, option_label, quantity, unit_price, image_bucket, image_path, supplier_url, supplier_cost, supplier_note, sort)
@@ -170,6 +181,7 @@ export async function startShopOrder(db: Db, provider: ConnectProvider, input: {
         return { name: i.option ? `${i.p.title} (${i.option.label})` : i.p.title, unitAmount: i.unitPrice, quantity: i.quantity, imageUrl: small ? new URL(small, siteUrl).href : null };
       }),
       shipping: { amount: totals.shipping, label: totals.shipping ? "Delivery" : "Free delivery", daysMin: seller.daysMin, daysMax: seller.daysMax },
+      platformFee: fees.commission + fees.processing,
       successUrl: `${back}&paid=1`,
       cancelUrl: `${siteUrl}/buy/${first.productId}?cancelled=1`,
       notice: `You are buying from ${seller.legalName}. By paying you accept their delivery and returns terms.`,
@@ -207,6 +219,9 @@ export async function applyPayment(db: Db, orderId: string, accountId: string, s
              ship_to = ${payment.shipTo ? db.json(JSON.parse(JSON.stringify(payment.shipTo))) : null} where id = ${o.id}`;
   await move(db, o, "paid", "payment");
   const paid = (await lock(db, o.id))!;
+  if (payment.platformFee !== null && payment.platformFee !== o.commission + o.processing) {
+    await notify(db, { kind: "shop_order_review", severity: "critical", title: `Commission of ${orderName(o.number)} differs`, body: `Expected ${o.commission + o.processing}, Stripe booked ${payment.platformFee} (${o.currency}, cents).`, link: `/admin/rentals/tenants/${o.tenant_id}`, dedupeKey: `commission-differs:${o.id}` });
+  }
   if (!payment.shipTo || payment.shipTo.country !== o.country) await flag(db, paid, payment.shipTo ? `The delivery address is in ${payment.shipTo.country}, but delivery was paid for ${o.country}.` : "Stripe sent no delivery address. Ask the customer for it.");
   const [t] = await db<{ email: string | null }[]>`
     select coalesce(c.support_email, t.contact_email) as email from public.tenant_accounts t left join public.tenant_checkout c on c.tenant_id = t.id where t.id = ${o.tenant_id}`;
@@ -248,6 +263,39 @@ async function recordRefund(db: Db, o: ShopOrderRow, amount: number, actor: Acto
   await emailOrderRefunded(db, { ...o, refunded_total: refunded }, amount);
 }
 
+/**
+ * After a refund: gives the renter the matching part of the commission back. Runs after the refund is saved, and again
+ * daily for any that failed, always with the same key per step, so it is never paid twice.
+ */
+export async function settleCommission(db: Db, provider: ConnectProvider, orderId: string): Promise<number> {
+  return inTx(db, async (tx) => {
+    const o = await lock(tx, orderId);
+    if (!o?.payment_id || o.provider !== provider.id || o.is_test !== provider.isTest) return 0;
+    const due = commissionBack(o.commission, o.total, o.refunded_total) - o.commission_returned;
+    if (due <= 0) return 0;
+    await provider.returnFee(o.account_id, o.payment_id, due, `fee-return:${o.id}:${o.commission_returned}:${due}`);
+    await tx`update public.tenant_orders set commission_returned = commission_returned + ${due}, updated_at = now() where id = ${o.id}`;
+    await log(tx, o.id, "system", "commission_returned", String(due));
+    return due;
+  });
+}
+
+/** Every order whose commission still has to follow a refund. */
+export async function settleCommissions(db: Db, provider: ConnectProvider): Promise<number> {
+  const rows = await db<{ id: string }[]>`
+    select id from public.tenant_orders where refunded_total > 0 and is_test = ${provider.isTest} and provider = ${provider.id}
+       and commission_returned < (2 * commission::bigint * refunded_total + total) / (2 * total::bigint) order by updated_at limit 100`;
+  let n = 0;
+  for (const r of rows) {
+    try {
+      if ((await settleCommission(db, provider, r.id)) > 0) n++;
+    } catch (e) {
+      logError("[commission return]", e);
+    }
+  }
+  return n;
+}
+
 // ───────────────────────────── the renter's work ─────────────────────────────
 
 async function ownLocked(db: Db, tenantId: string, id: string): Promise<ShopOrderRow> {
@@ -284,27 +332,28 @@ export async function refundShopOrder(db: Db, provider: ConnectProvider, tenantI
   await inTx(db, async (tx) => {
     const o = await ownLocked(tx, tenantId, id);
     if (!o.payment_id || !o.paid_at) throw new TenantError("This order was never paid.");
-    if (o.is_test !== provider.isTest || o.provider !== provider.id) throw new TenantError("This order was paid in another mode. Refund it in your Stripe dashboard.");
+    if (o.is_test !== provider.isTest || o.provider !== provider.id) throw new TenantError("This order was paid in another mode. Contact us to refund it.");
     const left = o.total - o.refunded_total;
     if (!Number.isInteger(amount) || amount < 1 || amount > left) throw new TenantError("You can't refund more than was paid.");
     try {
       await provider.refund(o.account_id, o.payment_id, amount, `shop-refund:${o.id}:${o.refunded_total}:${amount}`);
     } catch (e) {
       logError("[shop refund]", e);
-      throw new TenantError("Stripe didn't accept the refund. Check that your Stripe balance covers it, or refund it in your Stripe dashboard.");
+      throw new TenantError("Stripe didn't accept the refund. Try again, or contact us if it keeps happening.");
     }
     await recordRefund(tx, o, amount, "renter");
   });
+  await settleCommission(db, provider, id).catch((e) => logError("[commission return]", e)); // the daily run tries again
 }
 
 // ───────────────────────────── reading ─────────────────────────────
 
 export const orderItems = (db: Db, orderId: string): Promise<ShopOrderItem[]> => db<ShopOrderItem[]>`select * from public.tenant_order_items where order_id = ${orderId} order by sort` as unknown as Promise<ShopOrderItem[]>;
 
-/** Price paid (refunds taken off) minus what the supplier costs; null when a cost is missing. */
-export function orderProfit(o: Pick<ShopOrderRow, "total" | "refunded_total">, items: readonly Pick<ShopOrderItem, "supplier_cost" | "quantity">[]): number | null {
+/** The renter's share (after refunds, commission and payment costs) minus what the supplier costs; null when a cost is missing. */
+export function orderProfit(o: FeeOrder, items: readonly Pick<ShopOrderItem, "supplier_cost" | "quantity">[]): number | null {
   if (items.some((i) => i.supplier_cost === null)) return null;
-  return o.total - o.refunded_total - items.reduce((s, i) => s + i.supplier_cost! * i.quantity, 0);
+  return renterShare(o) - items.reduce((s, i) => s + i.supplier_cost! * i.quantity, 0);
 }
 
 export const ORDER_FILTERS = { todo: ["paid"], ordered: ["ordered"], shipped: ["shipped"], done: ["delivered", "refunded"], all: ["paid", "ordered", "shipped", "delivered", "refunded"] } as const;

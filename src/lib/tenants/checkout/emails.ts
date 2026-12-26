@@ -50,6 +50,33 @@ export async function emailOrderPaid(db: Db, o: ShopOrderRow, items: readonly Sh
   });
 }
 
+/** A bank refused or sent back a withdrawal. */
+export async function emailWithdrawalFailed(db: Db, w: { id: string; tenant_id: string; amount: number; currency: "EUR" | "USD"; destination: string | null }, reason: string | null): Promise<void> {
+  const [t] = await db<{ email: string | null }[]>`select coalesce(c.support_email, t.contact_email) as email from public.tenant_accounts t left join public.tenant_checkout c on c.tenant_id = t.id where t.id = ${w.tenant_id}`;
+  const [site, amount] = [publicSiteUrl(), formatMoney({ amount: w.amount, currency: w.currency }, w.currency === "EUR" ? "en-IE" : "en-US")];
+  const why = reason ? `Stripe says: ${reason}` : "Stripe gave no reason.";
+  await queue(db, t?.email ?? null, "shop_withdrawal_failed", `shop-withdrawal:${w.id}:failed`, {
+    subject: `Your withdrawal of ${amount} didn't arrive`,
+    text: [`Your withdrawal of ${amount}${w.destination ? ` to ${w.destination}` : ""} didn't go through. ${why}`, "", "The money is back in your balance. Check your bank details at Stripe, then withdraw it again:", `${site}/seller/balance`].join("\n"),
+    html: renderEmail({ subject: "Withdrawal failed", siteUrl: site, eyebrow: "Withdrawal", heading: `Your withdrawal of ${amount} didn't arrive`, intro: "The money is back in your balance. Check your bank details at Stripe, then withdraw it again.", content: p(why) + button(`${site}/seller/balance`, "Open my balance") }),
+  });
+}
+
+/** Tells every renter who sells with checkout about an announced increase, 15 days before it counts. */
+export async function emailFeeChange(db: Db, from: Date, now: string, next: string): Promise<number> {
+  const site = publicSiteUrl();
+  const date = from.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const rows = await db<{ id: string; email: string | null }[]>`select t.id, coalesce(c.support_email, t.contact_email) as email from public.tenant_checkout c join public.tenant_accounts t on t.id = c.tenant_id where c.accepted_fees_at is not null`;
+  for (const r of rows) {
+    await queue(db, r.email, "shop_fees_change", `shop-fees:${from.toISOString()}:${r.id}`, {
+      subject: `Our commission changes on ${date}`,
+      text: [`From ${date} the commission on sales with checkout in your shop changes.`, "", `Until then: ${now}`, `From ${date}: ${next}`, "", "Orders placed before that date keep the old rate. If you don't agree, you can turn checkout off in your dashboard before then:", `${site}/seller/checkout`].join("\n"),
+      html: renderEmail({ subject: "Our commission changes", siteUrl: site, eyebrow: "Your shop", heading: `Our commission changes on ${date}`, intro: "Orders placed before that date keep the old rate.", content: detailRows([{ label: "Until then", value: now }, { label: `From ${date}`, value: next }]) + p("If you don't agree, you can turn checkout off in your dashboard before then.") + button(`${site}/seller/checkout`, "Open checkout settings") }),
+    });
+  }
+  return rows.length;
+}
+
 export async function emailOrderShipped(db: Db, o: ShopOrderRow): Promise<void> {
   const site = publicSiteUrl();
   const [link, name] = [shopOrderUrl(site, o.id), orderName(o.number)];

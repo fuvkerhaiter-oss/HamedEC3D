@@ -45,7 +45,7 @@ export default async function TenantsPage({ searchParams }: { searchParams: Prom
       <Card className="mt-6" title={<span className="flex items-center gap-2"><BrandLogo id="stripe" size={24} />Checkout in rented shops <Badge tone={checkoutOn ? "green" : "gray"}>{checkoutOn ? "on" : "off"}</Badge>{provider?.isTest && <Badge tone="amber">test mode</Badge>}</span>}>
         <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
           <div className="space-y-2 text-sm text-ink-soft">
-            <p>When this is on, renters can connect their own <BrandName id="stripe" /> account and sell with a checkout on this site. Shoppers pay the renter directly; you never hold the money. Renters stay the seller: delivery, returns, refunds and taxes are theirs.</p>
+            <p>When this is on, renters can connect their own <BrandName id="stripe" /> account and sell with a checkout on this site. Your <Link href="/admin/commission" className="font-semibold text-ink underline">commission</Link> goes to your Stripe account with each payment; the rest waits at Stripe until the renter withdraws it. Renters stay the seller: delivery, returns, refunds and taxes are theirs. If a renter can&apos;t pay back a refund or a lost dispute, Stripe takes it from you.</p>
             <p>It also makes you an online marketplace, with duties of your own: checking who your sellers are, showing it to shoppers, handling reports, and reporting sellers&apos; income to the tax office. Ask your lawyer before you turn it on with real payments.</p>
             {!provider && <p className="font-semibold text-ink"><BrandText>{`Not available yet: ${reason}`}</BrandText></p>}
           </div>

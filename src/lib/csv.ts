@@ -6,7 +6,8 @@ function escapeCell(v: CsvValue): string {
   if (v === null || v === undefined) return "";
   let s = String(v);
   // Formula injection guard: a leading = + - @ (or tab/CR) makes Excel evaluate the cell.
-  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  // A plain negative amount ("-12.50") is not a formula.
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

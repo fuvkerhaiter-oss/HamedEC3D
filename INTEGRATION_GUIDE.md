@@ -48,13 +48,13 @@ npm run test:unit
 
 
 ### Checkout in rented shops (Stripe Connect)
-Renters sell on this site with **their own** Stripe account (direct charges, no commission). Off until you switch it on. Try everything in Stripe's test mode first.
+Renters sell on this site with **their own** Stripe account (direct charges). Your commission goes to your Stripe account with each payment; the renter withdraws the rest from their dashboard. In this set-up **you** pay Stripe's card fees (covered by the "card costs" you charge) and Stripe takes it from you when a renter can't cover a refund or lost dispute. Off until you switch it on. Try everything in Stripe's test mode first.
 1. Run `docs/live-database-update.sql` in the Supabase SQL editor (adds the order tables; skips what is there).
-2. Stripe → Connect: register the platform as "SaaS / platform where sellers collect payments directly", with the shop's name, logo and colour (Stripe shows them on the sign-up form). We create accounts with `POST /v1/accounts` (Stripe's "Standard" set-up); if Stripe answers that this is not enabled, enable Accounts v1 support in the Connect settings.
-3. Stripe → Webhooks: a **second** endpoint `https://<domain>/api/webhooks/stripe-connect` that listens to **events on connected accounts**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `account.updated`, `account.application.deauthorized`. Its secret goes into `STRIPE_CONNECT_WEBHOOK_SECRET`.
+2. Stripe → Connect: register the platform (sellers collect payments directly, **you** handle pricing and are liable for negative balances), with the shop's name, logo and colour (Stripe shows them on the sign-up form). For withdrawals to debit cards, allow debit cards in the external account settings. We create accounts with `POST /v1/accounts` (Express dashboard, manual payouts); if Stripe answers that this is not enabled, enable Accounts v1 support in the Connect settings.
+3. Stripe → Webhooks: a **second** endpoint `https://<domain>/api/webhooks/stripe-connect` that listens to **events on connected accounts**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `payout.updated`, `payout.paid`, `payout.failed`, `payout.canceled`, `account.updated`, `account.application.deauthorized`. Its secret goes into `STRIPE_CONNECT_WEBHOOK_SECRET`.
    Local: `stripe listen --forward-connect-to localhost:3000/api/webhooks/stripe-connect`.
-4. Admin → Shop rentals → Tenants → "Checkout in rented shops" → Turn on. With live keys it asks you to confirm that a lawyer has checked the marketplace duties.
-5. Test as a renter: Dashboard → Checkout → connect Stripe (test data), seller and delivery details, turn on; buy with card `4242 4242 4242 4242`; add tracking; refund.
+4. Admin → **Commission**: set your commission, card costs, waiting time and smallest withdrawal. Nobody can sell before that. Then Admin → Shop tenants → "Checkout in rented shops" → Turn on. With live keys it asks you to confirm that a lawyer has checked the marketplace duties.
+5. Test as a renter: Dashboard → Checkout → connect Stripe (test data), seller and delivery details, turn on; buy with card `4242 4242 4242 4242`; add tracking; refund; withdraw under Balance.
 Accounts connected in test mode are not valid in live mode: renters connect again after you switch to live keys.
 
 ## Taxes

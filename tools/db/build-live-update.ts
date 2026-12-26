@@ -21,6 +21,7 @@ export const LIVE_UPDATES = [
   { file: "20261225000001_club_wardrobe.sql", missing: "not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'club_members' and column_name = 'stage_name')" },
   { file: "20261226000001_tenant_dropshipping.sql", missing: "not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'tenant_products' and column_name = 'import_key')" },
   { file: "20261227000001_tenant_checkout.sql", missing: "to_regclass('public.tenant_orders') is null" },
+  { file: "20261227000002_tenant_commission.sql", missing: "to_regclass('public.tenant_withdrawals') is null" },
 ] as const;
 const COPY = "backup_20261224";
 const COPIED = ["categories", "store_sections", "shop_leases", "discounts"];

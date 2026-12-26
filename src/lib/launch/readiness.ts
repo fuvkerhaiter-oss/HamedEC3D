@@ -181,14 +181,15 @@ export function buildLaunchChecks(f: LaunchFacts): LaunchCheck[] {
 export async function gatherLaunchFacts(db: Db, env: NodeJS.ProcessEnv = process.env, now = new Date()): Promise<LaunchFacts> {
   const [updates, gate, seller, pages, products, admins] = await Promise.all([
     // One thing each of the newest migrations creates.
-    db<{ pets: boolean; signups: boolean; trials: boolean; club: boolean; wardrobe: boolean; imports: boolean; shopOrders: boolean }[]>`
+    db<{ pets: boolean; signups: boolean; trials: boolean; club: boolean; wardrobe: boolean; imports: boolean; shopOrders: boolean; withdrawals: boolean }[]>`
       select exists (select 1 from public.categories where slug in ('dogs', 'cats', 'toys', 'feeding', 'beds-comfort', 'grooming', 'walking-travel', 'health-care')) as pets,
              to_regclass('public.launch_signups') is not null as signups,
              to_regclass('public.shop_lease_payments') is not null as trials,
              to_regclass('public.club_entries') is not null as club,
              exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'club_members' and column_name = 'stage_name') as wardrobe,
              exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'tenant_products' and column_name = 'import_key') as imports,
-             to_regclass('public.tenant_orders') is not null as "shopOrders"`,
+             to_regclass('public.tenant_orders') is not null as "shopOrders",
+             to_regclass('public.tenant_withdrawals') is not null as withdrawals`,
     checkoutGate(db, env),
     getSetting(db, "store.seller") as Promise<SellerIdentity | null>,
     db<{ slug: string; published_body: string }[]>`
@@ -206,7 +207,7 @@ export async function gatherLaunchFacts(db: Db, env: NodeJS.ProcessEnv = process
   const hook = (env.OPS_ALERT_WEBHOOK_URL ?? "").trim();
   return {
     gate,
-    missingMigrations: ([["pets", "20261208000001_pet_categories.sql"], ["signups", "20261209000001_launch_signups.sql"], ["trials", "20261218000001_rental_trials.sql"], ["club", "20261223000001_rewards_club.sql"], ["wardrobe", "20261225000001_club_wardrobe.sql"], ["imports", "20261226000001_tenant_dropshipping.sql"], ["shopOrders", "20261227000001_tenant_checkout.sql"]] as const)
+    missingMigrations: ([["pets", "20261208000001_pet_categories.sql"], ["signups", "20261209000001_launch_signups.sql"], ["trials", "20261218000001_rental_trials.sql"], ["club", "20261223000001_rewards_club.sql"], ["wardrobe", "20261225000001_club_wardrobe.sql"], ["imports", "20261226000001_tenant_dropshipping.sql"], ["shopOrders", "20261227000001_tenant_checkout.sql"], ["withdrawals", "20261227000002_tenant_commission.sql"]] as const)
       .filter(([key]) => !updates[0]?.[key]).map(([, file]) => file),
     sellerProblems: sellerIdentityProblems(seller),
     pageProblems: legalPageProblems(pages.map((p) => ({ slug: p.slug, body: p.published_body })), LAUNCH_LEGAL_PAGES),

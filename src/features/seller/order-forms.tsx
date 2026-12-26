@@ -53,7 +53,7 @@ export function RefundForm({ id, left, symbol }: { id: string; left: string; sym
   return (
     <form action={action} className="space-y-3" onSubmit={(e) => { if (!window.confirm(`Send ${symbol}${amount} back to the customer? This can't be undone.`)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={id} />
-      <Field label={`Amount (${symbol})`} htmlFor="amount" error={(!state?.ok && state?.fieldErrors?.amount) || undefined} hint={`Up to ${symbol}${left}. It comes out of your Stripe balance.`}>
+      <Field label={`Amount (${symbol})`} htmlFor="amount" error={(!state?.ok && state?.fieldErrors?.amount) || undefined} hint={`Up to ${symbol}${left}. It comes out of your balance; you get the matching part of our commission back.`}>
         <input id="amount" name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" required className={inputCls} />
       </Field>
       <div className="flex flex-wrap items-center gap-3"><Submit className="btn-danger" pendingText="Refunding…">Refund</Submit><Result state={state} /></div>

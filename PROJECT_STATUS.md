@@ -28,6 +28,15 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
+**Commission on sales in rented shops, and renters' withdrawals** (branch `feat/commission`, not live yet):
+- Admin → Commission: rates with a live example, waiting time, smallest withdrawal, instant withdrawals, "every sale through the checkout", earnings by shop and period, CSV for the accountant. An increase starts 15 days later and renters get an email (EU Regulation 2019/1150).
+- Renter: Balance page (ready, waiting, on its way, withdrawn), withdrawal to bank account or debit card, statement (CSV); rates shown before turning checkout on and on every order.
+- The set-up of renters' Stripe accounts changed (Express dashboard, manual payouts): the platform pays Stripe's fees and covers negative balances. No renter account existed before, so nothing has to be moved.
+- Texts that promised "we take nothing from your sales" are gone.
+- Sales through a renter's own link or store can't carry a commission; the option "every sale must go through the checkout" closes those links.
+- **Before it goes online**: run migration `20261227000002_tenant_commission.sql` (in `docs/live-database-update.sql`).
+- Not tested with the real Stripe Connect yet, only with the simulator and faked answers. Accountant: commission needs invoices and usually VAT.
+
 **Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):
 - **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.
 - **Supplier and profit**: private supplier link, cost and note per product; profit per sale.

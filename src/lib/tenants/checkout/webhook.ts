@@ -4,6 +4,7 @@ import { notify } from "../../admin/services/notifications";
 import type { ConnectProvider } from "../../payments/connect";
 import { applyDispute, applyPayment, applyRefundTotal, closeUnpaid } from "./orders";
 import { refreshStripe } from "./setup";
+import { applyPayout } from "./wallet";
 
 export type ConnectResult = { status: "processed" | "duplicate" | "ignored"; type?: string };
 
@@ -31,13 +32,16 @@ export async function handleConnectWebhook(db: Db, provider: ConnectProvider, ra
     case "disputed":
       changed = await applyDispute(db, e.accountId, e.paymentId, e.reason);
       break;
+    case "payout":
+      changed = await applyPayout(db, e.accountId, e);
+      break;
     case "account.updated":
       await refreshStripe(db, provider, e.accountId);
       changed = true;
       break;
     case "account.disconnected": {
       const [t] = await db<{ tenant_id: string }[]>`
-        update public.tenant_checkout set stripe_account_id = null, charges_enabled = false, details_submitted = false, enabled = false, updated_at = now()
+        update public.tenant_checkout set stripe_account_id = null, charges_enabled = false, payouts_enabled = false, details_submitted = false, enabled = false, updated_at = now()
          where stripe_account_id = ${e.accountId} returning tenant_id`;
       if (t) await notify(db, { kind: "shop_checkout", severity: "warning", title: "A shop renter disconnected Stripe", body: "Their checkout is off until they connect again.", link: `/admin/rentals/tenants/${t.tenant_id}` });
       changed = !!t;

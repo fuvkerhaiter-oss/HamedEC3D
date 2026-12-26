@@ -1,6 +1,10 @@
 import { Check } from "lucide-react";
 import { notFound } from "next/navigation";
-import { BrandLogo, BrandName } from "@/components/Brand";
+import { BrandLogo } from "@/components/Brand";
+import Link from "@/components/SmartLink";
+import { fmtDay, fmtPrice } from "@/features/rentals/format";
+import { feesOf, percentText, ratesAt } from "@/lib/tenants/checkout/fees";
+import { loadFees } from "@/lib/tenants/checkout/wallet";
 import { CheckoutForm, CheckoutSwitch, ConnectStripe } from "@/features/seller/checkout-forms";
 import { Callout, PageTitle, Panel, Pill } from "@/features/seller/ui";
 import { getSql } from "@/lib/db/client";
@@ -30,21 +34,25 @@ export default async function SellerCheckoutPage({ searchParams }: { searchParam
     s = await getSetup(sql, ctx.tenant.id);
   }
   const missing = missingSteps(s, provider.isTest);
-  const on = !!s?.enabled && !missing.length;
+  const fees = await loadFees(sql);
+  const rates = fees && ratesAt(fees);
+  const cur = s?.currency ?? "EUR";
+  const example = rates && feesOf(5000, cur, rates);
+  const on = !!s?.enabled && !missing.length && !!rates;
   const lease = ctx.leases[0];
   const price = (n: number | null | undefined) => (typeof n === "number" ? toDecimalString({ amount: n, currency: s?.currency ?? "EUR" }) : "");
   const done = (k: (typeof missing)[number]) => !missing.includes(k);
   return (
     <>
-      <PageTitle title="Checkout" description="Let shoppers buy in your 3D shop without leaving for another store. They pay straight into your own Stripe account: we never hold your money and take nothing from your sales." />
+      <PageTitle title="Checkout" description="Let shoppers buy in your 3D shop without leaving for another store. They pay on your own Stripe account. We take a commission on each sale; the rest is yours to withdraw." />
       {provider.isTest && <div className="mb-5"><Callout tone="warn" title="Test mode">No real money moves yet. You can set everything up and place test orders.</Callout></div>}
       {stripe === "again" && <div className="mb-5"><Callout tone="warn">That Stripe page has expired. Press “Continue at Stripe” to open a new one.</Callout></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <Panel title={<span className="flex items-center gap-3"><BrandLogo id="stripe" size={32} />1. Your Stripe account</span>} actions={done("stripe") ? <Pill tone="green">Ready</Pill> : connected ? <Pill tone="amber">Not finished</Pill> : undefined}>
-            {done("stripe") ? <p className="text-sm text-ink-soft">Your account can take payments. Payouts, fees and receipts are in your <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline"><BrandName id="stripe">Stripe dashboard</BrandName></a>.</p> : (
+            {done("stripe") ? <p className="text-sm text-ink-soft">Your account can take payments. See what you earned and withdraw it under <Link href="/seller/balance" className="font-semibold text-ink underline">Balance</Link>.</p> : (
               <>
-                <p className="mb-4 text-sm text-ink-soft">{connected ? (s?.details_submitted ? "Stripe is checking your details. This can take a day or two. Open Stripe to see if it needs anything else." : "Stripe still needs some details from you.") : "Stripe checks who you are and pays your sales to your bank account. It's free to open; Stripe takes its own fee per payment."}</p>
+                <p className="mb-4 text-sm text-ink-soft">{connected ? (s?.details_submitted ? "Stripe is checking your details. This can take a day or two. Open Stripe to see if it needs anything else." : "Stripe still needs some details from you.") : "Stripe checks who you are and pays your sales to your bank account. It's free to open."}</p>
                 <ConnectStripe started={connected} country={s?.country ?? lease?.country ?? "FR"} countries={countryOptions()} />
               </>
             )}
@@ -68,10 +76,23 @@ export default async function SellerCheckoutPage({ searchParams }: { searchParam
                 <li key={k} className="flex items-center gap-2.5"><span className={`flex h-5 w-5 items-center justify-center rounded-full ${done(k) ? "bg-brand-light text-white" : "bg-sand ring-1 ring-line"}`}>{done(k) && <Check aria-hidden className="h-3.5 w-3.5" />}</span>{label}<span className="sr-only">{done(k) ? "done" : "still open"}</span></li>
               ))}
             </ul>
-            <CheckoutSwitch on={on} ready={!missing.length} />
+            {rates && (
+              <div className="mb-4 rounded-xl bg-sand/60 p-4 text-sm ring-1 ring-line">
+                <p className="font-semibold">What a sale costs you</p>
+                <dl className="mt-2 space-y-1">
+                  <div className="flex justify-between gap-3"><dt className="text-ink-soft">Our commission</dt><dd>{percentText(rates.percentBps)}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-ink-soft">Card costs</dt><dd>{percentText(rates.processingBps)} + {fmtPrice(rates.processingFixed[cur], cur)}</dd></div>
+                  <div className="flex justify-between gap-3 border-t border-line pt-1"><dt className="text-ink-soft">On {fmtPrice(5000, cur)} you get</dt><dd className="font-semibold">{fmtPrice(5000 - example!.commission - example!.processing, cur)}</dd></div>
+                </dl>
+                <p className="mt-2 text-xs text-ink-soft">Of everything the customer pays, delivery included. You can withdraw it {fees!.holdDays} days after the payment, once the order is sent. We tell you 15 days before the rates go up.</p>
+              </div>
+            )}
+            {fees?.next && <div className="mb-4"><Callout tone="warn" title={`New rates from ${fmtDay(fees.next.from)}`}>Commission {percentText(fees.next.percentBps)}, card costs {percentText(fees.next.processingBps)} + {fmtPrice(fees.next.processingFixed[cur], cur)}. Orders placed before keep the old rates.</Callout></div>}
+            {!on && !missing.length && rates && <p className="mb-3 text-xs text-ink-soft">By turning it on you accept these rates.</p>}
+            <CheckoutSwitch on={on} ready={!missing.length && !!rates} />
           </Panel>
           <Callout title="What changes">Products in your currency get a “Buy now” button that opens your checkout page here. Orders appear under Orders with the address and your supplier link.</Callout>
-          <Callout title="What stays yours">You are the seller: delivery, returns, refunds, invoices and taxes. Keep your delivery times honest, because shoppers see them before they pay.</Callout>
+          <Callout title="What stays yours">You are the seller: delivery, returns, refunds, invoices to your customers and taxes. Keep your delivery times honest, because shoppers see them before they pay.</Callout>
         </div>
       </div>
     </>

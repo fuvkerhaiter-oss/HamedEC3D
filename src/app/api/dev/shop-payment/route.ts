@@ -12,10 +12,10 @@ export async function POST(req: Request) {
   const fd = await req.formData();
   const sessionId = String(fd.get("session") ?? "");
   const pay = fd.get("outcome") === "pay";
-  const [o] = await getSql()<{ id: string; account_id: string; country: string; total: number; currency: "EUR" | "USD" }[]>`select id, account_id, country, total, currency from public.tenant_orders where session_id = ${sessionId}`;
+  const [o] = await getSql()<{ id: string; account_id: string; country: string; total: number; commission: number; processing: number; currency: "EUR" | "USD" }[]>`select id, account_id, country, total, currency, commission, processing from public.tenant_orders where session_id = ${sessionId}`;
   if (!o) return NextResponse.json({ error: "Unknown session" }, { status: 404 });
   sim.payments.set(sessionId, {
-    orderId: o.id, paid: pay, paymentId: pay ? `sim_pi_${o.id}` : null, amount: o.total, currency: o.currency, email: String(fd.get("email") || "shopper@example.com"), name: "Test Shopper", phone: "+33 6 00 00 00 00",
+    orderId: o.id, paid: pay, paymentId: pay ? `sim_pi_${o.id}` : null, amount: o.total, currency: o.currency, email: String(fd.get("email") || "shopper@example.com"), name: "Test Shopper", phone: "+33 6 00 00 00 00", platformFee: o.commission + o.processing,
     shipTo: { name: "Test Shopper", line1: "12 rue de la Simulation", line2: null, city: "Testville", postalCode: "75001", region: null, country: o.country },
   });
   const { rawBody, headers } = sim.signed({ eventId: randomUUID(), accountId: o.account_id, test: true, type: pay ? "session.paid" : "session.closed", sessionId, orderId: o.id });

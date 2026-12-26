@@ -7,6 +7,7 @@ import { flushEmailOutbox } from "@/lib/email/outbox";
 import { logError } from "@/lib/log";
 import { connectProvider } from "@/lib/payments/connect";
 import { WebhookVerificationError } from "@/lib/payments/types";
+import { settleCommissions } from "@/lib/tenants/checkout/orders";
 import { handleConnectWebhook } from "@/lib/tenants/checkout/webhook";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,12 @@ export async function POST(req: Request) {
       expirePublicData(SHOPS_TAG); // the Buy buttons of this shop
       revalidatePath("/store");
     }
-    if (result.status === "processed") after(() => flushEmailOutbox(getSql()).catch((e) => logError("email flush failed", e)));
+    if (result.status === "processed") {
+      after(async () => {
+        if (result.type === "refunded") await settleCommissions(getSql(), provider).catch((e) => logError("commission return failed", e));
+        await flushEmailOutbox(getSql()).catch((e) => logError("email flush failed", e));
+      });
+    }
     return NextResponse.json(result);
   } catch (e) {
     if (e instanceof WebhookVerificationError) return NextResponse.json({ error: "Invalid signature" }, { status: 400 });

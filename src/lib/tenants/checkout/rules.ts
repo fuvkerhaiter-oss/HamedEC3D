@@ -36,6 +36,8 @@ export interface CheckoutSetup {
   stripe_account_id: string | null;
   stripe_test: boolean;
   charges_enabled: boolean;
+  /** Stripe has a bank account or debit card to pay to. */
+  payouts_enabled?: boolean;
   details_submitted: boolean;
   enabled: boolean;
   currency: "EUR" | "USD";

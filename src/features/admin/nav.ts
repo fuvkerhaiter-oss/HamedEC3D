@@ -36,6 +36,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/suppliers", label: "Suppliers", hint: "Companies that send products to customers", icon: "supplier", permission: "suppliers.view", group: "Money & delivery" },
   { href: "/admin/rentals", label: "Shop rentals", hint: "Brands renting the shops in the 3D store", icon: "store", permission: "orders.view", group: "Every day" },
   { href: "/admin/rentals/tenants", label: "Shop tenants", hint: "Renters' shops, products, traffic and fees", icon: "customers", permission: "orders.view", group: "Every day" },
+  { href: "/admin/commission", label: "Commission", hint: "Your share of the sales in rented shops", icon: "chart", permission: "analytics.view", group: "Money & delivery" },
   { href: "/admin/dropshipping", label: "Dropshipping", hint: "Automatic supplier orders, kill switch, orders that need you", icon: "truck", permission: "suppliers.view", group: "Every day" },
 
   { href: "/admin/launch", label: "Launch readiness", hint: "What is left before the shop can sell", icon: "settings", permission: "admins.manage", group: "Setup" },
@@ -155,6 +156,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   "/admin/rentals/tenants": {
     what: "Every brand renting a shop has its own dashboard (/seller) where they edit their brand, products and payment links. Here you see all of them: their shop, products, traffic and the monthly fee you charge them.",
     steps: ["Open a tenant to see their products and how many shoppers view and click them.", "Set a monthly fee: it's added to their next rent payment (each month of it).", "Hide a product that breaks the rules, or pause the whole shop. They see the reason in their dashboard."],
+  },
+  "/admin/commission": {
+    what: "Your share of every sale renters make with checkout in their shop. Stripe moves it to your account with the payment; the renter's part waits at Stripe until they withdraw it.",
+    steps: ["Set your commission and card costs. The example shows what is left for you.", "Choose how long money waits before renters can withdraw it: it protects you if an order goes wrong.", "Look at the sales by shop, and download the list for your accountant."],
   },
   "/admin/supporters": {
     what: "The people who supported you from the beginning. Their names and countries scroll on a 3D board in the entrance hall, just before the mall gate. Only super admins can change it.",

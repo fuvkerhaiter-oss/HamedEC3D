@@ -13,7 +13,8 @@ import { inTx } from "@/lib/db/client";
 import { connectProvider } from "@/lib/payments/connect";
 import { sellerAction } from "@/lib/tenants/access";
 import { addTracking, markDelivered, markOrdered, refundShopOrder } from "@/lib/tenants/checkout/orders";
-import { checkoutAllowed, saveOptions, saveSetup, setCheckoutEnabled, startStripe } from "@/lib/tenants/checkout/setup";
+import { withdraw } from "@/lib/tenants/checkout/wallet";
+import { checkoutAllowed, getSetup, saveOptions, saveSetup, setCheckoutEnabled, startStripe } from "@/lib/tenants/checkout/setup";
 import { CheckoutInput, OptionsInput, TrackingInput } from "@/lib/tenants/schema";
 import { TenantError } from "@/lib/tenants/service";
 import { parsePrice } from "@/lib/tenants/import/item";
@@ -66,6 +67,33 @@ export const saveOptionsAction = sellerAction(z.object({ id, options: OptionsInp
   return { ok: true, message: options.length ? "Options saved. The shelf shows the lowest price." : "Options removed." };
 });
 
+export const withdrawAction = sellerAction(
+  z.object({ amount: z.string().transform((v, ctx) => parsePrice(v) || (ctx.addIssue({ code: "custom", message: "Enter an amount like 50 or 24.90" }), z.NEVER)), currency: z.enum(["EUR", "USD"]), destination: z.string().max(100).optional(), method: z.enum(["standard", "instant"]).default("standard") }),
+  async ({ amount, currency, destination, method }, { sql, tenant }) => {
+    const { provider } = connectProvider();
+    if (!provider) throw new TenantError("Withdrawals aren't available right now.");
+    const r = await withdraw(sql, provider, tenant.id, { amount, currency, method, destinationId: destination ?? null });
+    revalidatePath("/seller", "layout");
+    return { ok: true, message: r === "sent" ? "On its way. We'll email you if anything goes wrong." : "Stripe hasn't answered yet. We keep checking; you don't need to do it again." };
+  },
+);
+
+/** Opens the renter's own page at Stripe: bank account, debit card, receipts, tax forms. */
+export const stripePageAction = sellerAction(z.object({}), async (_i, { sql, tenant }) => {
+  const { provider } = connectProvider();
+  const setup = await getSetup(sql, tenant.id);
+  if (!provider || !setup?.stripe_account_id || setup.stripe_test !== provider.isTest) throw new TenantError("Connect your Stripe account first.");
+  let url: string;
+  try {
+    const page = `${publicSiteUrl()}/seller/balance`;
+    url = setup.details_submitted ? await provider.dashboardUrl(setup.stripe_account_id) : await provider.onboardingUrl(setup.stripe_account_id, { returnUrl: page, refreshUrl: page });
+  } catch (e) {
+    logError("[stripe page]", e);
+    return { ok: false, error: "Stripe couldn't be opened. Please try again." };
+  }
+  redirect(url);
+});
+
 export const orderedAction = sellerAction(z.object({ id, supplierRef: optStr(120) }), async ({ id, supplierRef }, { sql, tenant }) => {
   await markOrdered(sql, tenant.id, id, supplierRef);
   revalidatePath("/seller", "layout");
@@ -94,7 +122,7 @@ export const refundAction = sellerAction(
   }) }),
   async ({ id, amount }, { sql, tenant }) => {
     const { provider } = connectProvider();
-    if (!provider) throw new TenantError("Refunds aren't available here now. Use your Stripe dashboard.");
+    if (!provider) throw new TenantError("Refunds aren't available right now. Please contact us.");
     await refundShopOrder(sql, provider, tenant.id, id, amount);
     sendMail(sql);
     revalidatePath("/seller", "layout");

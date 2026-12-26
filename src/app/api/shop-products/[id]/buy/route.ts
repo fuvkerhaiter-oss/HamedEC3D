@@ -7,6 +7,8 @@
 import { NextResponse } from "next/server";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
+import { connectProvider } from "@/lib/payments/connect";
+import { outsideLinksClosed } from "@/lib/tenants/checkout/setup";
 import { buyTarget } from "@/lib/tenants/service";
 import { checkPaymentLink } from "@/lib/tenants/payment-links";
 
@@ -16,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!isDbConfigured()) return NextResponse.redirect(back, 302);
   // Abuse guard: counting stops (the redirect still works) for a burst from one address.
   const count = !rateLimited(`shop-buy:${clientIp(req)}`, 60, 60_000);
-  const url = await buyTarget(getSql(), id, new Date(), count);
+  const url = (await outsideLinksClosed(getSql(), connectProvider().provider)) ? null : await buyTarget(getSql(), id, new Date(), count);
   // Re-check at redirect time (links saved under older rules, or edited in the DB): https only, no credentials/IPs.
   const safe = url ? checkPaymentLink(url, [new URL(req.url).hostname]) : null;
   if (!safe?.ok) return NextResponse.redirect(back, 302);
