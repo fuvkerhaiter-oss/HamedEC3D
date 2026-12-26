@@ -33,12 +33,12 @@ export default async function SellerBillingPage() {
   return (
     <>
       <PageTitle title="Rent & billing" description="Your rental periods and payments. Rent is paid in advance; extending continues right after your last paid day." />
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Payments" pad={false}>
           {shown.length === 0 ? (
             <p className="p-5 text-sm text-ink-soft">No payments yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Payments">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wider text-ink-soft">
@@ -86,7 +86,7 @@ export default async function SellerBillingPage() {
                     <Callout tone="info">A platform fee of <b>{fmtPrice(tenant.monthly_fee, lease.currency)}</b> per month is added to the rent at checkout.</Callout>
                   </div>
                 )}
-                <RenewForm leaseId={lease.id} token={leaseToken(lease.id)} currency={lease.currency} quotes={quoteAll(lease.currency, now)} />
+                <RenewForm compact leaseId={lease.id} token={leaseToken(lease.id)} currency={lease.currency} quotes={quoteAll(lease.currency, now)} />
               </>
             ) : (
               <>
