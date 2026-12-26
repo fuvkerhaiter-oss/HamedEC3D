@@ -32,6 +32,17 @@ export async function startConversation(db: Db, c: { audience: Audience; userId:
   return { conversation: row!, secret };
 }
 
+/** The same whatever order the database keeps the keys in. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
+/** A chat that began before a change of the instructions, tools or lessons goes on with today's. True = something changed. */
+export async function renewConversation(db: Db, c: Conversation, system: string, tools: ToolDefinition[]): Promise<boolean> {
+  if (c.system_text === system && canonical(c.tools) === canonical(tools)) return false;
+  await db`update public.agent_conversations set system_text = ${system}, tools = ${json(db, tools)} where id = ${c.id}`;
+  return true;
+}
+
 /** Opens a chat for one answer. "busy" = it is still answering; null = unknown, closed or not theirs. */
 export async function openConversation(db: Db, key: { id: string; secret: string }, who: { audience: Audience; userId: string | null; tenantId: string | null }): Promise<Conversation | "busy" | null> {
   const [found] = await db<{ busy: boolean }[]>`

@@ -7,7 +7,7 @@ import { pause } from "./health";
 import type { AgentEvent, AgentRequest, ProductCard } from "./events";
 import type { Message, ModelLine } from "./model";
 import { appNote, systemPrompt } from "./prompt";
-import { closeAction, countAnswer, decideAction, finishTurn, listMemories, loadMessages, openConversation, proposeAction, recordSpend, spentToday, startConversation } from "./store";
+import { closeAction, countAnswer, decideAction, finishTurn, listMemories, loadMessages, openConversation, proposeAction, recordSpend, renewConversation, spentToday, startConversation } from "./store";
 import { type AgentTool, resultText, toolDefinitions, type ToolContext, ToolProblem } from "./tool";
 import { RENTER_TOOLS } from "./tools/renter";
 import { SHOPPER_TOOLS } from "./tools/shopper";
@@ -62,8 +62,10 @@ export async function answer(o: AnswerInput): Promise<void> {
   if (!known && body.decision) return emit({ t: "error", message: "This chat has ended, so nothing was changed. Please ask me again.", closed: true });
 
   let conversation = known;
+  const [system, definitions] = [systemPrompt(body.audience, o.settings.lessons), toolDefinitions(tools)];
+  const renewed = !!known && (await renewConversation(db, known, system, definitions));
   if (!conversation) {
-    const fresh = await startConversation(db, { ...who, model: o.lines[0]?.model ?? "", system: systemPrompt(body.audience, o.settings.lessons), tools: toolDefinitions(tools) });
+    const fresh = await startConversation(db, { ...who, model: o.lines[0]?.model ?? "", system, tools: definitions });
     conversation = fresh.conversation;
     emit({ t: "start", conversation: { id: conversation.id, secret: fresh.secret } });
   }
@@ -80,12 +82,12 @@ export async function answer(o: AnswerInput): Promise<void> {
   try {
     const text = body.decision ? await carryOut(tools, ctx, body.decision) : body.message!;
     if (text === null) return emit({ t: "error", message: "This was already decided, or it is too old. Nothing was changed now.", closed: false });
-    const note = appNote({ now, page: body.page, market: body.market, signedIn: !!o.user, cartItems: ctx.cart.reduce((n, l) => n + l.quantity, 0), audience: body.audience });
+    const note = appNote({ renewed, now, page: body.page, market: body.market, signedIn: !!o.user, cartItems: ctx.cart.reduce((n, l) => n + l.quantity, 0), audience: body.audience });
     const notes = !chat.turns && o.user ? await listMemories(db, o.user.id, body.audience) : [];
     let spent = 0;
     const limit = o.settings.dailyLimitUsd * 1_000_000;
     const result = await runTurn({
-      lines: o.lines, system: chat.system_text, definitions: chat.tools, tools, ctx,
+      lines: o.lines, system, definitions, tools, ctx,
       history: chat.turns ? await loadMessages(db, chat.id) : [],
       // Notes from earlier chats go in as the person's own words, never as instructions.
       added: [{ role: "user", content: notes.length ? [{ type: "text", text: `[Kept from my earlier chats: ${notes.map((n) => n.fact).join(" · ")}]` }, { type: "text", text }] : text }, { role: "system", content: note }],

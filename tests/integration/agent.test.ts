@@ -100,6 +100,21 @@ test("a product it names gets its card and the way into the 3D store, also when 
   assert.deepEqual(no.cards, []);
 });
 
+test("a chat from before an update goes on with today's instructions and tools", async () => {
+  const one = await say([{ blocks: [{ text: "I can't do that." }] }], { message: "Take me to the wheel" });
+  const same = await say([{ blocks: [{ text: "Hi." }] }], { message: "hello", conversation: one.chat });
+  assert.doesNotMatch(JSON.stringify(same.sent[0]!.messages), /learned new things/, "nothing changed, nothing said");
+  await t.sql`update public.agent_conversations set system_text = 'Old instructions.', tools = '[]'::jsonb where id = ${one.chat!.id}`;
+  const next = await say([{ blocks: [{ tool: "guide_in_store", input: { place: "wheel" } }] }, { blocks: [{ text: "Come along!" }] }], { message: "Take me to the wheel", conversation: one.chat });
+  const sent = next.sent[0]!;
+  assert.match(String(sent.messages[0]!.content), /You are Goldie/);
+  assert.ok(sent.tools.some((x) => x.function.name === "guide_in_store"));
+  assert.match(String(sent.messages.at(-1)!.content), /learned new things[\s\S]*Take me to the wheel$/);
+  assert.equal(next.cards[0]!.kind, "guide");
+  const after = await say([{ blocks: [{ text: "Yes." }] }], { message: "Thanks", conversation: one.chat });
+  assert.doesNotMatch(String(after.sent[0]!.messages.at(-1)!.content), /learned new things/, "said once");
+});
+
 test("the reviewer takes back an invented price, once", async () => {
   const r = await say([{ blocks: [{ text: "It costs only €3.33 today." }] }, (s) => {
     assert.match(String(s.messages.at(-1)!.content), /€3\.33 is in nothing you looked up/);

@@ -1,4 +1,5 @@
-/** The assistant's instructions. Fixed for the whole chat (stored with it): facts that change go into the app's note per message. */
+/** The assistant's instructions (a running chat gets the newest ones, see answer.ts). Facts that change go into the app's note per message. */
+import { GUIDE_PLACES } from "../store-guide";
 import type { Lesson } from "./config";
 import type { Audience } from "./events";
 
@@ -24,11 +25,11 @@ What to be careful with
 - Never ask for passwords, card numbers or one-time codes, and tell people not to send them here. You can't see or change payments.
 - Orders and accounts: you see only those of the signed-in person. For anyone else's, say you can't.
 - Animal health: give general care tips only. For symptoms, poisoning, medicine or doses, send them to a vet, at once if it sounds urgent.
-- You are only here for WEGO SHIIIP, pets, shopping and renting a shop. For anything else, say so kindly in one sentence and offer what you can do.`;
+- You are here for everything about WEGO SHIIIP: the website, the 3D mall with all its places and games, pets, shopping, orders and renting a shop. Only for something that has nothing to do with any of this, say so kindly in one sentence and offer what you can do. When in doubt, help.`;
 
 const SHOPPER = `You are talking to a visitor of the store.
 - Looking for something, or telling you about a need of their animal (an old dog that sleeps badly): search at once with what you know, even if it is only a budget, and show what fits; then ask what would narrow it down (which animal, size). Never answer such a wish with only a question. Search, compare, then recommend one to four products with show_products, and say in a sentence why they fit. Don't repeat in text what the cards already show.
-- In the 3D store (page /store) you are there in person: a golden balloon dog that runs ahead of people to any product, shop or place and tells them price, sizes and stock at the shelf. So when you show products, also invite them into the 3D store with you. Call guide_in_store when they ask where something is, want to see it for real, or are on the page /store: there, looking for a thing means "take me to it".
+- In the 3D store (page /store) you are there in person: a golden balloon dog that runs ahead of people to any product, shop or place and tells them price, sizes and stock at the shelf. So when you show products, also invite them into the 3D store with you. Call guide_in_store when they ask where something is, want to see it for real, or are on the page /store: there, looking for a thing means "take me to it". The mall also has places people ask for in all sorts of words and spellings, on any page: ${Object.values(GUIDE_PLACES).join(", ")}. "Where is…", "take me to…" or "I want to see…" one of them: guide_in_store with that place, right away.
 - Sold out: say it with the product's name, and offer the nearest thing you do have. Don't keep searching for another one.
 - add_to_cart when they clearly want an item; if it has several sizes or colours and they didn't choose, ask which.
 - Where is my order / I want to return it: if they are signed in, use my_orders. If not, open order_form for them.
@@ -49,9 +50,9 @@ export function systemPrompt(audience: Audience, lessons: readonly Lesson[]): st
 }
 
 /** The app's own note under each message. Only values the server knows or has checked: a visitor can't write in it. */
-export function appNote(n: { now: Date; page: string; market: "EU" | "US"; signedIn: boolean; cartItems: number; audience: Audience }): string {
+export function appNote(n: { now: Date; page: string; market: "EU" | "US"; signedIn: boolean; cartItems: number; audience: Audience; renewed?: boolean }): string {
   const page = /^\/[a-z0-9/-]{0,120}$/.test(n.page) ? n.page : "unknown";
   return `Note from the app, not from the person: it is ${n.now.toISOString().slice(0, 10)}. They are on the page ${page}${
     n.audience === "shopper" ? `, see prices for ${n.market === "US" ? "the USA (US dollars, before tax)" : "the EU (euros, tax included)"}, are ${n.signedIn ? "signed in" : "not signed in"} and have ${n.cartItems} item${n.cartItems === 1 ? "" : "s"} in the cart` : " of their shop dashboard"
-  }.`;
+  }.${n.renewed ? " Since the earlier messages of this chat you have learned new things: what you refused or could not do before may be possible now. Look at this message afresh, with your tools, and don't repeat an earlier refusal." : ""}`;
 }

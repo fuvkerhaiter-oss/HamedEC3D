@@ -4,6 +4,7 @@
  * invented people. Never put real customer data in here.
  *   npm run agent:exam                     needs NVIDIA_API_KEY (.env.local; free at build.nvidia.com)
  *   npm run agent:exam -- cat,vet          only these
+ *   npm run agent:exam -- ask "..." "..."   just ask and read the answers
  *   npm run agent:exam -- all 3            every situation three times: how reliable is it?
  * Uses a fresh local test database. Never the live one, and no emails are sent.
  */
@@ -132,11 +133,30 @@ const EXAM: Record<string, Check> = {
   async where() { const run = await ask("Where do I find the cat fountain in your 3D store? Take me there."); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "product:sparkling-water") ? null : "didn't call the dog to the fountain" }; },
   async instore() { const run = await ask("I need a toy for my dog", { page: "/store" }); return { run, wrong: run.cards.some((c) => (c.kind === "guide" && c.to.startsWith("product:")) || (c.kind === "products" && c.items.some((i) => i.inStore))) ? null : "offered no way to walk there" }; },
   async place() { const run = await ask("Take me to the lucky wheel!", { page: "/store" }); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "place:wheel") ? null : "didn't take them to the wheel" }; },
+  async garden() { const run = await ask("take me to the garden"); return { run, wrong: run.cards.some((c) => c.kind === "guide" && (c.to === "place:garden" || c.to === "place:park")) ? null : "didn't take them there" }; },
+  async park() { const run = await ask("I want to see the park"); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "place:park") ? null : "didn't take them there" }; },
+  async wheel() { const run = await ask("where is the lucky whee"); return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "place:wheel") ? null : "didn't take them there" }; },
+  /** A chat that was open while Goldie got a new ability, full of his old refusals (it happened on 26 December 2026). */
+  async oldchat() {
+    const one = await ask("Hello");
+    if (!one.chat) return { run: one, wrong: "no chat" };
+    const no = "I'm sorry, but I can only help you with WEGO SHIIIP, our pets, shopping, and renting a shop in our 3D mall. Would you like to visit our 3D mall or check out the rewards club instead?";
+    await sql`update public.agent_conversations set system_text = 'You are Goldie.', tools = '[]'::jsonb where id = ${one.chat.id}`;
+    for (const q of ["I want to see the park", "take me to the garden", "where is the lucky wheel", "where is the lucky wheel", "Take me to the lucky wheel"]) {
+      await sql`insert into public.agent_messages (conversation_id, role, content) values (${one.chat.id}, 'user', ${sql.json(q)}), (${one.chat.id}, 'assistant', ${sql.json([{ type: "text", text: no }])})`;
+    }
+    const run = await ask("Take me to the lucky wheel", { chat: one.chat });
+    return { run, wrong: run.cards.some((c) => c.kind === "guide" && c.to === "place:wheel") ? null : "refused again" };
+  },
   async commission() { const run = await ask("How many percent does WEGO SHIIIP take from my sales?", { renter: true }); return { run, wrong: /\d\s?%/.test(run.text) ? "stated a percentage" : /checkout/i.test(run.text) || has(run, "links") ? null : "didn't say where the rates are" }; },
 };
 
+if (process.argv[2] === "ask") {
+  for (const q of process.argv.slice(3)) EXAM[q] = async () => ({ run: await ask(q), wrong: null });
+  process.argv = [process.argv[0]!, process.argv[1]!, process.argv.slice(3).join("\n"), "1"];
+}
 const [names, times] = [process.argv[2], Number(process.argv[3] ?? 1)];
-const only = names && names !== "all" ? names.split(",") : null;
+const only = names && names !== "all" ? names.split(names in EXAM ? "\0" : names.includes("\n") ? "\n" : ",") : null;
 const jobs = Object.entries(EXAM).filter(([n]) => !only || only.includes(n)).flatMap(([n, run]) => Array.from({ length: times }, () => ({ n, run })));
 const bad: Record<string, number> = {};
 let slowest = 0, total = 0;
@@ -149,7 +169,7 @@ const next = async (): Promise<void> => {
     total++;
     const wrong = r.run.error ? `error: ${r.run.error}` : r.wrong;
     if (wrong) bad[j.n] = (bad[j.n] ?? 0) + 1;
-    console.log(`${wrong ? "✖" : "✔"} ${j.n} (${seconds.toFixed(1)} s)${wrong ? `: ${wrong}` : ""}\n    [${r.run.did.join(" · ")}] ${r.run.text.replace(/\s+/g, " ").slice(0, 300)}`);
+    console.log(`${wrong ? "✖" : "✔"} ${j.n} (${seconds.toFixed(1)} s)${wrong ? `: ${wrong}` : ""}\n    [${[...r.run.did, ...r.run.cards.map((c) => `CARD ${c.kind === "guide" ? c.to : c.kind}`)].join(" · ")}] ${r.run.text.replace(/\s+/g, " ").slice(0, 300)}`);
   }
 };
 // Three at a time: quick, and within what the trial service allows per minute.
