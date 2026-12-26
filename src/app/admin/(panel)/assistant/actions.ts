@@ -5,7 +5,7 @@ import { z } from "zod";
 import { resolveGap } from "@/lib/agent/admin";
 import { AGENT_SETTINGS_KEY, type AgentSettings } from "@/lib/agent/config";
 import { tryModel } from "@/lib/agent/health";
-import { modelLine } from "@/lib/agent/model";
+import { modelLines } from "@/lib/agent/model";
 import { loadAgentSettings } from "@/lib/agent/store";
 import type { Actor } from "@/lib/admin/audit";
 import { bool, int, reqStr, uuid } from "@/lib/admin/form";
@@ -23,7 +23,7 @@ async function change(sql: Sql, actor: Actor, patch: (s: AgentSettings) => Parti
 
 /** Asks the model for real; says what is missing when it doesn't answer. */
 async function check(sql: Sql): Promise<string> {
-  const r = await tryModel(sql, modelLine((await headers()).get("x-vercel-oidc-token")));
+  const r = await tryModel(sql, modelLines((await headers()).get("x-vercel-oidc-token")));
   expirePublicData(STOREFRONT_TAG); // hidden or back again
   revalidatePath("/admin/assistant");
   if (!r.ok) throw new UserError(r.message);

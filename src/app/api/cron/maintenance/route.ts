@@ -16,7 +16,7 @@ import { queueRentalReminders } from "@/lib/rentals/service";
 import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
 import { getMediaStorage } from "@/lib/media/storage";
 import { pauseReason, tryModel } from "@/lib/agent/health";
-import { modelLine } from "@/lib/agent/model";
+import { modelLines } from "@/lib/agent/model";
 import { purgeOldChats } from "@/lib/agent/store";
 import { connectProvider } from "@/lib/payments/connect";
 import { maintainWithdrawals } from "@/lib/tenants/checkout/wallet";
@@ -71,7 +71,7 @@ export async function GET(req: Request) {
   }
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
   // Hidden because its model turned everyone away (no credit left, for example)? Ask again: maybe it is a new month.
-  const goldieBack = await step("assistant-wake", async () => ((await pauseReason(db)) ? (await tryModel(db, modelLine(req.headers.get("x-vercel-oidc-token")))).back : false));
+  const goldieBack = await step("assistant-wake", async () => ((await pauseReason(db)) ? (await tryModel(db, modelLines(req.headers.get("x-vercel-oidc-token")))).back : false));
   if (goldieBack) expirePublicData(STOREFRONT_TAG);
   const chatsPurged = await step("assistant-chats", () => purgeOldChats(db)); // 30 days, as the privacy policy says
   const helperRows = await step("helper-rows", () => purgeHelperRows(db)); // bots' visits, old sessions, logs and alerts

@@ -53,10 +53,10 @@ export async function loadMessages(db: Db, id: string): Promise<Message[]> {
 }
 
 /** Adds the turn and frees the chat for the next one. */
-export async function finishTurn(db: Db, id: string, messages: Message[], closed: boolean): Promise<void> {
+export async function finishTurn(db: Db, id: string, messages: Message[], closed: boolean, model?: string): Promise<void> {
   await inTx(db, async (tx) => {
     for (const m of messages) await tx`insert into public.agent_messages (conversation_id, role, content) values (${id}, ${m.role}, ${json(tx, m.content)})`;
-    await tx`update public.agent_conversations set busy_until = null, turns = turns + ${messages.length ? 1 : 0}, closed = closed or ${closed}, updated_at = now() where id = ${id}`;
+    await tx`update public.agent_conversations set busy_until = null, turns = turns + ${messages.length ? 1 : 0}, closed = closed or ${closed}, model = coalesce(${model ?? null}, model), updated_at = now() where id = ${id}`;
   });
 }
 

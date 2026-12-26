@@ -1,13 +1,16 @@
 /**
- * The line to Goldie's language model: NVIDIA Nemotron, an open model, over the common "chat completions" format.
+ * The line to Goldie's language model, over the common "chat completions" format. Open models, no keys on the live site.
  *
- * Live, on Vercel: Vercel's AI Gateway. There is no key to keep: Vercel signs every request to our server with a token
- * that proves which website it is. Only companies that don't train on the chats and have a no-storage agreement with
- * Vercel may run the model.
+ * Live, on Vercel, in this order (the next one answers when one turns us away):
+ * 1. NVIDIA Nemotron through Vercel's AI Gateway. Works as soon as a payment card is on file at Vercel. Only companies
+ *    that don't train on the chats and have a no-storage agreement with Vercel may run it.
+ * 2. Google Gemma on the free daily part of the shop's own Cloudflare account, through a small Worker of ours.
+ * Both recognise the website by the token Vercel signs for every request to our server.
+ *
  * On this computer, for tests only: NVIDIA's trial service with NVIDIA_API_KEY. Its terms forbid real visitors and
  * personal data (API Trial Terms of Service, 1.2, 2.6 and 4.3), so a deployed website never uses it.
  */
-import { MODEL, type TokenUse } from "./config";
+import { costMicros, FREE_MODEL, MODEL, type Price, type TokenUse } from "./config";
 import type { ToolDefinition } from "./tool";
 
 // ───────────────────────────── what a chat looks like (also how it is stored) ─────────────────────────────
@@ -37,7 +40,10 @@ export type Message =
 export interface Reply {
   content: (TextBlock | ToolUse)[];
   stop: "answer" | "tools" | "length" | "refused";
-  usage: TokenUse;
+  /** Millionths of a dollar. */
+  cost: number;
+  /** Who answered. */
+  model: string;
 }
 
 // ───────────────────────────── where it runs ─────────────────────────────
@@ -46,6 +52,7 @@ export interface ModelLine {
   url: string;
   token: string;
   model: string;
+  price: Price;
   extra: Record<string, unknown>;
   /** Tests put their stand-in here. */
   fetch?: typeof fetch;
@@ -57,17 +64,45 @@ type Env = Partial<NodeJS.ProcessEnv>;
 export const modelReady = (env: Env = process.env): boolean => !!(env.VERCEL || env.AGENT_STAND_IN_URL || env.NVIDIA_API_KEY);
 
 /** `vercelToken`: the header "x-vercel-oidc-token" of the request being answered (it changes every hour). */
-export function modelLine(vercelToken: string | null, env: Env = process.env): ModelLine | null {
+export function modelLines(vercelToken: string | null, env: Env = process.env): ModelLine[] {
   if (env.VERCEL) {
-    if (!vercelToken) return null;
-    return {
-      url: "https://ai-gateway.vercel.sh/v1", token: vercelToken, model: MODEL.id,
-      extra: { reasoning: { effort: "high" }, providerOptions: { gateway: { only: ["togetherai", "baseten"], disallowPromptTraining: true } } },
-    };
+    if (!vercelToken) return [];
+    return [
+      { url: "https://ai-gateway.vercel.sh/v1", token: vercelToken, model: MODEL.id, price: MODEL.price, extra: { reasoning: { effort: "high" }, providerOptions: { gateway: { only: ["togetherai", "baseten"], disallowPromptTraining: true } } } },
+      { url: FREE_MODEL.url, token: vercelToken, model: FREE_MODEL.id, price: FREE_MODEL.price, extra: {} },
+    ];
   }
-  if (env.AGENT_STAND_IN_URL) return { url: env.AGENT_STAND_IN_URL, token: "stand-in", model: MODEL.id, extra: {} };
-  if (env.NVIDIA_API_KEY) return { url: "https://integrate.api.nvidia.com/v1", token: env.NVIDIA_API_KEY.trim(), model: MODEL.trialId, extra: { reasoning_effort: "high" } };
-  return null;
+  if (env.AGENT_STAND_IN_URL) return [{ url: env.AGENT_STAND_IN_URL, token: "stand-in", model: MODEL.id, price: MODEL.price, extra: {} }];
+  if (env.NVIDIA_API_KEY) return [{ url: "https://integrate.api.nvidia.com/v1", token: env.NVIDIA_API_KEY.trim(), model: MODEL.trialId, price: MODEL.price, extra: { reasoning_effort: "high" } }];
+  return [];
+}
+
+// ───────────────────────────── who answers ─────────────────────────────
+
+/** Refused for everyone (no card, no credit, not recognised, model gone), not just busy or a broken line. */
+export const turnedAway = (e: unknown): e is ModelError => e instanceof ModelError && [401, 402, 403, 404, 410].includes(e.status);
+/** The free part of the day is used up; it starts again at midnight UTC. */
+export const usedUpToday = (e: ModelError): boolean => e.status === 402 && e.message.includes("daily_free_part_used");
+export const nextMidnight = (now = Date.now()): number => new Date(now).setUTCHours(24, 0, 0, 0);
+
+/** Who turned us away is not asked again for a while. Per server; forgetting it only costs one short extra request. */
+const resting = new Map<string, number>();
+export const wakeAll = (): void => resting.clear();
+
+/** Asks the first one that is willing. */
+export async function askModel(lines: readonly ModelLine[], o: AskOptions): Promise<Reply> {
+  const awake = lines.filter((l) => (resting.get(l.url) ?? 0) <= Date.now());
+  let refused: unknown = new ModelError("no model", 0);
+  for (const line of awake.length ? awake : lines) {
+    try {
+      return await askOne(line, o);
+    } catch (e) {
+      if (!turnedAway(e)) throw e;
+      resting.set(line.url, usedUpToday(e) ? nextMidnight() : Date.now() + 60 * 60_000);
+      refused = e;
+    }
+  }
+  throw refused;
 }
 
 // ───────────────────────────── one request ─────────────────────────────
@@ -78,8 +113,8 @@ export class ModelError extends Error {
     message: string,
     /** HTTP status; 0 = the connection or the reply itself was broken. */
     readonly status: number,
-    /** What the reply cost although it broke off. */
-    readonly used: TokenUse | null = null,
+    /** What the reply cost although it broke off, in millionths of a dollar. */
+    readonly cost = 0,
   ) {
     super(message);
   }
@@ -88,6 +123,8 @@ export class ModelError extends Error {
 /** What the owner should do about it, in plain words. */
 export function modelTrouble(e: unknown): string {
   const status = e instanceof ModelError ? e.status : 0;
+  if (e instanceof ModelError && usedUpToday(e)) return "Today's free part is used up. Goldie comes back by itself after midnight (UTC). For more answers a day, add a payment card at vercel.com, AI Gateway: then NVIDIA Nemotron answers first.";
+  if (status === 404 || status === 410) return "This model isn't offered any more. Goldie needs a new one.";
   if (status === 403 && e instanceof Error && /verif/i.test(e.message)) return "Vercel wants a payment card on file before it gives the free credit. Open vercel.com, AI Gateway, and add one. Nothing is charged unless you buy credit.";
   if (status === 402 || status === 403) return "Vercel says there is no credit left for this model. Open vercel.com, AI Gateway: wait for next month's free credit or buy some.";
   if (status === 401) return "Vercel didn't recognise the website. In the project's settings under Security, OIDC tokens must be on.";
@@ -98,6 +135,8 @@ export function modelTrouble(e: unknown): string {
 export interface AskOptions {
   system: string;
   tools: readonly ToolDefinition[];
+  /** The same for a whole chat: the host then finds what it has already read, which is faster. */
+  session?: string;
   messages: readonly Message[];
   signal: AbortSignal;
   onText(text: string): void;
@@ -141,13 +180,13 @@ interface Chunk {
 }
 
 /** Sends the chat and reads the reply as it is written. Throws ModelError; what was thought is never shown or kept. */
-export async function askModel(line: ModelLine, o: AskOptions): Promise<Reply> {
+async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
   const body = JSON.stringify({
     model: line.model, stream: true, stream_options: { include_usage: true }, max_tokens: 8000, ...line.extra,
     messages: toWire(o.system, o.messages),
     ...(o.tools.length ? { tools: o.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })) } : {}),
   });
-  const res = await (line.fetch ?? fetch)(`${line.url}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${line.token}`, "content-type": "application/json" }, body, signal: o.signal }).catch((e: unknown) => {
+  const res = await (line.fetch ?? fetch)(`${line.url}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${line.token}`, "content-type": "application/json", ...(o.session ? { "x-session-affinity": o.session } : {}) }, body, signal: o.signal }).catch((e: unknown) => {
     throw new ModelError(`no connection: ${e instanceof Error ? e.name : "unknown"}`, 0);
   });
   if (!res.ok || !res.body) throw new ModelError((await res.text().catch(() => "")).slice(0, 400) || "no answer", res.status || 502);
@@ -155,13 +194,14 @@ export async function askModel(line: ModelLine, o: AskOptions): Promise<Reply> {
   let text = "", thought = 0, finish: string | null = null, usage: Chunk["usage"] = null;
   const calls: { id: string; name: string; args: string }[] = [];
   // Hosts count at the very end. If it breaks off before that, about four letters make one token.
-  const used = (): TokenUse => {
+  const tokens = (): TokenUse => {
     if (usage) {
       const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
       return { input: Math.max(0, (usage.prompt_tokens ?? 0) - cached), cached, output: usage.completion_tokens ?? 0 };
     }
     return { input: Math.ceil(body.length / 4), cached: 0, output: Math.ceil((text.length + thought + calls.reduce((n, c) => n + c.args.length, 0)) / 4) };
   };
+  const cost = () => costMicros(tokens(), line.price);
   const read = (l: string) => {
     if (!l.startsWith("data:")) return;
     const data = l.slice(5).trim();
@@ -196,17 +236,18 @@ export async function askModel(line: ModelLine, o: AskOptions): Promise<Reply> {
     }
     read(rest);
   } catch (e) {
-    throw new ModelError(`reply broke off: ${e instanceof Error ? e.message : "unknown"}`, 0, used());
+    throw new ModelError(`reply broke off: ${e instanceof Error ? e.message : "unknown"}`, 0, cost());
   }
-  if (!finish) throw new ModelError("reply broke off without an end", 0, used());
+  if (!finish) throw new ModelError("reply broke off without an end", 0, cost());
   // Now and then a model writes its tool call as text ("<<<show_products(...)>>>"), or nothing at all: that is no answer.
   const wanted = calls.filter(Boolean);
-  if (finish !== "length" && finish !== "content_filter" && !wanted.length && (!text.trim() || writesTools(text, o.tools))) throw new ModelError("unusable reply", 0, used());
+  if (finish !== "length" && finish !== "content_filter" && !wanted.length && (!text.trim() || writesTools(text, o.tools))) throw new ModelError("unusable reply", 0, cost());
 
   return {
     content: [...(text ? [{ type: "text" as const, text }] : []), ...wanted.map((c, i) => ({ type: "tool_use" as const, id: c.id || `call_${i}`, name: c.name, input: parsed(c.args) }))],
     stop: finish === "length" ? "length" : finish === "content_filter" ? "refused" : wanted.length ? "tools" : "answer",
-    usage: used(),
+    cost: cost(),
+    model: line.model,
   };
 }
 

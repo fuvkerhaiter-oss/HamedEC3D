@@ -1,4 +1,5 @@
 /** Stand-in for the model's host: our real client talks to it over the real streaming format. It says what the test scripted. */
+import { MODEL } from "../../src/lib/agent/config";
 import type { ModelLine } from "../../src/lib/agent/model";
 
 export type Block = { text: string } | { tool: string; input: unknown } | { rawTool: string; json: string };
@@ -71,7 +72,7 @@ export function fakeModel(script: (Scripted | ((sent: Sent) => Scripted))[]) {
     }
     return reply(body, s, sent.length);
   };
-  const line: ModelLine = { url: "http://model.test/v1", token: "test-token-not-real", model: "test-model", extra: {}, fetch: fetchFake as typeof fetch };
+  const line: ModelLine = { url: "http://model.test/v1", token: "test-token-not-real", model: "test-model", price: MODEL.price, extra: {}, fetch: fetchFake as typeof fetch };
   return { line, sent, left: () => script.length, failures };
 }
 

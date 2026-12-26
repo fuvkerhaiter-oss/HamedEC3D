@@ -1,7 +1,7 @@
 /** One message (or pressed button) in, one answer out: finds or starts the chat, runs the brain, keeps what was said. */
 import type { Db } from "../db/client";
 import { logError } from "../log";
-import { type AgentSettings, costMicros, MAX_TURNS, MODEL } from "./config";
+import { type AgentSettings, MAX_TURNS } from "./config";
 import { type Outcome, runTurn } from "./brain";
 import { pause } from "./health";
 import type { AgentEvent, AgentRequest } from "./events";
@@ -28,7 +28,8 @@ const SORRY: Record<Exclude<Outcome, "answered" | "left">, string> = {
 
 export interface AnswerInput {
   db: Db;
-  line: ModelLine;
+  /** Who may answer, best first. */
+  lines: readonly ModelLine[];
   settings: AgentSettings;
   body: AgentRequest;
   user: ToolContext["user"];
@@ -62,7 +63,7 @@ export async function answer(o: AnswerInput): Promise<void> {
 
   let conversation = known;
   if (!conversation) {
-    const fresh = await startConversation(db, { ...who, model: MODEL.id, system: systemPrompt(body.audience, o.settings.lessons), tools: toolDefinitions(tools) });
+    const fresh = await startConversation(db, { ...who, model: o.lines[0]?.model ?? "", system: systemPrompt(body.audience, o.settings.lessons), tools: toolDefinitions(tools) });
     conversation = fresh.conversation;
     emit({ t: "start", conversation: { id: conversation.id, secret: fresh.secret } });
   }
@@ -71,6 +72,7 @@ export async function answer(o: AnswerInput): Promise<void> {
   const ctx: ToolContext = { db, now, siteUrl: o.siteUrl, visitor: o.visitor, audience: body.audience, conversationId: chat.id, user: o.user, shop: o.shop, market: body.market, cart: body.cart, emit, show: (card) => emit({ t: "card", card }) };
   let saved: Parameters<typeof finishTurn>[2] = [];
   let closed = false;
+  let model: string | undefined;
   try {
     const text = body.decision ? await carryOut(tools, ctx, body.decision) : body.message!;
     if (text === null) return emit({ t: "error", message: "This was already decided, or it is too old. Nothing was changed now.", closed: false });
@@ -79,13 +81,13 @@ export async function answer(o: AnswerInput): Promise<void> {
     let spent = 0;
     const limit = o.settings.dailyLimitUsd * 1_000_000;
     const result = await runTurn({
-      line: o.line, system: chat.system_text, definitions: chat.tools, tools, ctx,
+      lines: o.lines, system: chat.system_text, definitions: chat.tools, tools, ctx,
       history: chat.turns ? await loadMessages(db, chat.id) : [],
       // Notes from earlier chats go in as the person's own words, never as instructions.
       added: [{ role: "user", content: notes.length ? [{ type: "text", text: `[Kept from my earlier chats: ${notes.map((n) => n.fact).join(" · ")}]` }, { type: "text", text }] : text }, { role: "system", content: note }],
       deadline: started + THINK_MS, hardStop: started + HARD_MS, signal: o.signal,
-      async spend(use) {
-        spent = await recordSpend(db, chat.id, costMicros(use));
+      async spend(micros) {
+        spent = await recordSpend(db, chat.id, micros);
         return spent < limit;
       },
       mayContinue: async () => (spent || (await spentToday(db))) < limit,
@@ -94,6 +96,7 @@ export async function answer(o: AnswerInput): Promise<void> {
     // What a pressed button did must stay in the chat's memory, even when the reply about it failed.
     saved = result.messages.length || !body.decision ? result.messages : [{ role: "user", content: text }];
     closed = result.outcome === "refused" || result.outcome === "off" || chat.turns + 1 >= MAX_TURNS;
+    model = result.model;
     if (result.trouble) {
       await pause(db, result.trouble);
       o.onPause?.();
@@ -106,7 +109,7 @@ export async function answer(o: AnswerInput): Promise<void> {
     logError("[agent] answer", e);
     say("failed");
   } finally {
-    await finishTurn(db, chat.id, saved, closed).catch((e) => logError("[agent] could not save the chat", e));
+    await finishTurn(db, chat.id, saved, closed, model).catch((e) => logError("[agent] could not save the chat", e));
   }
 }
 

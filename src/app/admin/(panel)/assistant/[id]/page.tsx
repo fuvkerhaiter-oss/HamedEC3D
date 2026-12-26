@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "@/components/SmartLink";
 import { Card, fmtDate, PageHeader } from "@/features/admin/ui";
 import { readChat } from "@/lib/agent/admin";
-import { fmtUsd, MODEL } from "@/lib/agent/config";
+import { fmtUsd, modelName } from "@/lib/agent/config";
 import { requirePage } from "@/lib/admin/guard";
 import { getSql } from "@/lib/db/client";
 
@@ -24,7 +24,7 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
       <PageHeader
         eyebrow={r.chat.audience === "renter" ? "Shop renter" : "Shopper"}
         title="Chat"
-        description={`${fmtDate(r.chat.updated_at)} · ${r.chat.model === MODEL.id ? MODEL.name : r.chat.model} · ${fmtUsd(Number(r.chat.cost_micros))}`}
+        description={`${fmtDate(r.chat.updated_at)} · ${modelName(r.chat.model)} · ${fmtUsd(Number(r.chat.cost_micros))}`}
         actions={<Link href="/admin/assistant" className="btn-ghost">Back</Link>}
       />
       <Card>

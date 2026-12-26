@@ -43,7 +43,7 @@ async function say(script: (Scripted | ((s: Sent) => Scripted))[], body: Partial
   const model = fakeModel(script);
   const events: AgentEvent[] = [];
   await answer({
-    db: t.sql, line: model.line, settings: agentSettings({ shoppers: true, renters: true, ...who.settings }), siteUrl: "http://localhost", visitor: "test",
+    db: t.sql, lines: [model.line], settings: agentSettings({ shoppers: true, renters: true, ...who.settings }), siteUrl: "http://localhost", visitor: "test",
     user: who.user ?? null, shop: who.shop ?? null, emit: (e) => events.push(e),
     body: { audience: who.shop ? "renter" : "shopper", page: "/catalog", market: "EU", cart: [], ...body },
   });
@@ -147,12 +147,17 @@ test("no card or no credit: people get a kind word, Goldie hides, the owner is t
   }
   assert.match((await pauseReason(t.sql))!, /credit/);
   assert.equal((await t.sql`select 1 from public.admin_notifications where kind = 'assistant_paused'`).length, 1);
-  const no = await tryModel(t.sql, fakeModel([{ status: 402 }]).line);
+  const no = await tryModel(t.sql, [fakeModel([{ status: 402 }]).line]);
   assert.deepEqual([no.ok, no.back], [false, false]);
   assert.ok(await pauseReason(t.sql));
-  const yes = await tryModel(t.sql, fakeModel([{ blocks: [{ text: "Woof, ready!" }] }]).line);
+  const yes = await tryModel(t.sql, [fakeModel([{ blocks: [{ text: "Woof, ready!" }] }]).line]);
   assert.ok(yes.ok && yes.back && /Woof, ready!/.test(yes.message));
   assert.equal(await pauseReason(t.sql), null);
+  const until = (ms: number) => t.sql`insert into public.store_settings (key, value) values ('agent.paused', ${t.sql.json({ reason: "Free part used up", until: Date.now() + ms })}) on conflict (key) do update set value = excluded.value`;
+  await until(60_000);
+  assert.equal(await pauseReason(t.sql), "Free part used up");
+  await until(-1);
+  assert.equal(await pauseReason(t.sql), null, "after midnight it ends by itself");
   await say([{ status: 503 }], { message: "hello" });
   assert.equal(await pauseReason(t.sql), null, "a busy moment is no reason to hide");
 });

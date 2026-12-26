@@ -5,7 +5,7 @@ import { z } from "zod";
 import { answer } from "@/lib/agent/answer";
 import { type AgentEvent, MAX_MESSAGE } from "@/lib/agent/events";
 import { pauseReason } from "@/lib/agent/health";
-import { modelLine } from "@/lib/agent/model";
+import { modelLines } from "@/lib/agent/model";
 import { loadAgentSettings, rateConversation } from "@/lib/agent/store";
 import { expirePublicData, SHOPS_TAG, STOREFRONT_TAG } from "@/lib/cache/public-data";
 import { MAX_LINE_QUANTITY } from "@/lib/cart/pricing";
@@ -37,8 +37,8 @@ const json = (status: number, body: unknown) => NextResponse.json(body, { status
 export async function POST(req: Request) {
   // JSON only: a form on another website can't send it with a visitor's session.
   if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) return json(415, { error: "Invalid request." });
-  const line = modelLine(req.headers.get("x-vercel-oidc-token"));
-  if (!isDbConfigured() || !line) return json(503, { error: "The assistant isn't available right now." });
+  const lines = modelLines(req.headers.get("x-vercel-oidc-token"));
+  if (!isDbConfigured() || !lines.length) return json(503, { error: "The assistant isn't available right now." });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json(400, { error: "Please write a message of up to 2,000 characters." });
   const { rating, ...body } = parsed.data;
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        await answer({ db, line, settings, body, user, shop, siteUrl: siteUrl(req), visitor: ip, emit, onPause: () => { hide = true; }, signal: gone.signal });
+        await answer({ db, lines, settings, body, user, shop, siteUrl: siteUrl(req), visitor: ip, emit, onPause: () => { hide = true; }, signal: gone.signal });
       } catch (e) {
         logError("[agent] route", e);
         emit({ t: "error", message: "Something went wrong on my side. Please try again.", closed: false });

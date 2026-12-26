@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentSettings, costMicros, fmtUsd } from "../../src/lib/agent/config";
+import { agentSettings, costMicros, fmtUsd, FREE_MODEL, MODEL } from "../../src/lib/agent/config";
 import { searchHelp } from "../../src/lib/agent/knowledge";
-import { CHECK, type Message, modelLine, modelReady, modelTrouble, ModelError, toWire } from "../../src/lib/agent/model";
+import { askModel, CHECK, type Message, modelLines, modelReady, modelTrouble, ModelError, nextMidnight, toWire, wakeAll } from "../../src/lib/agent/model";
 import { appNote, systemPrompt } from "../../src/lib/agent/prompt";
 import { cents, reviewAnswer } from "../../src/lib/agent/review";
 import { resultText, toolDefinitions } from "../../src/lib/agent/tool";
+import { fakeModel } from "../helpers/fake-model";
 import { RENTER_TOOLS } from "../../src/lib/agent/tools/renter";
 import { SHOPPER_TOOLS } from "../../src/lib/agent/tools/shopper";
 
@@ -16,21 +17,37 @@ test("settings: off until switched on, broken values fall back", () => {
 });
 
 test("cost: whole millionths of a dollar, cached text is cheap", () => {
-  assert.equal(costMicros({ input: 10_000, cached: 0, output: 1000 }), 2500); // $0.0020 + $0.0005
-  assert.equal(costMicros({ input: 0, cached: 10_000, output: 0 }), 400);
-  assert.equal(costMicros({ input: 1, cached: 0, output: 0 }), 1, "never free");
+  assert.equal(costMicros({ input: 10_000, cached: 0, output: 1000 }, MODEL.price), 2500); // $0.0020 + $0.0005
+  assert.equal(costMicros({ input: 0, cached: 10_000, output: 0 }, MODEL.price), 400);
+  assert.equal(costMicros({ input: 1, cached: 0, output: 0 }, MODEL.price), 1, "never rounded away");
+  assert.equal(costMicros({ input: 10_000, cached: 0, output: 1000 }, FREE_MODEL.price), 0);
   assert.deepEqual([1_234_567, 4000, 0].map(fmtUsd), ["$1.23", "under $0.01", "$0.00"]);
 });
 
 test("where the model runs: no key on Vercel, and a deployed website never uses the trial key", () => {
-  const live = modelLine("vercel-token", { VERCEL: "1", NVIDIA_API_KEY: "nvapi-test" })!;
-  assert.deepEqual([new URL(live.url).host, live.token], ["ai-gateway.vercel.sh", "vercel-token"]);
-  assert.match(JSON.stringify(live.extra), /"disallowPromptTraining":true/);
-  assert.equal(modelLine(null, { VERCEL: "1", NVIDIA_API_KEY: "nvapi-test" }), null);
-  assert.equal(new URL(modelLine("x", { NVIDIA_API_KEY: "nvapi-test" })!.url).host, "integrate.api.nvidia.com");
-  assert.deepEqual([modelReady({}), modelReady({ VERCEL: "1" }), modelLine(null, {})], [false, true, null]);
+  const live = modelLines("vercel-token", { VERCEL: "1", NVIDIA_API_KEY: "nvapi-test" });
+  assert.deepEqual(live.map((l) => [new URL(l.url).host, l.token]), [["ai-gateway.vercel.sh", "vercel-token"], [new URL(FREE_MODEL.url).host, "vercel-token"]]);
+  assert.match(JSON.stringify(live[0]!.extra), /"disallowPromptTraining":true/);
+  assert.deepEqual(modelLines(null, { VERCEL: "1", NVIDIA_API_KEY: "nvapi-test" }), []);
+  assert.equal(new URL(modelLines("x", { NVIDIA_API_KEY: "nvapi-test" })[0]!.url).host, "integrate.api.nvidia.com");
+  assert.deepEqual([modelReady({}), modelReady({ VERCEL: "1" }), modelLines(null, {})], [false, true, []]);
   assert.match(modelTrouble(new ModelError('{"error":{"type":"customer_verification_required"}}', 403)), /payment card/);
   assert.match(modelTrouble(new ModelError("", 402)), /credit/);
+});
+
+test("when the first one turns us away the free one answers, and the first is left alone for a while", async () => {
+  wakeAll();
+  const [first, free] = [fakeModel([{ status: 403 }]), fakeModel([{ blocks: [{ text: "Woof!" }] }, { blocks: [{ text: "Again!" }] }, { status: 429 }])];
+  const lines = [{ ...first.line, url: "http://first.test" }, { ...free.line, url: "http://free.test", model: "free" }];
+  const ask = () => askModel(lines, { system: "x", tools: [], messages: [{ role: "user", content: "hi" }], signal: AbortSignal.timeout(5000), onText: () => {} });
+  const r = await ask();
+  assert.deepEqual([r.content, r.model], [[{ type: "text", text: "Woof!" }], "free"]);
+  await ask();
+  assert.equal(first.sent.length, 1);
+  await assert.rejects(ask(), (e: ModelError) => e.status === 429); // busy is not "turned away"
+  wakeAll();
+  assert.equal(nextMidnight(Date.parse("2026-12-26T20:45:00Z")), Date.parse("2026-12-27T00:00:00Z"));
+  assert.match(modelTrouble(new ModelError('{"error":{"type":"daily_free_part_used"}}', 402)), /after midnight/);
 });
 
 test("what the model gets: the app's note first, and nobody else can write one", () => {

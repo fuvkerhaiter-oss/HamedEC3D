@@ -5,15 +5,14 @@
  * What was sent once is only ever added to, never edited: then the host can reuse what it has already read, which is
  * faster and five times cheaper.
  */
-import { MAX_STEPS, type TokenUse } from "./config";
+import { MAX_STEPS } from "./config";
 import { logError } from "../log";
-import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse } from "./model";
-import { turnedAway } from "./health";
+import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse, turnedAway } from "./model";
 import { reviewAnswer } from "./review";
 import { type AgentTool, type Proposal, resultText, type ToolContext, type ToolDefinition, ToolProblem } from "./tool";
 
 export interface TurnInput {
-  line: ModelLine;
+  lines: readonly ModelLine[];
   system: string;
   definitions: ToolDefinition[];
   tools: readonly AgentTool[];
@@ -21,8 +20,8 @@ export interface TurnInput {
   /** This turn's new messages: what the person said, and the app's note about where they are. */
   added: Message[];
   ctx: ToolContext;
-  /** Records the cost; false = today's limit is reached. */
-  spend(use: TokenUse): Promise<boolean>;
+  /** Records the cost (millionths of a dollar); false = today's limit is reached. */
+  spend(micros: number): Promise<boolean>;
   mayContinue(): Promise<boolean>;
   /** Stores a change that waits for the person's button; returns its id. */
   propose(tool: string, input: unknown, p: Proposal): Promise<string>;
@@ -38,6 +37,8 @@ export interface TurnResult {
   outcome: Outcome;
   /** To store, in order. Empty when nothing usable came of this turn. */
   messages: Message[];
+  /** Who answered last. */
+  model?: string;
   /** "off": the host turns everyone away, and why. */
   trouble?: ModelError;
 }
@@ -47,7 +48,8 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
   /** Only complete rounds are worth keeping: a question without a reply would break the next one. */
   let rounds = 0;
   let reviewed = false;
-  const stop = (outcome: Outcome): TurnResult => ({ outcome, messages: outcome === "answered" || (rounds > 0 && outcome !== "refused") ? kept : [] });
+  let model: string | undefined;
+  const stop = (outcome: Outcome): TurnResult => ({ outcome, model, messages: outcome === "answered" || (rounds > 0 && outcome !== "refused") ? kept : [] });
 
   for (let step = 0; step < MAX_STEPS; step++) {
     if (t.signal?.aborted) return stop("left");
@@ -64,7 +66,8 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
       logError("[agent] no reply", e);
       return turnedAway(e) ? { ...stop("off"), trouble: e } : stop("failed");
     }
-    const withinLimit = await t.spend(reply.usage);
+    model = reply.model;
+    const withinLimit = await t.spend(reply.cost);
     const calls = reply.content.filter((x): x is ToolUse => x.type === "tool_use");
 
     if (reply.stop === "refused") return stop("refused");
@@ -113,8 +116,8 @@ async function ask(t: TurnInput, messages: Message[]): Promise<Reply> {
   for (let attempt = 0; ; attempt++) {
     let shown = 0;
     try {
-      return await askModel(t.line, {
-        system: t.system, tools: t.definitions, messages, signal,
+      return await askModel(t.lines, {
+        system: t.system, tools: t.definitions, messages, signal, session: t.ctx.conversationId,
         onText(text) {
           shown += text.length;
           t.ctx.emit({ t: "text", text });
@@ -123,11 +126,11 @@ async function ask(t: TurnInput, messages: Message[]): Promise<Reply> {
     } catch (e) {
       if (!(e instanceof ModelError)) throw e;
       // Begun is paid for: count it, or closing the window again and again would get around the daily limit.
-      if (e.used) await t.spend(e.used);
+      if (e.cost) await t.spend(e.cost);
       const worthIt = e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
       if (signal.aborted || !worthIt || attempt >= 2) throw e;
       if (shown) t.ctx.emit({ t: "rewind", chars: shown });
-      if (e.status) await new Promise((r) => setTimeout(r, (t.line.fetch ? 1 : 1500) * (attempt + 1)));
+      if (e.status) await new Promise((r) => setTimeout(r, (t.lines[0]?.fetch ? 1 : 1500) * (attempt + 1)));
     }
   }
 }

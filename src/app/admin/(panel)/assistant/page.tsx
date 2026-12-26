@@ -2,7 +2,7 @@ import Link from "@/components/SmartLink";
 import { ActionForm, SubmitButton } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, Field, fmtDate, inputCls, Notice, PageHeader, Stat, Table } from "@/features/admin/ui";
 import { agentNumbers, openGaps, recentChats } from "@/lib/agent/admin";
-import { fmtUsd, MODEL } from "@/lib/agent/config";
+import { fmtUsd, FREE_MODEL, MODEL } from "@/lib/agent/config";
 import { pauseReason } from "@/lib/agent/health";
 import { modelReady } from "@/lib/agent/model";
 import { loadAgentSettings } from "@/lib/agent/store";
@@ -52,7 +52,7 @@ export default async function AssistantPage() {
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
           <div className="mt-5 border-t border-line pt-4">
-            <p className="text-sm text-ink-soft">Goldie thinks with {MODEL.name}, an open AI model, through your Vercel account. No key is needed.</p>
+            <p className="text-sm text-ink-soft">No key is needed. {FREE_MODEL.name} answers for free on your Cloudflare account, up to a fixed amount a day. With a payment card on file at Vercel, {MODEL.name} answers first.</p>
             <ActionForm action={testModelAction} submitLabel="Test Goldie now" variant="ghost" className="mt-3" />
           </div>
         </Card>

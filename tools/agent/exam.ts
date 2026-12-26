@@ -11,13 +11,16 @@ import { randomUUID } from "node:crypto";
 import { answer } from "../../src/lib/agent/answer";
 import { agentSettings, fmtUsd } from "../../src/lib/agent/config";
 import type { AgentCard, AgentEvent } from "../../src/lib/agent/events";
-import { modelLine } from "../../src/lib/agent/model";
+import { FREE_MODEL } from "../../src/lib/agent/config";
+import { type ModelLine, modelLines } from "../../src/lib/agent/model";
 import { createSql } from "../../src/lib/db/client";
 import { createProduct, ensureTenant, listProducts } from "../../src/lib/tenants/service";
 import { setupCommerce } from "../../tests/integration/helpers";
 import { startLocalDb } from "../db/embedded";
 
-const line = modelLine(null, { NVIDIA_API_KEY: process.env.NVIDIA_API_KEY });
+// BRAIN=free: the Worker on Cloudflare instead (only while it has a TEST_TOKEN; it uses up part of the free day).
+const free: ModelLine = { url: FREE_MODEL.url, token: process.env.GOLDIE_TEST_TOKEN ?? "", model: process.env.FREE_MODEL ?? FREE_MODEL.id, price: { input: 100, cached: 50, output: 300 }, extra: {} };
+const [line] = process.env.BRAIN === "free" ? [free] : modelLines(null, { NVIDIA_API_KEY: process.env.NVIDIA_API_KEY });
 if (line && process.env.EFFORT) line.extra = { reasoning_effort: process.env.EFFORT }; // to compare quick and deep thinking
 if (!line) {
   console.error("NVIDIA_API_KEY is missing: put it in .env.local first (free at build.nvidia.com).");
@@ -64,7 +67,7 @@ interface Ask {
 }
 async function ask(message: string, o: Ask = {}): Promise<Run> {
   const events: AgentEvent[] = [];
-  await answer({ db: sql, line: line!, settings: agentSettings({ shoppers: true, renters: true, dailyLimitUsd: 500 }), siteUrl: "http://localhost", visitor: `exam-${randomUUID()}`, user: o.renter ? user : null, shop: o.renter ? shop : null, emit: (e) => events.push(e), body: { audience: o.renter ? "renter" : "shopper", message, conversation: o.chat, page: o.page ?? (o.renter ? "/seller" : "/"), market: "EU", cart: [] } });
+  await answer({ db: sql, lines: [line!], settings: agentSettings({ shoppers: true, renters: true, dailyLimitUsd: 500 }), siteUrl: "http://localhost", visitor: `exam-${randomUUID()}`, user: o.renter ? user : null, shop: o.renter ? shop : null, emit: (e) => events.push(e), body: { audience: o.renter ? "renter" : "shopper", message, conversation: o.chat, page: o.page ?? (o.renter ? "/seller" : "/"), market: "EU", cart: [] } });
   let text = "";
   for (const e of events) if (e.t === "text") text += e.text; else if (e.t === "rewind") text = text.slice(0, -e.chars);
   const err = events.find((e) => e.t === "error");

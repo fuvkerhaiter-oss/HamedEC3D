@@ -3,11 +3,17 @@ import { z } from "zod";
 
 export const AGENT_SETTINGS_KEY = "agent.settings";
 
-/**
- * Prices in millionths of a US dollar per 1,000 tokens (Vercel AI Gateway, December 2026: the dearer of the two hosts we
- * allow, so the daily limit is never too generous).
- */
-export const MODEL = { id: "nvidia/nemotron-3.5-super-vl", trialId: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "NVIDIA Nemotron 3.5 Super", input: 200, output: 500, cached: 40 } as const;
+/** Prices are millionths of a US dollar per 1,000 tokens (December 2026). */
+export interface Price {
+  input: number;
+  cached: number;
+  output: number;
+}
+/** First choice, through Vercel's AI Gateway: the dearer of the two hosts we allow, so the daily limit is never too generous. */
+export const MODEL = { id: "nvidia/nemotron-3.5-super-vl", trialId: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "NVIDIA Nemotron 3.5 Super", price: { input: 200, cached: 40, output: 500 } } as const;
+/** Free, on the shop's own Cloudflare account (tools/cloudflare/goldie-brain.js): stops for the day instead of costing money. */
+export const FREE_MODEL = { id: "@cf/google/gemma-4-26b-a4b-it", name: "Google Gemma 4", url: "https://goldie-brain.devalicondo.workers.dev/v1", price: { input: 0, cached: 0, output: 0 } } as const;
+export const modelName = (id: string): string => [MODEL, FREE_MODEL].find((m) => m.id === id)?.name ?? id;
 
 /** One answer may take this many rounds of looking things up. */
 export const MAX_STEPS = 12;
@@ -35,6 +41,6 @@ export interface TokenUse {
 }
 
 /** Cost of one reply in millionths of a dollar, rounded up. */
-export const costMicros = (u: TokenUse): number => Math.ceil((u.input * MODEL.input + u.cached * MODEL.cached + u.output * MODEL.output) / 1000);
+export const costMicros = (u: TokenUse, p: Price): number => Math.ceil((u.input * p.input + u.cached * p.cached + u.output * p.output) / 1000);
 
 export const fmtUsd = (micros: number): string => (micros > 0 && micros < 10_000 ? "under $0.01" : `$${(micros / 1_000_000).toFixed(2)}`);
