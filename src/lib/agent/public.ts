@@ -14,4 +14,4 @@ async function load(): Promise<typeof OFF> {
   if (paused) return OFF;
   return { shoppers, renters };
 }
-export const getAgentAvailability = cache(cachedPublic("agent-availability-v2", STOREFRONT_TAG, load, { fallback: () => OFF }));
+export const getAgentAvailability = cache(cachedPublic("agent-availability-v3", STOREFRONT_TAG, load, { fallback: () => OFF }));
