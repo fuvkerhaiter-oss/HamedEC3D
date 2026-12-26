@@ -1,3 +1,7 @@
+import { getSetup, ordersVisible } from "@/lib/tenants/checkout/setup";
+import { orderName, STATUS_LABEL } from "@/lib/tenants/checkout/rules";
+import { listShopOrders } from "@/lib/tenants/checkout/orders";
+import { BrandName } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/SmartLink";
 import { notFound } from "next/navigation";
@@ -27,6 +31,8 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
   const t = await getTenant(sql, id);
   if (!t) notFound();
   const [leases, products, stats] = await Promise.all([tenantLeases(sql, t.user_id), listProducts(sql, t.id), tenantStats(sql, t.id)]);
+  const seesOrders = await ordersVisible(sql, t.id);
+  const [setup, orders] = seesOrders ? await Promise.all([getSetup(sql, t.id), listShopOrders(sql, t.id, "all", 20)]) : [null, []];
   const lease = currentLease(leases);
   const until = lease ? paidUntil(leases, lease.shop_id) : null;
   const currency = lease?.currency ?? leases[0]?.currency ?? "EUR";
@@ -119,6 +125,16 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
             <BarChart data={stats.daily.map((d) => ({ key: d.day.slice(5), value: d.views }))} format={(n) => `${n} views`} label="Product views per day" />
           </Card>
 
+          {seesOrders && (
+            <Card title={`Checkout orders (${orders.length})`} pad={false}>
+              <p className="border-b border-line px-5 py-3 text-xs text-ink-soft">{setup?.stripe_account_id ? <>Stripe account <code>{setup.stripe_account_id}</code>{setup.stripe_test && " (test)"}: {setup.charges_enabled ? "can take payments" : "not approved yet"}. Seller: {setup.legal_name ?? "not filled in"}{setup.registration && `, ${setup.registration}`}. Checkout {setup.enabled ? "on" : "off"}.</> : "No Stripe account connected."}</p>
+              {orders.length > 0 && (
+                <ul className="divide-y divide-line text-sm">
+                  {orders.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5"><span className="font-mono">{orderName(o.number)}</span><span className="text-ink-soft">{fmtDate(o.paid_at ?? o.created_at)}</span><Badge tone={o.review ? "red" : "gray"}>{STATUS_LABEL[o.status]}</Badge>{o.is_test && <Badge tone="amber">test</Badge>}<span className="ml-auto tabular-nums">{fmtMoney(o.total, o.currency)}</span>{o.review && <span className="w-full text-xs text-red-700">{o.review}</span>}</li>)}
+                </ul>
+              )}
+            </Card>
+          )}
           <Card title="Rent payments" pad={false}>
             <Table head={["Reference", "Shop · plan", "Period", "Amount", "Fee", "Status"]}>
               {leases.map((l) => (
@@ -151,7 +167,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
               <dt className="text-ink-soft">Account email</dt><dd className="break-all">{leases[0]?.email ?? "—"}</dd>
               <dt className="text-ink-soft">Contact</dt><dd className="break-all">{[t.contact_email, t.contact_phone].filter(Boolean).join(" · ") || "—"}</dd>
               <dt className="text-ink-soft">Website</dt><dd className="break-all">{t.website ? <a href={t.website} target="_blank" rel="noopener noreferrer nofollow" className="underline">{t.website}</a> : "—"}</dd>
-              <dt className="text-ink-soft">Instagram</dt><dd>{t.instagram ? `@${t.instagram}` : "—"}</dd>
+              <dt className="text-ink-soft"><BrandName id="instagram" /></dt><dd>{t.instagram ? `@${t.instagram}` : "—"}</dd>
               <dt className="text-ink-soft">Default link</dt><dd className="break-all">{t.default_payment_url ? linkHost(t.default_payment_url) : "—"}</dd>
               <dt className="text-ink-soft">Company</dt><dd>{[leases[0]?.company_name, leases[0]?.vat_id].filter(Boolean).join(" · ") || "—"}</dd>
               <dt className="text-ink-soft">Since</dt><dd>{fmtDate(t.created_at, false)}</dd>

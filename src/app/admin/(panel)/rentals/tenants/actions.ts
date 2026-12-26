@@ -1,4 +1,7 @@
 "use server";
+import { CHECKOUT_SETTING } from "@/lib/tenants/checkout/setup";
+import { setSetting } from "@/lib/admin/services/settings";
+import { connectProvider } from "@/lib/payments/connect";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
@@ -98,3 +101,17 @@ export const tenantProductHideAction = adminAction(
     return { ok: true, message: hidden ? "Hidden from the store." : "Visible again (if published)." };
   },
 );
+
+/** Switch for the whole mall: renters may take payments through their own Stripe account. */
+export const tenantCheckoutAction = adminAction("settings.manage", z.object({ on: bool, confirmed: bool }), async ({ on, confirmed }, { sql, actor }) => {
+  if (on) {
+    const { provider, reason } = connectProvider();
+    if (!provider) throw new UserError(reason);
+    if (!provider.isTest && !confirmed) throw new UserError("Tick the box first: a lawyer must have checked your duties as a marketplace.");
+    const [t] = await sql<{ ok: boolean }[]>`select to_regclass('public.tenant_orders') is not null as ok`;
+    if (!t?.ok) throw new UserError("The database needs an update first: run docs/live-database-update.sql in the Supabase SQL editor.");
+  }
+  await setSetting(sql, actor, CHECKOUT_SETTING, on);
+  refresh();
+  return { ok: true, message: on ? "Renters can now set up checkout in their dashboard." : "Checkout is off in every rented shop. Orders already paid stay in Stripe and in the database." };
+});

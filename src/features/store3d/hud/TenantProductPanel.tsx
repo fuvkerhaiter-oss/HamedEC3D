@@ -1,5 +1,7 @@
 "use client";
 
+import { brandOf } from "@/lib/brands";
+import { BrandLogo, BrandName } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import { useEffect } from "react";
 import { fmtPrice, type PublicShop } from "@/features/rentals/format";
@@ -26,6 +28,7 @@ export function TenantProductPanel({ shopId, productId, shops, onClose }: { shop
   }, [p]);
 
   if (!store || !p) return null;
+  const paysOn = brandOf(p.buyHost);
   const accent = store.accent.toLowerCase() === "#ffffff" ? "#f7c416" : store.accent;
   return (
     <div className="fixed inset-0 z-30 flex overflow-y-auto overscroll-contain bg-ink/50 p-3 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-labelledby="tp-title">
@@ -58,10 +61,17 @@ export function TenantProductPanel({ shopId, productId, shops, onClose }: { shop
           {p.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{p.description}</p>}
 
           <div className="mt-auto pt-6">
-            {p.buyHost ? (
+            {p.checkout ? (
+              <>
+                <a href={`/buy/${p.id}`} target="_blank" rel="noopener" className="btn-yellow w-full py-3.5" onClick={() => onClose(false)}>
+                  Buy now
+                </a>
+                <p className="mt-2 text-center text-xs text-ink-soft">Sold by {store.brand}. Secure payment by <BrandName id="stripe" />.</p>
+              </>
+            ) : p.buyHost ? (
               <>
                 <a href={`/leaving/${p.id}`} target="_blank" rel="noopener" className="btn-yellow w-full py-3.5" onClick={() => onClose(false)}>
-                  Buy on {p.buyHost}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" />
+                  Buy on&nbsp;{paysOn && <BrandLogo id={paysOn} className="mr-1.5" />}{p.buyHost}<ArrowUpRight aria-hidden className="ml-1 inline h-4 w-4 align-[-3px]" />
                 </a>
                 <p className="mt-2 text-center text-xs text-ink-soft">
                   Sold by {store.brand}. You pay {store.brand} directly on their page; they ship and handle your order.

@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/SmartLink";
@@ -138,7 +139,7 @@ export default async function HomePage() {
 
           <ul className="mt-14 grid gap-x-8 gap-y-6 border-t-[3px] border-amber pt-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
             {RENTAL_POINTS.map((t) => (
-              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-white/80">{t.body}</p></li>
+              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-white/80"><BrandText>{t.body}</BrandText></p></li>
             ))}
           </ul>
         </div>

@@ -44,7 +44,7 @@ test("the file for the live database is up to date and covers every newer migrat
 test("an old database ends up exactly like a new one, keeps its data, and a second run changes nothing", async () => {
   const [before] = await live`select (select count(*)::int from public.products) as products, (select count(*)::int from public.discounts) as discounts`;
   const first = await run();
-  assert.deepEqual(first.filter((r) => r.what === "database").map((r) => r.result), ["done", "done", "done", "done", "done"]);
+  assert.deepEqual(first.filter((r) => r.what === "database").map((r) => r.result), LIVE_UPDATES.map(() => "done"));
   assert.match(first.find((r) => r.what === "booking")!.name, /shop-2 RS-TEST01/);
   const updated = await shape(live);
   assert.deepEqual(updated, await shape(t.sql));

@@ -28,6 +28,18 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
+**Dropshipping for shop renters** (branch `feat/renter-dropshipping`):
+- **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.
+- **Supplier and profit**: private supplier link, cost and note per product; profit per sale.
+- **Checkout in rented shops** (see "Renters' checkout" in `ARCHITECTURE.md`): renters connect their own Stripe account, enter seller and delivery details; shoppers buy at `/buy/[id]`; orders with address, supplier link, tracking, refunds and CSV at `/seller/orders`; 4 emails. **Off** until switched on in Admin → Shop rentals → Tenants.
+- **Company logos** (`components/Brand.tsx`, `lib/brands.ts`): Stripe, PayPal, Shopify, AliExpress and 16 more next to their names. DSers and Excel have no free official file, so they are only named.
+- Rent-a-shop page, booking and trial emails explain the dashboard, import and dropshipping.
+- Tested with: payment simulator, faked Stripe answers, Shopify's official test store (mock.shop). **Not tested**: the real Stripe Connect, a renter's real Shopify store.
+- **Before it goes online**: run `docs/live-database-update.sql` (migrations `20261226000001`, `20261227000001`). Without it the import says it isn't switched on yet; everything else keeps working.
+- **Before the checkout is switched on with real money** ★: live Stripe account with Connect (`INTEGRATION_GUIDE.md`, "Checkout in rented shops"), one real test order, and a lawyer's answer on the marketplace duties (seller checks, information for shoppers, reports, DAC7 income reporting); the terms and privacy texts need a paragraph about it.
+- Later: placing AliExpress orders automatically for renters (needs AliExpress's approval of our app).
+
+Before that:
 Wardrobe, pro dances and champions' stage: live since 2026-12-24 (PR #3, merge commit 7e3cf0b). Checked on the live site on a computer and in a phone view: 0 errors. Follow-up live since 2026-12-25 (PR #4, merge commit 8e6f34b, no database change), live site checked on a computer and in a phone view, 0 errors:
 - Dancer, other shoppers and bots stand on the visible floor (they were 8.8 cm too low).
 - Owner's wish: best shoppers' stage built into the left wall where the till was, the shopper's own character opposite on the right wall, till moved beside the doors, middle of the hall free; visitors start 2.3 m further back and see both.

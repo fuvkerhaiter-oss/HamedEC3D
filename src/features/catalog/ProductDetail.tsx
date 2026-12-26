@@ -1,5 +1,6 @@
 "use client";
 /** Product page body: image gallery (main image first, admin-defined order) + options + add to cart. */
+import { BrandName } from "@/components/Brand";
 import { MediaImage } from "@/components/MediaImage";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/features/analytics/track";
@@ -127,7 +128,7 @@ export function ProductDetail({ product, categoryName, delivery, returnsPolicy =
           </li>
           <li className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
-            Secure payment by Stripe
+            Secure payment by&nbsp;<BrandName id="stripe" />
           </li>
           <li className="flex items-center gap-2 rounded-xl bg-sand/70 px-3 py-2.5">
             <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />

@@ -66,3 +66,22 @@ export function leaseUrl(siteUrl: string, leaseId: string, env?: NodeJS.ProcessE
   u.searchParams.set("t", leaseToken(leaseId, env));
   return u.toString();
 }
+
+/** Signed link a shopper uses to follow an order placed at a renter's shop (lib/tenants/checkout). */
+export function shopOrderToken(orderId: string, env?: NodeJS.ProcessEnv): string {
+  return createHmac("sha256", secret(env)).update(`shop-order:${orderId}`).digest("base64url").slice(0, 32);
+}
+
+export function verifyShopOrderToken(orderId: string, token: string | null | undefined, env?: NodeJS.ProcessEnv): boolean {
+  if (!token || !/^[0-9a-f-]{36}$/i.test(orderId)) return false;
+  const a = Buffer.from(shopOrderToken(orderId, env));
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function shopOrderUrl(siteUrl: string, orderId: string, env?: NodeJS.ProcessEnv): string {
+  const u = new URL("/shop-order", siteUrl);
+  u.searchParams.set("id", orderId);
+  u.searchParams.set("t", shopOrderToken(orderId, env));
+  return u.toString();
+}

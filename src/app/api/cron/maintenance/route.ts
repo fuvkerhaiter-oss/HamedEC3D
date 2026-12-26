@@ -15,6 +15,8 @@ import { getPaymentProvider } from "@/lib/payments/registry";
 import { queueRentalReminders } from "@/lib/rentals/service";
 import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
 import { getMediaStorage } from "@/lib/media/storage";
+import { closeStaleShopOrders } from "@/lib/tenants/checkout/orders";
+import { checkoutAllowed } from "@/lib/tenants/checkout/setup";
 import { purgeHelperRows } from "@/lib/usage/cleanup";
 import { updateUsage } from "@/lib/usage/watch";
 import { purgeOldVisits } from "@/lib/visitors/service";
@@ -55,6 +57,7 @@ export async function GET(req: Request) {
   if (rentalsClosed) expirePublicData(SHOPS_TAG);
   const visitsPurged = await step("visit-retention", () => purgeOldVisits(db)); // visitor log retention (privacy policy)
   const clubEntriesPurged = await step("giveaway-retention", () => purgeOldEntries(db)); // see the giveaway rules
+  await step("stale-shop-orders", async () => ((await checkoutAllowed(db)) ? closeStaleShopOrders(db) : 0)); // renters' payment pages nobody finished
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
   const helperRows = await step("helper-rows", () => purgeHelperRows(db)); // bots' visits, old sessions, logs and alerts
   // Sundays: files no product or shop uses any more (a day of grace; stops by itself when the result looks wrong).

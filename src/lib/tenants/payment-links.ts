@@ -5,8 +5,10 @@
  * Pure (unit tested).
  */
 
+import type { BrandId } from "../brands";
+
 export interface PaymentLinkProvider {
-  id: string;
+  id: BrandId;
   name: string;
   /** Hostnames (exact or as a parent domain). */
   hosts: string[];

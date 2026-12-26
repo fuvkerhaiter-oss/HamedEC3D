@@ -1,3 +1,6 @@
+import { connectProvider } from "@/lib/payments/connect";
+import { checkoutAllowed } from "@/lib/tenants/checkout/setup";
+import { BrandLogo, BrandText } from "@/components/Brand";
 import { ArrowUpRight } from "lucide-react";
 import Link from "@/components/SmartLink";
 import { DefaultLinkForm } from "@/features/seller/forms";
@@ -27,19 +30,22 @@ export default async function SellerPaymentsPage() {
     <>
       <PageTitle title="Getting paid" description="Shoppers pay you directly, on your own payment page. The money goes straight to your account: we never touch it and take nothing from your sales." />
 
+      {connectProvider().provider && (await checkoutAllowed(getSql())) && (
+        <div className="mb-6"><Callout tone="ok" title="New: checkout in your own shop">Shoppers can buy here with your own Stripe account, and orders arrive in your dashboard. <Link href="/seller/checkout" className="font-semibold underline">Set up checkout</Link>. Your links below keep working until you turn it on.</Callout></div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Panel title="How it works">
             <ol className="grid gap-3 sm:grid-cols-3">
               {[
                 ["1", "Create a payment link", "In Stripe, PayPal, Shopify or another provider you already use."],
-                ["2", "Paste it on your product", "Or set one default link for your whole shop below."],
+                ["2", "Paste it on your product", "Or set one default link below. Products imported from Shopify already have theirs."],
                 ["3", "Shoppers tap Buy", "They pay on your page; you ship the order as usual."],
               ].map(([n, t, d]) => (
                 <li key={n} className="rounded-2xl bg-sand/60 p-4 ring-1 ring-line">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">{n}</span>
                   <p className="mt-2 font-semibold">{t}</p>
-                  <p className="mt-0.5 text-sm text-ink-soft">{d}</p>
+                  <p className="mt-0.5 text-sm text-ink-soft"><BrandText>{d!}</BrandText></p>
                 </li>
               ))}
             </ol>
@@ -54,7 +60,7 @@ export default async function SellerPaymentsPage() {
               {PAYMENT_LINK_PROVIDERS.map((p) => (
                 <li key={p.id} className="rounded-2xl p-4 ring-1 ring-line">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold">{p.name}</p>
+                    <p className="flex items-center gap-3 font-semibold"><BrandLogo id={p.id} size={40} />{p.name}</p>
                     {used.get(p.name) ? <Pill tone="green">{used.get(p.name)} product{used.get(p.name) === 1 ? "" : "s"}</Pill> : null}
                   </div>
                   <p className="mt-1 text-sm text-ink-soft">{p.howTo}</p>

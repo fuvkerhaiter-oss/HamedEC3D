@@ -46,6 +46,17 @@ npm run test:unit
 4. Enable the payment methods you want for EU/US in the Stripe Dashboard (Checkout shows what's enabled).
 5. Live keys are refused by the code until the account is activated and `allowLive` is set deliberately.
 
+
+### Checkout in rented shops (Stripe Connect)
+Renters sell on this site with **their own** Stripe account (direct charges, no commission). Off until you switch it on. Try everything in Stripe's test mode first.
+1. Run `docs/live-database-update.sql` in the Supabase SQL editor (adds the order tables; skips what is there).
+2. Stripe → Connect: register the platform as "SaaS / platform where sellers collect payments directly", with the shop's name, logo and colour (Stripe shows them on the sign-up form). We create accounts with `POST /v1/accounts` (Stripe's "Standard" set-up); if Stripe answers that this is not enabled, enable Accounts v1 support in the Connect settings.
+3. Stripe → Webhooks: a **second** endpoint `https://<domain>/api/webhooks/stripe-connect` that listens to **events on connected accounts**: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `account.updated`, `account.application.deauthorized`. Its secret goes into `STRIPE_CONNECT_WEBHOOK_SECRET`.
+   Local: `stripe listen --forward-connect-to localhost:3000/api/webhooks/stripe-connect`.
+4. Admin → Shop rentals → Tenants → "Checkout in rented shops" → Turn on. With live keys it asks you to confirm that a lawyer has checked the marketplace duties.
+5. Test as a renter: Dashboard → Checkout → connect Stripe (test data), seller and delivery details, turn on; buy with card `4242 4242 4242 4242`; add tracking; refund.
+Accounts connected in test mode are not valid in live mode: renters connect again after you switch to live keys.
+
 ## Taxes
 EU prices are VAT-inclusive, US prices tax-exclusive. Rates live in `tax_rates` (Admin → Settings): one row per country, optionally per region (US state, e.g. `US` + `NY`). Lookup: exact country+region first, else the country-wide row; no row → checkout refuses that destination (nothing is guessed). Every order stores the applied rate (`tax_rate_bps`), country/region and amounts.
 **Not handled (needs an accountant / tax provider):** product-specific tax classes (reduced VAT on food/books, US exemptions), US local (county/city) rates, OSS thresholds, US nexus decisions. The rates in the local dev DB are TEST values. For automatic rates later, plug Stripe Tax (or similar) in behind `priceOrder` → `taxRateFor`.

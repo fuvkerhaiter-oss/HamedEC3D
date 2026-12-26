@@ -25,7 +25,7 @@ function supabaseOrigins(env: Env): string[] {
  * any external script. 'wasm-unsafe-eval' = meshopt/draco WebAssembly decoders of the 3D store.
  * cdn.jsdelivr.net = troika (3D text) data for letters our own font lacks (e.g. ★, other alphabets); www.gstatic.com = drei's Draco decoder.
  */
-export function contentSecurityPolicy(env: Env = process.env): string {
+export function contentSecurityPolicy(env: Env = process.env, alsoConnectTo: readonly string[] = []): string {
   const dev = env.NODE_ENV !== "production";
   const supabase = supabaseOrigins(env);
   const directives: Record<string, string[]> = {
@@ -38,7 +38,7 @@ export function contentSecurityPolicy(env: Env = process.env): string {
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "font-src": ["'self'", "data:", "https://cdn.jsdelivr.net"],
     // blob:/data: = textures embedded in the GLB models (GLTFLoader fetches them as object URLs).
-    "connect-src": ["'self'", "blob:", "data:", ...supabase, "https://cdn.jsdelivr.net", "https://www.gstatic.com", ...(dev ? ["ws:", "http://localhost:*", "http://127.0.0.1:*"] : [])],
+    "connect-src": ["'self'", "blob:", "data:", ...supabase, "https://cdn.jsdelivr.net", "https://www.gstatic.com", ...alsoConnectTo, ...(dev ? ["ws:", "http://localhost:*", "http://127.0.0.1:*"] : [])],
     "media-src": ["'self'", "blob:", "data:"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
@@ -71,6 +71,9 @@ export function baseSecurityHeaders(env: Env = process.env): Header[] {
     ...(prod ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
   ];
 }
+
+/** Shop dashboard: the import page reads the renter's own Shopify store from their browser (lib/tenants/import/shopify.ts). */
+export const sellerSecurityHeaders = (env: Env = process.env): Header[] => [{ key: "Content-Security-Policy", value: contentSecurityPolicy(env, ["https://*.myshopify.com"]) }];
 
 /** Admin + API: never indexed, never cached by shared caches or the browser's back/forward cache. */
 export const privateHeaders: Header[] = [

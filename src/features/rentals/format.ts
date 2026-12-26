@@ -62,6 +62,8 @@ export interface PublicTenantProduct {
   imageUrl: string | null;
   /** Host the Buy button goes to ("buy.stripe.com"); null = no payment link yet. */
   buyHost: string | null;
+  /** Shoppers can buy it on this site (/buy/[id]). */
+  checkout?: boolean;
 }
 
 export interface PublicStorefront {

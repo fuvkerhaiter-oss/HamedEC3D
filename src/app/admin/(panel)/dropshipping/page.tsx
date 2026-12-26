@@ -1,3 +1,4 @@
+import { BrandText } from "@/components/Brand";
 import Link from "@/components/SmartLink";
 import { ActionForm } from "@/features/admin/ActionForm";
 import { Badge, Card, Field, fmtDate, fmtMoney, Notice, PageHeader, Stat, StatusBadge, Table } from "@/features/admin/ui";
@@ -150,7 +151,7 @@ export default async function DropshippingPage() {
           {suppliers.map((s) => (
             <tr key={s.id}>
               <td><Link className="font-medium hover:underline" href={`/admin/suppliers/${s.id}`}>{s.name}</Link> {s.is_mock && <Badge tone="ink">mock</Badge>} {!s.is_active && <Badge>inactive</Badge>}</td>
-              <td className="text-xs">{s.info.label}</td>
+              <td className="text-xs"><BrandText>{s.info.label}</BrandText></td>
               <td><Badge tone={s.connection.status === "connected" ? "green" : s.connection.status === "not_applicable" ? "gray" : "amber"}>{s.connection.status.replace("_", " ")}</Badge><span className="block max-w-56 text-[11px] text-ink-soft">{s.connection.detail}</span></td>
               <td className="text-xs">{s.fulfillment_mode === "api" && s.info.placesOrders ? "yes (API)" : "no — manual"}</td>
               <td className="text-xs">{s.info.paysSupplier ? "yes" : "no — you pay"}</td>
