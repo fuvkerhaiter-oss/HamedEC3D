@@ -28,14 +28,14 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
-**Dropshipping for shop renters** (branch `feat/renter-dropshipping`):
+**Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):
 - **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.
 - **Supplier and profit**: private supplier link, cost and note per product; profit per sale.
 - **Checkout in rented shops** (see "Renters' checkout" in `ARCHITECTURE.md`): renters connect their own Stripe account, enter seller and delivery details; shoppers buy at `/buy/[id]`; orders with address, supplier link, tracking, refunds and CSV at `/seller/orders`; 4 emails. **Off** until switched on in Admin → Shop rentals → Tenants.
 - **Company logos** (`components/Brand.tsx`, `lib/brands.ts`): Stripe, PayPal, Shopify, AliExpress and 16 more next to their names. DSers and Excel have no free official file, so they are only named.
 - Rent-a-shop page, booking and trial emails explain the dashboard, import and dropshipping.
 - Tested with: payment simulator, faked Stripe answers, Shopify's official test store (mock.shop). **Not tested**: the real Stripe Connect, a renter's real Shopify store.
-- **Before it goes online**: run `docs/live-database-update.sql` (migrations `20261226000001`, `20261227000001`). Without it the import says it isn't switched on yet; everything else keeps working.
+- Checks on 2026-12-26: typecheck and lint clean, production build, unit 377, integration 145, e2e 41 passed / 2 skipped (`/pages/terms` is not in the test data).
 - **Before the checkout is switched on with real money** ★: live Stripe account with Connect (`INTEGRATION_GUIDE.md`, "Checkout in rented shops"), one real test order, and a lawyer's answer on the marketplace duties (seller checks, information for shoppers, reports, DAC7 income reporting); the terms and privacy texts need a paragraph about it.
 - Later: placing AliExpress orders automatically for renters (needs AliExpress's approval of our app).
 
