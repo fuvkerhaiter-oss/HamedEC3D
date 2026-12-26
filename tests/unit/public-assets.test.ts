@@ -13,7 +13,7 @@ const files = ["audio", "fonts", "images", "models", "video"].flatMap((dir) =>
 );
 const hash = (f: string) => {
   const data = readFileSync(`public/${f}`);
-  return createHash("sha256").update(f.endsWith(".json") ? data.toString("utf8").replace(/\r/g, "") : data).digest("hex").slice(0, 16);
+  return createHash("sha256").update(/\.(json|txt)$/.test(f) ? data.toString("utf8").replace(/\r/g, "") : data).digest("hex").slice(0, 16);
 };
 
 test("a changed file gets a new name", () => {
