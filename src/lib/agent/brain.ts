@@ -8,6 +8,7 @@
 import { MAX_STEPS, type TokenUse } from "./config";
 import { logError } from "../log";
 import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse } from "./model";
+import { turnedAway } from "./health";
 import { reviewAnswer } from "./review";
 import { type AgentTool, type Proposal, resultText, type ToolContext, type ToolDefinition, ToolProblem } from "./tool";
 
@@ -32,11 +33,13 @@ export interface TurnInput {
   signal?: AbortSignal;
 }
 
-export type Outcome = "answered" | "refused" | "limit" | "timeout" | "too-long" | "busy" | "failed" | "left";
+export type Outcome = "answered" | "refused" | "off" | "limit" | "timeout" | "too-long" | "busy" | "failed" | "left";
 export interface TurnResult {
   outcome: Outcome;
   /** To store, in order. Empty when nothing usable came of this turn. */
   messages: Message[];
+  /** "off": the host turns everyone away, and why. */
+  trouble?: ModelError;
 }
 
 export async function runTurn(t: TurnInput): Promise<TurnResult> {
@@ -59,7 +62,7 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
       if (Date.now() >= t.hardStop - 100) return stop("timeout");
       if (e instanceof ModelError && (e.status === 429 || e.status === 503)) return stop("busy");
       logError("[agent] no reply", e);
-      return stop("failed");
+      return turnedAway(e) ? { ...stop("off"), trouble: e } : stop("failed");
     }
     const withinLimit = await t.spend(reply.usage);
     const calls = reply.content.filter((x): x is ToolUse => x.type === "tool_use");

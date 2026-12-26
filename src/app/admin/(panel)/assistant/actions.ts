@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { resolveGap } from "@/lib/agent/admin";
 import { AGENT_SETTINGS_KEY, type AgentSettings } from "@/lib/agent/config";
-import { askModel, modelLine, modelTrouble } from "@/lib/agent/model";
+import { tryModel } from "@/lib/agent/health";
+import { modelLine } from "@/lib/agent/model";
 import { loadAgentSettings } from "@/lib/agent/store";
 import type { Actor } from "@/lib/admin/audit";
 import { bool, int, reqStr, uuid } from "@/lib/admin/form";
@@ -12,7 +13,6 @@ import { adminAction, UserError } from "@/lib/admin/guard";
 import { setSetting } from "@/lib/admin/services/settings";
 import { expirePublicData, STOREFRONT_TAG } from "@/lib/cache/public-data";
 import type { Sql } from "@/lib/db/client";
-import { logError } from "@/lib/log";
 
 async function change(sql: Sql, actor: Actor, patch: (s: AgentSettings) => Partial<AgentSettings>) {
   const s = await loadAgentSettings(sql);
@@ -21,29 +21,24 @@ async function change(sql: Sql, actor: Actor, patch: (s: AgentSettings) => Parti
   revalidatePath("/admin/assistant");
 }
 
-/** One real question to the model. Says what is missing when it doesn't answer. */
-async function tryModel(): Promise<string> {
-  const line = modelLine((await headers()).get("x-vercel-oidc-token"));
-  if (!line) throw new UserError("Goldie's model can't be reached from here. On Vercel, OIDC tokens must be on (project settings, Security).");
-  const started = Date.now();
-  try {
-    const r = await askModel(line, { system: "You are Goldie, a golden balloon dog. Answer with one short, friendly sentence.", tools: [], messages: [{ role: "user", content: "Are you ready to help our visitors?" }], signal: AbortSignal.timeout(20_000), onText: () => {} });
-    return `Goldie answered in ${((Date.now() - started) / 1000).toFixed(1)} seconds: “${r.content.map((b) => (b.type === "text" ? b.text : "")).join("").slice(0, 200)}”`;
-  } catch (e) {
-    logError("[agent] test question", e);
-    throw new UserError(modelTrouble(e));
-  }
+/** Asks the model for real; says what is missing when it doesn't answer. */
+async function check(sql: Sql): Promise<string> {
+  const r = await tryModel(sql, modelLine((await headers()).get("x-vercel-oidc-token")));
+  expirePublicData(STOREFRONT_TAG); // hidden or back again
+  revalidatePath("/admin/assistant");
+  if (!r.ok) throw new UserError(r.message);
+  return r.back ? `${r.message} Visitors see Goldie again.` : r.message;
 }
 
-export const testModelAction = adminAction("settings.manage", z.object({}), async () => ({ ok: true, message: await tryModel() }));
+export const testModelAction = adminAction("settings.manage", z.object({}), async (_i, { sql }) => ({ ok: true, message: await check(sql) }));
 
 export const assistantSettingsAction = adminAction(
   "settings.manage",
   z.object({ shoppers: bool, renters: bool, dailyLimitUsd: int(1, 500) }),
   async (i, { sql, actor }) => {
-    const before = await loadAgentSettings(sql);
     // Never show visitors an assistant that can't answer.
-    if ((i.shoppers && !before.shoppers) || (i.renters && !before.renters)) await tryModel();
+    const before = await loadAgentSettings(sql);
+    if ((i.shoppers && !before.shoppers) || (i.renters && !before.renters)) await check(sql);
     await change(sql, actor, () => i);
     return { ok: true, message: i.shoppers || i.renters ? "Saved. Goldie is on." : "Saved. Goldie is off." };
   },

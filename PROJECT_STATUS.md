@@ -37,11 +37,11 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Migration `20261227000002_tenant_commission.sql` was run on the live database "Mega" on 2026-12-26, before the deploy.
 - Not tested with the real Stripe Connect yet, only with the simulator and faked answers. Accountant: commission needs invoices and usually VAT.
 
-**AI assistant "Goldie"** (on `main` since 2026-12-26, hidden until switched on; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, test button, unanswered questions to teach, chats). Thinks with NVIDIA Nemotron 3.5 Super through Vercel's AI Gateway: no key. NVIDIA's own free key is only for tests on this computer (`.env.local`), its terms forbid real visitors. Database migration `20261228000001_ai_agent.sql` is live. To switch it on:
+**AI assistant "Goldie"** (on `main` since 2026-12-26, switched on by the owner, but hidden by itself until step 1 is done; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, test button, unanswered questions to teach, chats). Thinks with NVIDIA Nemotron 3.5 Super through Vercel's AI Gateway: no key. NVIDIA's own free key is only for tests on this computer (`.env.local`), its terms forbid real visitors. Database migration `20261228000001_ai_agent.sql` is live. Seen on the live site on 2026-12-26: Vercel recognises the website without a key and asks only for a payment card (`customer_verification_required`). To finish:
 1. ★ Owner: add a payment card at vercel.com → AI Gateway (Vercel checks it before it gives $5 of free use a month; nothing is charged without buying credit).
-2. Admin → AI assistant → "Test Goldie now". The way through Vercel can only be tried there: on this computer the model was tested directly at NVIDIA.
+2. Admin → AI assistant → "Test Goldie now". If it answers, visitors see it again. Answers through Vercel have not been seen yet: the exam ran directly at NVIDIA with the same model.
 3. Load the privacy texts again in Admin → Pages (paragraph about the assistant, EN and FR), have them reviewed.
-4. Switch it on in Admin → AI assistant.
+★ Nightly job: `CRON_SECRET` is not among the project's settings in Vercel, so `/api/cron/maintenance` answers 401 and never runs (old chats, unpaid orders, reminders).
 ★ Vercel's terms allow the Hobby plan only for personal, non-commercial use: the shop needs the Pro plan.
 
 **Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):

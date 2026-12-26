@@ -4,9 +4,10 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { answer } from "@/lib/agent/answer";
 import { type AgentEvent, MAX_MESSAGE } from "@/lib/agent/events";
+import { pauseReason } from "@/lib/agent/health";
 import { modelLine } from "@/lib/agent/model";
 import { loadAgentSettings, rateConversation } from "@/lib/agent/store";
-import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
+import { expirePublicData, SHOPS_TAG, STOREFRONT_TAG } from "@/lib/cache/public-data";
 import { MAX_LINE_QUANTITY } from "@/lib/cart/pricing";
 import { siteUrl } from "@/lib/checkout/order-link";
 import { getSql, isDbConfigured } from "@/lib/db/client";
@@ -51,8 +52,8 @@ export async function POST(req: Request) {
     if (body.conversation) await rateConversation(db, body.conversation, rating);
     return json(200, { ok: true });
   }
-  const settings = await loadAgentSettings(db);
-  if (!(body.audience === "renter" ? settings.renters : settings.shoppers)) return json(503, { error: "The assistant isn't available right now." });
+  const [settings, paused] = await Promise.all([loadAgentSettings(db), pauseReason(db)]);
+  if (paused || !(body.audience === "renter" ? settings.renters : settings.shoppers)) return json(503, { error: "The assistant isn't available right now." });
 
   // Who is asking comes from the session, never from the request. Only a confirmed email address opens orders.
   let user: Parameters<typeof answer>[0]["user"] = null;
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
     if (u?.email && (u.email_confirmed_at || u.confirmed_at)) user = { id: u.id, email: u.email };
   }
 
-  let changed = false;
+  let changed = false, hide = false;
   const enc = new TextEncoder();
   const gone = new AbortController();
   const stream = new ReadableStream<Uint8Array>({
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        await answer({ db, line, settings, body, user, shop, siteUrl: siteUrl(req), visitor: ip, emit, signal: gone.signal });
+        await answer({ db, line, settings, body, user, shop, siteUrl: siteUrl(req), visitor: ip, emit, onPause: () => { hide = true; }, signal: gone.signal });
       } catch (e) {
         logError("[agent] route", e);
         emit({ t: "error", message: "Something went wrong on my side. Please try again.", closed: false });
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
     cancel: () => gone.abort(),
   });
   after(() => {
+    if (hide) expirePublicData(STOREFRONT_TAG); // the button in the corner goes
     if (!changed) return;
     expirePublicData(SHOPS_TAG);
     revalidatePath("/store");

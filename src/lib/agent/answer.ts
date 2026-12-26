@@ -3,6 +3,7 @@ import type { Db } from "../db/client";
 import { logError } from "../log";
 import { type AgentSettings, costMicros, MAX_TURNS, MODEL } from "./config";
 import { type Outcome, runTurn } from "./brain";
+import { pause } from "./health";
 import type { AgentEvent, AgentRequest } from "./events";
 import type { ModelLine } from "./model";
 import { appNote, systemPrompt } from "./prompt";
@@ -21,6 +22,7 @@ const SORRY: Record<Exclude<Outcome, "answered" | "left">, string> = {
   timeout: "This is taking longer than it should. Say “go on” and I'll continue where I stopped.",
   "too-long": "That was too much at once for me. Could you ask for one part of it first?",
   busy: "A lot of people are asking me something right now. Please try again in a minute.",
+  off: "I can't answer right now. Please write to our team on the contact page, they are happy to help.",
   failed: "Something went wrong on my side. Please try again, or write to our team on the contact page.",
 };
 
@@ -35,6 +37,8 @@ export interface AnswerInput {
   /** Tells visitors apart for limits (their network address). */
   visitor: string;
   emit(event: AgentEvent): void;
+  /** The model turns everyone away: the chat button has to go. */
+  onPause?(): void;
   signal?: AbortSignal;
   now?: Date;
 }
@@ -89,7 +93,11 @@ export async function answer(o: AnswerInput): Promise<void> {
     });
     // What a pressed button did must stay in the chat's memory, even when the reply about it failed.
     saved = result.messages.length || !body.decision ? result.messages : [{ role: "user", content: text }];
-    closed = result.outcome === "refused" || chat.turns + 1 >= MAX_TURNS;
+    closed = result.outcome === "refused" || result.outcome === "off" || chat.turns + 1 >= MAX_TURNS;
+    if (result.trouble) {
+      await pause(db, result.trouble);
+      o.onPause?.();
+    }
     if (result.outcome === "answered") {
       await countAnswer(db);
       emit({ t: "end", closed });

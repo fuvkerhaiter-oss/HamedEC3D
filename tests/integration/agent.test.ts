@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { answer } from "../../src/lib/agent/answer";
 import { agentSettings } from "../../src/lib/agent/config";
+import { pauseReason, tryModel } from "../../src/lib/agent/health";
 import type { AgentEvent, AgentRequest } from "../../src/lib/agent/events";
 import { listMemories, purgeOldChats } from "../../src/lib/agent/store";
 import { deleteCustomerData } from "../../src/lib/account/delete";
@@ -136,6 +137,24 @@ test("refusals end the chat politely, server trouble is explained, both without 
   assert.ok(again.chat && again.chat.id !== no.chat!.id, "a closed chat is not reopened");
   const busy = await say([{ status: 429 }], { message: "hello" });
   assert.match(busy.error?.t === "error" ? busy.error.message : "", /try again in a minute/);
+});
+
+test("no card or no credit: people get a kind word, Goldie hides, the owner is told once, and a good answer brings it back", async () => {
+  for (let i = 0; i < 2; i++) {
+    const r = await say([{ status: 402 }], { message: "hello" });
+    assert.match(r.error?.t === "error" ? r.error.message : "", /write to our team/);
+    assert.equal(r.sent.length, 1, "asking again wouldn't help");
+  }
+  assert.match((await pauseReason(t.sql))!, /credit/);
+  assert.equal((await t.sql`select 1 from public.admin_notifications where kind = 'assistant_paused'`).length, 1);
+  const no = await tryModel(t.sql, fakeModel([{ status: 402 }]).line);
+  assert.deepEqual([no.ok, no.back], [false, false]);
+  assert.ok(await pauseReason(t.sql));
+  const yes = await tryModel(t.sql, fakeModel([{ blocks: [{ text: "Woof, ready!" }] }]).line);
+  assert.ok(yes.ok && yes.back && /Woof, ready!/.test(yes.message));
+  assert.equal(await pauseReason(t.sql), null);
+  await say([{ status: 503 }], { message: "hello" });
+  assert.equal(await pauseReason(t.sql), null, "a busy moment is no reason to hide");
 });
 
 test("a chat belongs to whoever holds its secret; one answer at a time", async () => {

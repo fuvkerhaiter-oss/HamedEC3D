@@ -3,6 +3,7 @@ import { ActionForm, SubmitButton } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, Field, fmtDate, inputCls, Notice, PageHeader, Stat, Table } from "@/features/admin/ui";
 import { agentNumbers, openGaps, recentChats } from "@/lib/agent/admin";
 import { fmtUsd, MODEL } from "@/lib/agent/config";
+import { pauseReason } from "@/lib/agent/health";
 import { modelReady } from "@/lib/agent/model";
 import { loadAgentSettings } from "@/lib/agent/store";
 import { requirePage } from "@/lib/admin/guard";
@@ -17,10 +18,15 @@ export default async function AssistantPage() {
   const [ready] = await db<{ ok: boolean }[]>`select to_regclass('public.agent_conversations') is not null as ok`;
   const header = <PageHeader title="AI assistant" description="Goldie answers shoppers and shop renters day and night, and does things for them: finds products, fills the cart, looks up orders, writes product texts." />;
   if (!ready?.ok) return <>{header}<Notice tone="warn" title="The database needs an update first">Run docs/live-database-update.sql in the Supabase SQL editor, then come back.</Notice></>;
-  const [s, n, gaps, chats] = await Promise.all([loadAgentSettings(db), agentNumbers(db), openGaps(db), recentChats(db)]);
+  const [s, n, gaps, chats, paused] = await Promise.all([loadAgentSettings(db), agentNumbers(db), openGaps(db), recentChats(db), pauseReason(db)]);
   return (
     <>
       {header}
+      {paused && (
+        <div className="mb-5">
+          <Notice tone="warn" title="Goldie is hidden from visitors, because it can't answer">{paused} Then press “Test Goldie now”: if it answers, visitors see it again.</Notice>
+        </div>
+      )}
       {!modelReady() && (
         <div className="mb-5">
           <Notice tone="warn" title="Goldie has no model on this computer, so nobody sees it">
