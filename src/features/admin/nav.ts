@@ -147,8 +147,8 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
     steps: ["Fill in your company details once — they are printed on invoices.", "Add the tax (VAT) rate for each country you sell to. Ask your accountant if unsure.", "Change your own password at the bottom."],
   },
   "/admin/assistant": {
-    what: "Goldie is an AI assistant (Claude, made by Anthropic) that helps shoppers and shop renters. It only uses your own shop's information, and anything others can see waits for the person to press a button.",
-    steps: ["Switch it on for shoppers, for shop renters, or both.", "Set how much it may spend a day. Every answer costs a few cents.", "Look at the questions it couldn't answer and teach it the answer.", "Read some chats now and then to see what people ask for."],
+    what: "Goldie is an AI assistant (it thinks with NVIDIA Nemotron, an open AI model) that helps shoppers and shop renters. It only uses your own shop's information, and anything others can see waits for the person to press a button.",
+    steps: ["Switch it on for shoppers, for shop renters, or both.", "Set how much it may spend a day. An answer costs less than a cent.", "Look at the questions it couldn't answer and teach it the answer.", "Read some chats now and then to see what people ask for."],
   },
   "/admin/usage": {
     what: "Supabase (database and files) and Vercel (the website itself) each include a fixed amount per month. This page shows how much of it you use, before they ask you to upgrade.",

@@ -60,7 +60,7 @@ You can leave the club at any time on the Rewards page. Your points and their hi
 
 Chatting with our AI assistant ("Goldie"), only if you use it
 Data: what you write in the chat, the page you are on, what is in your cart, and, when you are signed in and ask about them, your orders, your club points or your rented shop. Your address, your name on orders and your payment details are not given to the assistant.
-Why: to answer you and to do what you ask for, for example find a product or look up an order. The answers are written by an artificial intelligence (Claude, made by Anthropic), not by a person, and can contain mistakes. It takes no decision with legal or similar effect on you; changes that others can see happen only after you press a button. You can always write to our team instead.
+Why: to answer you and to do what you ask for, for example find a product or look up an order. The answers are written by an artificial intelligence (NVIDIA Nemotron, an open model that other companies run for us), not by a person, and can contain mistakes. It takes no decision with legal or similar effect on you; changes that others can see happen only after you press a button. You can always write to our team instead.
 Legal basis: steps you ask for before or during a contract (art. 6(1)(b)) and our legitimate interest in answering visitors quickly (art. 6(1)(f)).
 When you are signed in, the assistant can keep short notes for your next chats, such as your dog's breed. Ask it what it kept, or to delete it, at any time. Please don't write health data, passwords or card numbers in the chat.
 Our team can read chats to improve the answers.
@@ -109,7 +109,7 @@ Service providers acting on our instructions (processors):
 • Database, file storage and real-time connections: [Supabase Inc.], USA (data stored in [REGION]).
 • Payments and fraud screening: [Stripe Payments Europe Ltd.], Ireland, and its affiliates. For some uses, such as fraud prevention and meeting its own legal duties, Stripe acts as an independent controller under its own privacy policy (stripe.com/privacy).
 • Transactional email: [Resend], USA.
-• AI assistant: [Anthropic], USA. It processes the chat to write the answer and keeps it for up to [30 days] for safety checks. [Check Anthropic's current data processing terms.]
+• AI assistant: [Vercel Inc. (AI Gateway)], USA, passes the chat to one of the companies that run the model for us: [Together AI] or [Baseten], USA. They write the answer and may not use the chats to train their models. NVIDIA, who made the model, does not receive the chats. [Check the current data processing terms of Vercel AI Gateway and of these companies, including how long they keep a request.]
 • Letter shapes in the 3D store: jsDelivr (a public file network). Only when a sign or a name uses letters our own font does not have, for example Greek or Arabic, your browser fetches them there, which shows jsDelivr your IP address.
 
 Order fulfilment partners:

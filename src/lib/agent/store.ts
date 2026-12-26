@@ -1,13 +1,12 @@
 /** Where chats, prepared changes, open questions and spending are kept. The browser holds each chat's secret; we keep its hash. */
 import { createHash, randomBytes } from "node:crypto";
-import type Anthropic from "@anthropic-ai/sdk";
 import { inTx, type Db } from "../db/client";
 import { getSetting } from "../admin/services/settings";
 import { AGENT_SETTINGS_KEY, agentSettings, type AgentSettings, RETENTION_DAYS } from "./config";
 import type { Audience } from "./events";
+import type { Message } from "./model";
 import type { Proposal, ToolDefinition } from "./tool";
 
-type Message = Anthropic.Beta.Messages.BetaMessageParam;
 const hash = (secret: string) => createHash("sha256").update(secret).digest("hex");
 const json = (db: Db, v: unknown) => db.json(JSON.parse(JSON.stringify(v)));
 

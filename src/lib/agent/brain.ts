@@ -1,24 +1,18 @@
 /**
- * The assistant's thinking loop: Claude reads the chat, looks things up or prepares changes with our tools, reads the
+ * The assistant's thinking loop: the model reads the chat, looks things up or prepares changes with our tools, reads the
  * results, and goes on until it can answer. One call = one answer.
  *
- * Rules the API sets for this model family: what was sent once is only ever added to (never edited), replies go back
- * exactly as they came, and tools run only when the reply ended with stop_reason "tool_use".
+ * What was sent once is only ever added to, never edited: then the host can reuse what it has already read, which is
+ * faster and five times cheaper.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { MAX_STEPS, type TokenUse } from "./config";
 import { logError } from "../log";
+import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse } from "./model";
 import { reviewAnswer } from "./review";
 import { type AgentTool, type Proposal, resultText, type ToolContext, type ToolDefinition, ToolProblem } from "./tool";
 
-type Message = Anthropic.Beta.Messages.BetaMessageParam;
-type Reply = Anthropic.Beta.Messages.BetaMessage;
-type ToolUse = Anthropic.Beta.Messages.BetaToolUseBlock;
-type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
-
 export interface TurnInput {
-  client: Anthropic;
-  model: string;
+  line: ModelLine;
   system: string;
   definitions: ToolDefinition[];
   tools: readonly AgentTool[];
@@ -45,8 +39,6 @@ export interface TurnResult {
   messages: Message[];
 }
 
-const BETAS = ["server-side-fallback-2026-07-01", "thinking-binding-controls-2026-08-01"];
-
 export async function runTurn(t: TurnInput): Promise<TurnResult> {
   const kept: Message[] = [...t.added];
   /** Only complete rounds are worth keeping: a question without a reply would break the next one. */
@@ -65,21 +57,17 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
     } catch (e) {
       if (t.signal?.aborted) return stop("left");
       if (Date.now() >= t.hardStop - 100) return stop("timeout");
-      if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && (e.status === 529 || e.status === 503))) return stop("busy");
+      if (e instanceof ModelError && (e.status === 429 || e.status === 503)) return stop("busy");
       logError("[agent] no reply", e);
       return stop("failed");
     }
     const withinLimit = await t.spend(reply.usage);
-    const calls = reply.content.filter((b): b is ToolUse => b.type === "tool_use");
+    const calls = reply.content.filter((x): x is ToolUse => x.type === "tool_use");
 
-    if (reply.stop_reason === "refusal") return stop("refused");
-    if (reply.stop_reason === "pause_turn") {
-      kept.push({ role: "assistant", content: reply.content });
-      continue;
-    }
-    if (reply.stop_reason !== "tool_use") {
-      // Cut off or not matching the tool's schema: a half-written call must not run, nor go back into the chat.
-      if (calls.length || !reply.content.length) return stop(reply.stop_reason === "max_tokens" ? "too-long" : "failed");
+    if (reply.stop === "refused") return stop("refused");
+    // Cut off: a half-written call must not run, and half an answer must not go back into the chat.
+    if (reply.stop === "length") return stop("too-long");
+    if (reply.stop === "answer") {
       kept.push({ role: "assistant", content: reply.content });
       const answer = reply.content.map((x) => (x.type === "text" ? x.text : "")).join("");
       const problem = reviewed || !withinLimit ? null : reviewAnswer(answer, sourcesOf(t, kept.slice(0, -1)));
@@ -88,10 +76,13 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
       reviewed = true;
       t.ctx.emit({ t: "rewind", chars: answer.length });
       t.ctx.emit({ t: "doing", label: "Checking my answer" });
-      kept.push({ role: "user", content: `[Check by the app: the person has not received this answer, because ${problem}. Look it up or leave it out, then write the whole answer again without mentioning this check.]` });
+      kept.push({ role: "user", content: `${CHECK} the person has not received this answer, because ${problem}. Look it up or leave it out, then write the whole answer again without mentioning this check.]` });
       continue;
     }
 
+    // "Let me look..." disappears again: the steps are on screen, and it would say the same twice.
+    const early = reply.content.reduce((n, x) => n + (x.type === "text" ? x.text.length : 0), 0);
+    if (early) t.ctx.emit({ t: "rewind", chars: early });
     for (const label of new Set(calls.map((c) => t.tools.find((x) => x.name === c.name)?.doing))) if (label) t.ctx.emit({ t: "doing", label });
     const results = await Promise.all(calls.map((c) => useTool(t, c)));
     kept.push({ role: "assistant", content: reply.content }, { role: "user", content: results });
@@ -112,41 +103,28 @@ function sourcesOf(t: TurnInput, kept: Message[]): string[] {
   return out;
 }
 
-/** One request, written to the chat as it comes. A connection that drops half-way is tried again. */
+/** One request, written to the chat as it comes. Trouble on the way is tried again, twice. */
 async function ask(t: TurnInput, messages: Message[]): Promise<Reply> {
   const tooLate = AbortSignal.timeout(Math.max(1000, t.hardStop - Date.now()));
   const signal = t.signal ? AbortSignal.any([t.signal, tooLate]) : tooLate;
   for (let attempt = 0; ; attempt++) {
     let shown = 0;
-    const stream = t.client.beta.messages.stream(
-      {
-        model: t.model,
-        max_tokens: 16_000,
-        betas: BETAS,
-        // When a safety check stops a harmless question by mistake, another Claude model answers it.
-        fallbacks: "default",
-        thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
-        output_config: { effort: "medium" },
-        system: [{ type: "text", text: t.system, cache_control: { type: "ephemeral" } }],
-        tools: t.definitions,
-        cache_control: { type: "ephemeral" },
-        messages,
-      },
-      { signal },
-    );
-    stream.on("text", (text) => {
-      shown += text.length;
-      t.ctx.emit({ t: "text", text });
-    });
     try {
-      return await stream.finalMessage();
+      return await askModel(t.line, {
+        system: t.system, tools: t.definitions, messages, signal,
+        onText(text) {
+          shown += text.length;
+          t.ctx.emit({ t: "text", text });
+        },
+      });
     } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
       // Begun is paid for: count it, or closing the window again and again would get around the daily limit.
-      const begun = stream.currentMessage?.usage;
-      if (begun) await t.spend(begun);
-      // API errors were already retried by the SDK where that helps; the rest is a broken stream or broken JSON.
-      if (signal.aborted || (e instanceof Anthropic.APIError && !(e instanceof Anthropic.APIConnectionError)) || attempt >= 2) throw e;
+      if (e.used) await t.spend(e.used);
+      const worthIt = e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
+      if (signal.aborted || !worthIt || attempt >= 2) throw e;
       if (shown) t.ctx.emit({ t: "rewind", chars: shown });
+      if (e.status) await new Promise((r) => setTimeout(r, (t.line.fetch ? 1 : 1500) * (attempt + 1)));
     }
   }
 }
@@ -162,7 +140,7 @@ async function useTool(t: TurnInput, call: ToolUse): Promise<ToolResult> {
     if (proposal) {
       const id = await t.propose(tool.name, input.data, proposal);
       t.ctx.show({ kind: "confirm", id, ...proposal });
-      return answer("NOT DONE YET. The person now sees this change with a button. Tell them in one short sentence to check it and press the button. You will be told what they chose.");
+      return answer("NOT DONE YET, only prepared. The person now sees this change with a button. Tell them in one short sentence to check it and press the button; don't write that you changed, set, closed or sent anything. You will be told what they chose.");
     }
     return answer(resultText(await tool.run(input.data as never, t.ctx)));
   } catch (e) {

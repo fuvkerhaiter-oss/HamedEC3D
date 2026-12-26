@@ -2,13 +2,13 @@
 import { cache } from "react";
 import { cachedPublic, STOREFRONT_TAG } from "../cache/public-data";
 import { getSql, isDbConfigured } from "../db/client";
-import { agentKeyReady } from "./config";
+import { modelReady } from "./model";
 import { loadAgentSettings } from "./store";
 
 const OFF = { shoppers: false, renters: false };
 
 async function load(): Promise<typeof OFF> {
-  if (!isDbConfigured() || !agentKeyReady()) return OFF;
+  if (!isDbConfigured() || !modelReady()) return OFF;
   const { shoppers, renters } = await loadAgentSettings(getSql());
   return { shoppers, renters };
 }

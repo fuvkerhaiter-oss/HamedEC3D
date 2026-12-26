@@ -37,12 +37,12 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Migration `20261227000002_tenant_commission.sql` was run on the live database "Mega" on 2026-12-26, before the deploy.
 - Not tested with the real Stripe Connect yet, only with the simulator and faked answers. Accountant: commission needs invoices and usually VAT.
 
-**AI assistant "Goldie"** (code on `main` since 2026-12-26, but nobody sees it until the steps below are done; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, unanswered questions to teach, chats). Checks on 2026-12-26: typecheck, lint, production build, unit 383, integration 158, e2e 45 passed / 2 skipped. To switch it on, in this order:
-1. Done 2026-12-26: website deployed (24c7ee3) and migration `20261228000001_ai_agent.sql` run on the live database "Mega".
-2. ★ Owner: API key from platform.claude.com (with a monthly limit there) into Vercel as `ANTHROPIC_API_KEY`.
-3. `npm run agent:exam` with that key: the real model has NOT been tested yet, only our side against a stand-in.
-4. Load the privacy texts again in Admin → Pages (new paragraph about the assistant, EN and FR), have them reviewed.
-5. Switch it on in Admin → AI assistant.
+**AI assistant "Goldie"** (on `main` since 2026-12-26, hidden until switched on; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, test button, unanswered questions to teach, chats). Thinks with NVIDIA Nemotron 3.5 Super through Vercel's AI Gateway: no key. NVIDIA's own free key is only for tests on this computer (`.env.local`), its terms forbid real visitors. Database migration `20261228000001_ai_agent.sql` is live. To switch it on:
+1. ★ Owner: add a payment card at vercel.com → AI Gateway (Vercel checks it before it gives $5 of free use a month; nothing is charged without buying credit).
+2. Admin → AI assistant → "Test Goldie now". The way through Vercel can only be tried there: on this computer the model was tested directly at NVIDIA.
+3. Load the privacy texts again in Admin → Pages (paragraph about the assistant, EN and FR), have them reviewed.
+4. Switch it on in Admin → AI assistant.
+★ Vercel's terms allow the Hobby plan only for personal, non-commercial use: the shop needs the Pro plan.
 
 **Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):
 - **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.

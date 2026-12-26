@@ -52,9 +52,16 @@ const searchProducts = defineTool({
     const data = await shelf();
     const r = queryCatalog(data, { q: i.words ?? "", category: i.department ?? null, market: ctx.market, min: null, max: i.max_price ? i.max_price.toFixed(2) : null, inStock: i.in_stock_only ?? false, options: [], sort: i.sort ?? "relevance" });
     const dept = new Map(data.categories.map((c) => [c.id, c.name]));
+    const line = (p: (typeof r.products)[number]) => ({ slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p) });
+    if (!r.products.length) {
+      const every = queryCatalog(data, { q: "", category: null, market: ctx.market, min: null, max: null, inStock: false, options: [], sort: "relevance" });
+      // A small shop: seeing all of it at once is better than guessing words again and again.
+      if (every.products.length <= 20) return { found: 0, note: "Nothing matches. Below is EVERYTHING the store sells, so don't search again: offer what fits, or say honestly that we don't have it.", whole_store: every.products.map(line) };
+      return { found: 0, note: "Nothing matches. Try one other word, or list a department. After that, say honestly that you didn't find it.", departments: every.categories.filter((c) => c.count > 0).map((c) => ({ slug: c.slug, name: c.name, products: c.count })) };
+    }
     return {
       found: r.products.length,
-      products: r.products.slice(0, 10).map((p) => ({ slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p) })),
+      products: r.products.slice(0, 10).map(line),
       departments: r.categories.filter((c) => c.count > 0).map((c) => ({ slug: c.slug, name: c.name, products: c.count })),
     };
   },

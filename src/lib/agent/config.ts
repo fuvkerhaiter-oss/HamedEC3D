@@ -3,13 +3,11 @@ import { z } from "zod";
 
 export const AGENT_SETTINGS_KEY = "agent.settings";
 
-/** Millionths of a US dollar per 1,000 tokens (Anthropic's list prices of December 2026; a cache write costs 1.25 × input). */
-export const MODELS = {
-  "claude-opus-5-6": { name: "Claude Opus 5.6", note: "Smartest", input: 4000, output: 20000, cacheRead: 200, cacheWrite: 5000 },
-  "claude-sonnet-5-6": { name: "Claude Sonnet 5.6", note: "Half the price", input: 2000, output: 10000, cacheRead: 100, cacheWrite: 2500 },
-} as const;
-export type ModelId = keyof typeof MODELS;
-export const DEFAULT_MODEL: ModelId = "claude-opus-5-6";
+/**
+ * Prices in millionths of a US dollar per 1,000 tokens (Vercel AI Gateway, December 2026: the dearer of the two hosts we
+ * allow, so the daily limit is never too generous).
+ */
+export const MODEL = { id: "nvidia/nemotron-3.5-super-vl", trialId: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "NVIDIA Nemotron 3.5 Super", input: 200, output: 500, cached: 40 } as const;
 
 /** One answer may take this many rounds of looking things up. */
 export const MAX_STEPS = 12;
@@ -20,9 +18,8 @@ export const RETENTION_DAYS = 30;
 const Settings = z.object({
   shoppers: z.boolean().catch(false),
   renters: z.boolean().catch(false),
-  model: z.enum(Object.keys(MODELS) as [ModelId, ...ModelId[]]).catch(DEFAULT_MODEL),
   /** Whole US dollars a day, for everyone together. */
-  dailyLimitUsd: z.number().int().min(1).max(500).catch(5),
+  dailyLimitUsd: z.number().int().min(1).max(500).catch(1),
   /** What the owner taught it. */
   lessons: z.array(z.object({ q: z.string().min(3).max(300), a: z.string().min(1).max(1000) })).max(100).catch([]),
 });
@@ -32,19 +29,12 @@ export type Lesson = AgentSettings["lessons"][number];
 export const agentSettings = (stored: unknown): AgentSettings => Settings.parse(stored && typeof stored === "object" ? stored : {});
 
 export interface TokenUse {
-  input_tokens?: number | null;
-  output_tokens?: number | null;
-  cache_read_input_tokens?: number | null;
-  cache_creation_input_tokens?: number | null;
+  input: number;
+  cached: number;
+  output: number;
 }
 
 /** Cost of one reply in millionths of a dollar, rounded up. */
-export function costMicros(model: string, u: TokenUse): number {
-  const p = MODELS[model as ModelId] ?? MODELS[DEFAULT_MODEL];
-  const nano = (u.input_tokens ?? 0) * p.input + (u.output_tokens ?? 0) * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite;
-  return Math.ceil(nano / 1000);
-}
+export const costMicros = (u: TokenUse): number => Math.ceil((u.input * MODEL.input + u.cached * MODEL.cached + u.output * MODEL.output) / 1000);
 
 export const fmtUsd = (micros: number): string => (micros > 0 && micros < 10_000 ? "under $0.01" : `$${(micros / 1_000_000).toFixed(2)}`);
-
-export const agentKeyReady = (env: Partial<NodeJS.ProcessEnv> = process.env): boolean => (env.ANTHROPIC_API_KEY ?? "").trim().length > 20;

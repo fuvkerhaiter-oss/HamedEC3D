@@ -65,14 +65,13 @@ export interface ToolDefinition {
   name: string;
   description: string;
   input_schema: { type: "object"; [k: string]: unknown };
-  eager_input_streaming: true;
 }
 
 export const toolDefinitions = (tools: readonly AgentTool[]): ToolDefinition[] =>
   tools.map((t) => {
     const schema = z.toJSONSchema(t.input, { io: "input" }) as Record<string, unknown>;
     delete schema.$schema;
-    return { name: t.name, description: t.description, input_schema: { ...schema, type: "object" }, eager_input_streaming: true };
+    return { name: t.name, description: t.description, input_schema: { ...schema, type: "object" } };
   });
 
 const MAX_RESULT = 14_000;

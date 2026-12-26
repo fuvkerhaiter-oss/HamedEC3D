@@ -1,27 +1,23 @@
-/** Stand-in for Anthropic as a small web server on this computer, for browser tests: a few fixed conversations. */
+/** Stand-in for the model's host as a small web server on this computer, for browser tests: a few fixed conversations. */
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { reply, type Scripted, type Sent } from "./fake-claude";
-
-type Block = { type: string; text?: string; name?: string; content?: unknown };
-const blocks = (c: unknown): Block[] => (typeof c === "string" ? [{ type: "text", text: c }] : (c as Block[]));
+import { reply, type Scripted, type Sent, toolResults } from "./fake-model";
 
 function think(sent: Sent): Scripted {
-  const human = sent.messages.filter((m) => m.role === "user").flatMap((m) => blocks(m.content)).filter((b) => b.type === "text").at(-1)?.text ?? "";
-  const last = sent.messages.filter((m) => m.role !== "system").at(-1)!;
-  const result = last.role === "user" ? blocks(last.content).find((b) => b.type === "tool_result") : undefined;
-  const used = result ? blocks(sent.messages.filter((m) => m.role === "assistant").at(-1)!.content).find((b) => b.type === "tool_use")?.name : undefined;
+  const human = (sent.messages.filter((m) => m.role === "user").at(-1)?.content ?? "").replace(/^\[Note from the app[^\]]*\]\s*/, "");
+  const results = sent.messages.at(-1)!.role === "tool" ? toolResults(sent) : [];
+  const used = results.length ? sent.messages.filter((m) => m.role === "assistant").at(-1)!.tool_calls![0]!.function.name : undefined;
   if (/^\[Check by the app/.test(human)) return { blocks: [{ text: "Let me look that up for you first." }] };
   if (/^\[I pressed the button/.test(human)) return { blocks: [{ text: "Done!" }] };
   if (used === "search_products") {
-    const found = JSON.parse(String(result!.content)) as { products: { slug: string }[] };
+    const found = JSON.parse(results[0]!.content) as { products: { slug: string }[] };
     return { blocks: [{ tool: "show_products", input: { slugs: found.products.slice(0, 2).map((p) => p.slug) } }] };
   }
   if (used === "show_products") return { blocks: [{ text: "These two fit well. **Tip:** measure first.\n\n- Soft\n- Washable\n\nSee [all products](/catalog) too." }] };
   if (used === "order_form") return { blocks: [{ text: "Please fill in this form." }] };
   if (used === "my_shop") return { blocks: [{ tool: "plan", input: { steps: [{ text: "Write your first product", state: "doing" }, { text: "Add a photo", state: "waiting" }, { text: "Open the shop", state: "todo" }] } }, { tool: "create_draft_product", input: { title: "Rope tug toy", description: "Strong cotton rope for dogs who love to pull.", price: "12.90", currency: "EUR" } }] };
   if (used === "plan") {
-    const id = /"id":"([0-9a-f-]{36})"/.exec(JSON.stringify(last.content).replaceAll("\\", ""))?.[1];
+    const id = /"id":"([0-9a-f-]{36})"/.exec(results.map((r) => r.content).join(" "))?.[1];
     return { blocks: [{ tool: "publish_products", input: { ids: [id], publish: true } }] };
   }
   if (used === "publish_products") return { blocks: [{ text: "Your first product is written. Check it and press the button to put it on your shelves." }] };
@@ -32,7 +28,7 @@ function think(sent: Sent): Scripted {
   return { blocks: [{ text: "Hello! What can I do for you?" }] };
 }
 
-export async function startClaudeStandIn(port = 0): Promise<string> {
+export async function startModelStandIn(port = 0): Promise<string> {
   const server = createServer((req, res) => {
     let raw = "";
     req.on("data", (d) => (raw += d));

@@ -2,11 +2,12 @@ import Link from "@/components/SmartLink";
 import { ActionForm, SubmitButton } from "@/features/admin/ActionForm";
 import { Badge, Card, EmptyState, Field, fmtDate, inputCls, Notice, PageHeader, Stat, Table } from "@/features/admin/ui";
 import { agentNumbers, openGaps, recentChats } from "@/lib/agent/admin";
-import { agentKeyReady, fmtUsd, MODELS } from "@/lib/agent/config";
+import { fmtUsd, MODEL } from "@/lib/agent/config";
+import { modelReady } from "@/lib/agent/model";
 import { loadAgentSettings } from "@/lib/agent/store";
 import { requirePage } from "@/lib/admin/guard";
 import { getSql } from "@/lib/db/client";
-import { assistantSettingsAction, dismissGapAction, teachAction, unteachAction } from "./actions";
+import { assistantSettingsAction, dismissGapAction, teachAction, testModelAction, unteachAction } from "./actions";
 
 export const metadata = { title: "AI assistant" };
 
@@ -17,14 +18,13 @@ export default async function AssistantPage() {
   const header = <PageHeader title="AI assistant" description="Goldie answers shoppers and shop renters day and night, and does things for them: finds products, fills the cart, looks up orders, writes product texts." />;
   if (!ready?.ok) return <>{header}<Notice tone="warn" title="The database needs an update first">Run docs/live-database-update.sql in the Supabase SQL editor, then come back.</Notice></>;
   const [s, n, gaps, chats] = await Promise.all([loadAgentSettings(db), agentNumbers(db), openGaps(db), recentChats(db)]);
-  const key = agentKeyReady();
   return (
     <>
       {header}
-      {!key && (
+      {!modelReady() && (
         <div className="mb-5">
-          <Notice tone="warn" title="Goldie has no key yet, so nobody sees it">
-            Create an API key at platform.claude.com, set a monthly spending limit there, and add the key in Vercel as ANTHROPIC_API_KEY (Settings → Environment Variables). Then publish the site again.
+          <Notice tone="warn" title="Goldie has no model on this computer, so nobody sees it">
+            The live website on Vercel needs no key. To try Goldie on this computer, put a free test key from build.nvidia.com in .env.local as NVIDIA_API_KEY.
           </Notice>
         </div>
       )}
@@ -40,14 +40,15 @@ export default async function AssistantPage() {
           <ActionForm action={assistantSettingsAction} className="space-y-4">
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="shoppers" defaultChecked={s.shoppers} className="mt-0.5 h-4 w-4" /><span><b>For shoppers</b><span className="block text-ink-soft">On the website and in the 3D store.</span></span></label>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="renters" defaultChecked={s.renters} className="mt-0.5 h-4 w-4" /><span><b>For shop renters</b><span className="block text-ink-soft">In their shop dashboard.</span></span></label>
-            <Field label="Brain" hint="A change counts for new chats.">
-              <select name="model" defaultValue={s.model} className={inputCls}>{Object.entries(MODELS).map(([id, m]) => <option key={id} value={id}>{m.name}: {m.note.toLowerCase()}</option>)}</select>
-            </Field>
             <Field label="Spend at most per day (US dollars)" hint="When it is reached, Goldie says so and points to your contact page until the next day (UTC).">
               <input name="dailyLimitUsd" type="number" min={1} max={500} step={1} defaultValue={s.dailyLimitUsd} required className={inputCls} />
             </Field>
             <SubmitButton>Save</SubmitButton>
           </ActionForm>
+          <div className="mt-5 border-t border-line pt-4">
+            <p className="text-sm text-ink-soft">Goldie thinks with {MODEL.name}, an open AI model, through your Vercel account. No key is needed.</p>
+            <ActionForm action={testModelAction} submitLabel="Test Goldie now" variant="ghost" className="mt-3" />
+          </div>
         </Card>
 
         <Card title={`Questions it couldn't answer${gaps.length ? ` (${gaps.length})` : ""}`}>

@@ -1,10 +1,10 @@
 /** One message (or pressed button) in, one answer out: finds or starts the chat, runs the brain, keeps what was said. */
-import type Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "../db/client";
 import { logError } from "../log";
-import { type AgentSettings, costMicros, MAX_TURNS } from "./config";
+import { type AgentSettings, costMicros, MAX_TURNS, MODEL } from "./config";
 import { type Outcome, runTurn } from "./brain";
 import type { AgentEvent, AgentRequest } from "./events";
+import type { ModelLine } from "./model";
 import { appNote, systemPrompt } from "./prompt";
 import { closeAction, countAnswer, decideAction, finishTurn, listMemories, loadMessages, openConversation, proposeAction, recordSpend, spentToday, startConversation } from "./store";
 import { type AgentTool, resultText, toolDefinitions, type ToolContext, ToolProblem } from "./tool";
@@ -26,7 +26,7 @@ const SORRY: Record<Exclude<Outcome, "answered" | "left">, string> = {
 
 export interface AnswerInput {
   db: Db;
-  client: Anthropic;
+  line: ModelLine;
   settings: AgentSettings;
   body: AgentRequest;
   user: ToolContext["user"];
@@ -58,7 +58,7 @@ export async function answer(o: AnswerInput): Promise<void> {
 
   let conversation = known;
   if (!conversation) {
-    const fresh = await startConversation(db, { ...who, model: o.settings.model, system: systemPrompt(body.audience, o.settings.lessons), tools: toolDefinitions(tools) });
+    const fresh = await startConversation(db, { ...who, model: MODEL.id, system: systemPrompt(body.audience, o.settings.lessons), tools: toolDefinitions(tools) });
     conversation = fresh.conversation;
     emit({ t: "start", conversation: { id: conversation.id, secret: fresh.secret } });
   }
@@ -75,13 +75,13 @@ export async function answer(o: AnswerInput): Promise<void> {
     let spent = 0;
     const limit = o.settings.dailyLimitUsd * 1_000_000;
     const result = await runTurn({
-      client: o.client, model: chat.model, system: chat.system_text, definitions: chat.tools, tools, ctx,
+      line: o.line, system: chat.system_text, definitions: chat.tools, tools, ctx,
       history: chat.turns ? await loadMessages(db, chat.id) : [],
       // Notes from earlier chats go in as the person's own words, never as instructions.
       added: [{ role: "user", content: notes.length ? [{ type: "text", text: `[Kept from my earlier chats: ${notes.map((n) => n.fact).join(" · ")}]` }, { type: "text", text }] : text }, { role: "system", content: note }],
       deadline: started + THINK_MS, hardStop: started + HARD_MS, signal: o.signal,
       async spend(use) {
-        spent = await recordSpend(db, chat.id, costMicros(chat.model, use));
+        spent = await recordSpend(db, chat.id, costMicros(use));
         return spent < limit;
       },
       mayContinue: async () => (spent || (await spentToday(db))) < limit,

@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { createAdminUser, login } from "../../src/lib/admin/auth";
+import { createSql } from "../../src/lib/db/client";
+import { E2E_DB_PORT } from "../../playwright.config";
 
-/** Goldie in a real browser. The answers come from a stand-in (tests/helpers/claude-server.ts); everything else is real. */
+/** Goldie in a real browser. The answers come from a stand-in (tests/helpers/model-server.ts); everything else is real. */
 test("ask for a product → Goldie searches, shows cards, and one goes into the cart; the chat survives another page", async ({ page }) => {
   await page.goto("/contact");
   await page.getByRole("button", { name: "Ask Goldie" }).click();
@@ -58,4 +61,22 @@ test("the door refuses nonsense and other sites", async ({ request }) => {
   expect((await request.post("/api/agent", { data: { ...ok, message: "x".repeat(2001) } })).status()).toBe(400);
   expect((await request.post("/api/agent", { data: { ...ok, message: "hi", audience: "renter" } })).status()).toBe(401);
   expect((await request.post("/api/agent", { data: { ...ok, message: "hi" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
+});
+
+test("the owner tests Goldie with one button, and the switches stay as they were", async ({ page, baseURL }) => {
+  const sql = createSql(`postgres://postgres:postgres@127.0.0.1:${E2E_DB_PORT}/postgres`, 1);
+  const [email, password] = ["e2e-goldie@megamarket.test", "e2e-admin-password-42"];
+  try {
+    if (!(await sql`select 1 from public.admin_users where email = ${email}`).length) await createAdminUser(sql, { email, fullName: "Goldie", password, role: "SUPER_ADMIN" });
+    const r = await login(sql, email, password); // directly: the form allows only a few sign-ins per 15 minutes
+    if (!r.ok) throw new Error("test sign-in failed");
+    await page.context().addCookies([{ name: "__Host-mm_admin", value: r.token, url: baseURL!.replace("http:", "https:"), secure: true, httpOnly: true }]);
+  } finally {
+    await sql.end();
+  }
+  await page.goto("/admin/assistant");
+  await expect(page.getByText("No key is needed.")).toBeVisible();
+  await page.getByRole("button", { name: "Test Goldie now" }).click();
+  await expect(page.getByText(/^Goldie answered in \d+\.\d seconds: “Hello! What can I do for you\?”$/)).toBeVisible();
+  await expect(page.getByLabel("For shoppers")).toBeChecked();
 });
