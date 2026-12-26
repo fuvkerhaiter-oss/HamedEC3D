@@ -152,6 +152,8 @@ Paiement : traité par Stripe ; nous ne recevons jamais vos données de carte. B
 
 Messages au service client : nom, email, contenu. Base légale : intérêt légitime à vous répondre. Conservation : 3 ans.
 
+Assistant IA « Goldie » (uniquement si vous l'utilisez) : vos messages, la page consultée, le contenu de votre panier et, si vous êtes connecté et le demandez, vos commandes, vos points ou votre boutique louée ; jamais votre adresse, votre nom de livraison ni vos moyens de paiement. Les réponses sont rédigées par une intelligence artificielle (Claude, de la société Anthropic), non par une personne, et peuvent contenir des erreurs ; aucune décision produisant des effets juridiques n'est prise, et une action visible par d'autres n'a lieu qu'après un clic de votre part. Base légale : mesures prises à votre demande et intérêt légitime à répondre rapidement aux visiteurs. Conservation : 30 jours après le dernier message ; notes facultatives pour les clients connectés : 1 an, ou jusqu'à ce que vous demandiez à l'assistant de les effacer. N'y écrivez pas de données de santé, de mots de passe ni de numéros de carte. Notre équipe peut lire les échanges pour améliorer les réponses.
+
 « Prévenez-moi à l'ouverture des commandes » : email, date et texte du consentement. Base légale : consentement, retirable à tout moment par le lien de désabonnement. Un seul email est envoyé.
 
 Boutiques partenaires (location d'espaces) : identité et coordonnées du professionnel, informations de facturation, vérification d'identité de la marque. Base légale : contrat et obligation légale (règlement européen sur les services numériques). Conservation : durée du contrat puis 5 ans.
@@ -166,7 +168,7 @@ Le site n'utilise que des cookies et stockages nécessaires (panier, session, pr
 
 # Destinataires et transferts
 
-Prestataires : Vercel Inc. (hébergement, États-Unis), Supabase Inc. (base de données, États-Unis), Stripe Payments Europe Ltd (paiement, Irlande), Resend (emails, États-Unis), jsDelivr (réseau public de fichiers : uniquement si une enseigne ou un nom du magasin 3D contient des lettres absentes de notre police, votre navigateur les y télécharge, ce qui lui communique votre adresse IP), transporteurs et fournisseurs pour la livraison. Les transferts hors de l'Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne et, le cas échéant, le Data Privacy Framework.
+Prestataires : Vercel Inc. (hébergement, États-Unis), Supabase Inc. (base de données, États-Unis), Stripe Payments Europe Ltd (paiement, Irlande), Resend (emails, États-Unis), Anthropic (assistant IA, États-Unis ; conserve les échanges jusqu'à [30 jours] pour des contrôles de sécurité), jsDelivr (réseau public de fichiers : uniquement si une enseigne ou un nom du magasin 3D contient des lettres absentes de notre police, votre navigateur les y télécharge, ce qui lui communique votre adresse IP), transporteurs et fournisseurs pour la livraison. Les transferts hors de l'Union européenne sont encadrés par les clauses contractuelles types de la Commission européenne et, le cas échéant, le Data Privacy Framework.
 
 # Vos droits
 

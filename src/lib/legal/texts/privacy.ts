@@ -58,6 +58,13 @@ Legal basis: performance of the club rules you accepted (art. 6(1)(b)). Your lev
 Champions' stage, only if you ask for it: we show the name you choose for it, your character, your level and your points to everyone who visits the store and the website. Legal basis: your consent (art. 6(1)(a)). You can step off at any time in the fitting room of the 3D store; your name is then deleted. Use a nickname, not your full name.
 You can leave the club at any time on the Rewards page. Your points and their history are then deleted.
 
+Chatting with our AI assistant ("Goldie"), only if you use it
+Data: what you write in the chat, the page you are on, what is in your cart, and, when you are signed in and ask about them, your orders, your club points or your rented shop. Your address, your name on orders and your payment details are not given to the assistant.
+Why: to answer you and to do what you ask for, for example find a product or look up an order. The answers are written by an artificial intelligence (Claude, made by Anthropic), not by a person, and can contain mistakes. It takes no decision with legal or similar effect on you; changes that others can see happen only after you press a button. You can always write to our team instead.
+Legal basis: steps you ask for before or during a contract (art. 6(1)(b)) and our legitimate interest in answering visitors quickly (art. 6(1)(f)).
+When you are signed in, the assistant can keep short notes for your next chats, such as your dog's breed. Ask it what it kept, or to delete it, at any time. Please don't write health data, passwords or card numbers in the chat.
+Our team can read chats to improve the answers.
+
 Product reviews
 Data: the name or nickname you choose, your rating and your text, linked to your order.
 Why: to publish genuine reviews from real customers. We check reviews before publishing them, and we publish negative reviews as well as positive ones.
@@ -102,6 +109,7 @@ Service providers acting on our instructions (processors):
 • Database, file storage and real-time connections: [Supabase Inc.], USA (data stored in [REGION]).
 • Payments and fraud screening: [Stripe Payments Europe Ltd.], Ireland, and its affiliates. For some uses, such as fraud prevention and meeting its own legal duties, Stripe acts as an independent controller under its own privacy policy (stripe.com/privacy).
 • Transactional email: [Resend], USA.
+• AI assistant: [Anthropic], USA. It processes the chat to write the answer and keeps it for up to [30 days] for safety checks. [Check Anthropic's current data processing terms.]
 • Letter shapes in the 3D store: jsDelivr (a public file network). Only when a sign or a name uses letters our own font does not have, for example Greek or Arabic, your browser fetches them there, which shows jsDelivr your IP address.
 
 Order fulfilment partners:
@@ -125,6 +133,7 @@ We keep data only as long as we need it, then delete or anonymise it.
 • Orders, invoices and payment records: [10] years from the end of the year of the order, as required by French accounting law (art. L.123-22 of the Commercial Code).
 • Customer-service messages: [2] years after the matter is closed, or longer if needed for an open warranty or legal claim.
 • Rewards club: until you leave the club or delete your account. Your name on the champions' stage: until you step off. Giveaway entries: 6 months after the draw; the winners' names stay with our accounting records.
+• Chats with the AI assistant: 30 days after the last message. Its notes for signed-in customers: 1 year, or until you delete them or your account.
 • Reviews and supporter-wall entries: until you ask us to remove them or we stop showing them.
 • Marketing consent and the list of people who unsubscribed: until you withdraw consent, then only your email on a "do not contact" list so we respect your choice.
 • Server and security logs: [30] days, unless needed to investigate an attack.

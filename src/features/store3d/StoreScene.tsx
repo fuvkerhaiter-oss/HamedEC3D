@@ -38,6 +38,8 @@ export interface StoreCatalog {
   champions?: Champion[];
   /** Saving mode (lib/usage): smaller shelf photos. */
   saver?: boolean;
+  /** Goldie, the AI assistant, is switched on. */
+  assistant?: boolean;
 }
 
 const center = (b: Box) => b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];
