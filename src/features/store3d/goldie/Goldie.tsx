@@ -45,7 +45,7 @@ function readScreen(touch: boolean): Screen {
   const [w, h] = [window.innerWidth, window.innerHeight];
   const pinned = !!useRoute.getState().dest;
   const map = Math.round(touch ? Math.max(92, Math.min(140, w * 0.3, h * 0.26)) : Math.max(132, Math.min(220, w * 0.2, h * 0.235))) + 28;
-  Object.assign(screen, { w, h, top: touch ? 60 : 56, bottom: touch ? 16 : 84, map: touch ? [0, 0, pinned ? 226 : map, map + (pinned ? 104 : 42)] : [w - map - 24, 0, w, map + (pinned ? 110 : 44)] });
+  Object.assign(screen, { w, h, top: touch ? 60 : 56, bottom: touch ? 16 : 84, map: touch ? [0, 0, pinned ? 280 : map, map + (pinned ? 104 : 42)] : [w - map - 24, 0, w, map + (pinned ? 110 : 44)] });
   return screen;
 }
 
