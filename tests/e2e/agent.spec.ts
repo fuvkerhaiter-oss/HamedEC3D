@@ -77,6 +77,6 @@ test("the owner tests Goldie with one button, and the switches stay as they were
   await page.goto("/admin/assistant");
   await expect(page.getByText("No key is needed.")).toBeVisible();
   await page.getByRole("button", { name: "Test Goldie now" }).click();
-  await expect(page.getByText(/^Goldie answered in \d+\.\d seconds: “Hello! What can I do for you\?”$/)).toBeVisible();
+  await expect(page.getByText(/^Goldie answered in \d+\.\d seconds \(NVIDIA Nemotron 3\.5 Super\): “Hello! What can I do for you\?”$/)).toBeVisible();
   await expect(page.getByLabel("For shoppers")).toBeChecked();
 });
