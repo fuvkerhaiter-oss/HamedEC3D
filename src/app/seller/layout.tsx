@@ -6,6 +6,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/SmartLink";
 import brandLogo from "@/assets/hero/wego-shiiip-logo.webp";
+import { AgentLauncher } from "@/features/agent/AgentLauncher";
+import { getAgentAvailability } from "@/lib/agent/public";
 import { AccountAuthEntry } from "@/features/auth/AccountAuthEntry";
 import { SellerNav } from "@/features/seller/SellerNav";
 import { shopLabel } from "@/lib/rentals/service";
@@ -77,6 +79,7 @@ export default async function SellerLayout({ children }: { children: React.React
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
+      {(await getAgentAvailability()).renters && <AgentLauncher audience="renter" />}
     </div>
   );
 }

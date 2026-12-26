@@ -39,6 +39,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/commission", label: "Commission", hint: "Your share of the sales in rented shops", icon: "chart", permission: "analytics.view", group: "Money & delivery" },
   { href: "/admin/dropshipping", label: "Dropshipping", hint: "Automatic supplier orders, kill switch, orders that need you", icon: "truck", permission: "suppliers.view", group: "Every day" },
 
+  { href: "/admin/assistant", label: "AI assistant", hint: "Switch Goldie on, set its spending limit and teach it answers", icon: "help", permission: "settings.manage", group: "Setup" },
   { href: "/admin/launch", label: "Launch readiness", hint: "What is left before the shop can sell", icon: "settings", permission: "admins.manage", group: "Setup" },
   { href: "/admin/content", label: "Website text", hint: "Homepage banner and pages like Terms", icon: "text", permission: "content.manage", group: "Setup" },
   { href: "/admin/settings", label: "Shop settings", hint: "Shop name, taxes, invoice details", icon: "settings", permission: "settings.manage", group: "Setup" },
@@ -144,6 +145,10 @@ export const PAGE_GUIDES: Record<string, PageGuide> = {
   "/admin/settings": {
     what: "Basic information about your business: shop name, contact email, company details for invoices, and tax rates.",
     steps: ["Fill in your company details once — they are printed on invoices.", "Add the tax (VAT) rate for each country you sell to. Ask your accountant if unsure.", "Change your own password at the bottom."],
+  },
+  "/admin/assistant": {
+    what: "Goldie is an AI assistant (Claude, made by Anthropic) that helps shoppers and shop renters. It only uses your own shop's information, and anything others can see waits for the person to press a button.",
+    steps: ["Switch it on for shoppers, for shop renters, or both.", "Set how much it may spend a day. Every answer costs a few cents.", "Look at the questions it couldn't answer and teach it the answer.", "Read some chats now and then to see what people ask for."],
   },
   "/admin/usage": {
     what: "Supabase (database and files) and Vercel (the website itself) each include a fixed amount per month. This page shows how much of it you use, before they ask you to upgrade.",

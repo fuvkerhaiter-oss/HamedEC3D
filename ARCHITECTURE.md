@@ -78,6 +78,15 @@ Rules that keep Supabase and Vercel usage low. Breaking one usually costs more t
 profiles, user_roles · categories, products, product_variants, variant_prices (EUR+USD), product_images, product_3d_assets, inventory, tax_rates · carts, cart_items · addresses · orders, order_items (snapshots), order_status_events (audit) · payments, payment_events (UNIQUE provider_event_id) · suppliers, supplier_credentials (service-role only), supplier_products, supplier_orders (UNIQUE idempotency_key), shipments · discounts, discount_redemptions · store_layout · admin_audit_logs.
 RLS: customers read/write only their own rows; admin via `user_roles`; credentials never readable from any client. DB triggers enforce order transitions, immutable order amounts/items, append-only audit. Stock via `reserve_inventory`/`commit_inventory` (server only).
 
+## AI assistant (Goldie)
+Claude through the official SDK, hosted by us (`src/lib/agent/`), for shoppers (site + 3D store) and shop renters (`/seller`). Off without `ANTHROPIC_API_KEY` and until switched on in Admin → AI assistant.
+- **Flow**: `/api/agent` (rate limits, session) → `answer.ts` (chat, daily limit, pressed buttons) → `brain.ts` (loop: think → tools → results → answer, ≤ 12 rounds) → one JSON event per line → `features/agent`.
+- **Parts**: planner (`plan` tool, checklist on screen) · research (`search_help`, `search_products`…) · execution (tools) · security (below) · memory (`agent_memories`, signed-in people only) · reviewer (`review.ts`: amounts and links in an answer must come from something looked up, else it is taken back once).
+- **Security**: who is asking comes from the session, never from the model; tools can't name a user or shop. Tools with `confirm` only prepare a change (`agent_actions`); it runs once, after the person presses the button. Texts from brands and customers are data; the system channel only holds our own words. No web browsing, no code, no payments.
+- **Add a tool**: `defineTool` in `agent/tools/*`, add it to the list. Give it `confirm` when others can see the result or it is hard to undo. A chat keeps the instructions and tools it started with (stored), because the API checks that its past was not edited: never change stored messages, only add.
+- **Logo**: `docs/brand/goldie/` (SVG), editable in Figma: https://www.figma.com/design/Diz0NHmAAtmOmVOmQxXnxU
+- **Tests**: `tests/helpers/fake-claude.ts` plays Anthropic's server (unit, integration, e2e; no key, no cost). `npm run agent:exam` tests the real model (costs under a dollar).
+
 ## Suppliers
 `SupplierAdapter` declares `capabilities`; unsupported ops → manual fallback. `submitToSupplier` reserves an idempotency key before calling the supplier, retries only retryable errors, and sends timeouts to manual reconciliation (never blind resubmits). Real adapters only with real API docs + credentials.
 

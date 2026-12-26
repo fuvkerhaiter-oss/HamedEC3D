@@ -28,14 +28,21 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
-**Commission on sales in rented shops, and renters' withdrawals** (branch `feat/commission`, not live yet):
+**Commission on sales in rented shops, and renters' withdrawals** (released 2026-12-26; earns nothing until the rates are set and checkout in rented shops is switched on):
 - Admin → Commission: rates with a live example, waiting time, smallest withdrawal, instant withdrawals, "every sale through the checkout", earnings by shop and period, CSV for the accountant. An increase starts 15 days later and renters get an email (EU Regulation 2019/1150).
 - Renter: Balance page (ready, waiting, on its way, withdrawn), withdrawal to bank account or debit card, statement (CSV); rates shown before turning checkout on and on every order.
 - The set-up of renters' Stripe accounts changed (Express dashboard, manual payouts): the platform pays Stripe's fees and covers negative balances. No renter account existed before, so nothing has to be moved.
 - Texts that promised "we take nothing from your sales" are gone.
 - Sales through a renter's own link or store can't carry a commission; the option "every sale must go through the checkout" closes those links.
-- **Before it goes online**: run migration `20261227000002_tenant_commission.sql` (in `docs/live-database-update.sql`).
+- Migration `20261227000002_tenant_commission.sql` was run on the live database "Mega" on 2026-12-26, before the deploy.
 - Not tested with the real Stripe Connect yet, only with the simulator and faked answers. Accountant: commission needs invoices and usually VAT.
+
+**AI assistant "Goldie"** (code on `main` since 2026-12-26, but nobody sees it until the steps below are done; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, unanswered questions to teach, chats). Checks on 2026-12-26: typecheck, lint, production build, unit 383, integration 158, e2e 45 passed / 2 skipped. To switch it on, in this order:
+1. Done 2026-12-26: website deployed (24c7ee3) and migration `20261228000001_ai_agent.sql` run on the live database "Mega".
+2. ★ Owner: API key from platform.claude.com (with a monthly limit there) into Vercel as `ANTHROPIC_API_KEY`.
+3. `npm run agent:exam` with that key: the real model has NOT been tested yet, only our side against a stand-in.
+4. Load the privacy texts again in Admin → Pages (new paragraph about the assistant, EN and FR), have them reviewed.
+5. Switch it on in Admin → AI assistant.
 
 **Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):
 - **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.

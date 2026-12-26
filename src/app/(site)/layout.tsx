@@ -4,6 +4,8 @@ import Link from "@/components/SmartLink";
 import brandLogo from "@/assets/hero/wego-shiiip-logo.webp";
 import { CartButton } from "@/components/CartButton";
 import { MarketSwitch } from "@/components/MarketSwitch";
+import { AgentLauncher } from "@/features/agent/AgentLauncher";
+import { getAgentAvailability } from "@/lib/agent/public";
 import { AccountNavButton } from "@/features/auth/AccountNavButton";
 import { getStorefrontSettings, listPublishedPages } from "@/lib/storefront/settings";
 import { getCatalog } from "@/lib/catalog/source";
@@ -32,7 +34,7 @@ const NAV = [
 ];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [{ home, business }, pages, catalog] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null)]);
+  const [{ home, business }, pages, catalog, assistant] = await Promise.all([getStorefrontSettings(), listPublishedPages(), getCatalog().catch(() => null), getAgentAvailability()]);
   // Crawlable links to every department that has products (the 3D store and filters are not crawlable paths).
   const departments = catalog ? catalog.categories.filter((c) => catalog.products.some((p) => p.categoryId === c.id)) : [];
   const footerShop = [...NAV.filter((n) => n.href !== "/contact"), ...departments.map((c) => ({ href: `/category/${c.slug}`, label: c.name })), ...(GUIDES.length ? [{ href: "/guides", label: "Guides" }] : [])];
@@ -97,6 +99,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </div>
         </div>
       </footer>
+      {assistant.shoppers && <AgentLauncher audience="shopper" />}
     </div>
   );
 }

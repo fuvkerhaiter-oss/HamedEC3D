@@ -1,0 +1,282 @@
+/** The assistant end to end on a real Postgres, against a stand-in for Anthropic's server (tests/helpers/fake-claude.ts). */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import { answer } from "../../src/lib/agent/answer";
+import { agentSettings } from "../../src/lib/agent/config";
+import type { AgentEvent, AgentRequest } from "../../src/lib/agent/events";
+import { listMemories, purgeOldChats } from "../../src/lib/agent/store";
+import { deleteCustomerData } from "../../src/lib/account/delete";
+import type { ToolContext } from "../../src/lib/agent/tool";
+import { createProduct, ensureTenant, getOwnProduct } from "../../src/lib/tenants/service";
+import { fakeClaude, type Scripted, type Sent } from "../helpers/fake-claude";
+import { setupCommerce, startTestDb, type TestDb } from "./helpers";
+
+let t: TestDb;
+const oldUrl = process.env.DATABASE_URL;
+const ALICE = { id: randomUUID(), email: "alice@test.local" };
+let shopA: NonNullable<ToolContext["shop"]>;
+let shopB: NonNullable<ToolContext["shop"]>;
+
+before(async () => {
+  t = await startTestDb("agent");
+  process.env.DATABASE_URL = t.db.url; // the catalogue reads through the shared connection
+  await setupCommerce(t.sql);
+  const renter = async (email: string, shop: string, ref: string) => {
+    const user = randomUUID();
+    await t.sql`insert into public.shop_leases (reference, shop_id, plan, months, currency, amount, regular_amount, status, user_id, brand_name, contact_name, email, category, description, country, starts_at, ends_at, hold_expires_at, terms_accepted_at)
+      values (${ref}, ${shop}, 'monthly', 1, 'EUR', 2000, 2000, 'active', ${user}, 'Doggo', 'Test person', ${email}, 'Pets', 'A test booking for the assistant.', 'FR', now() - interval '1 day', now() + interval '20 days', now(), now())`;
+    return (await ensureTenant(t.sql, user, email))!;
+  };
+  shopA = await renter("a@test.local", "shop-2", "RS-AGENTA");
+  shopB = await renter("b@test.local", "shop-3", "RS-AGENTB");
+});
+after(async () => {
+  await (globalThis as { __megamarketDb?: { end(o: object): Promise<void> } }).__megamarketDb?.end({ timeout: 5 });
+  process.env.DATABASE_URL = oldUrl;
+  await t.close();
+});
+
+type Who = { user?: ToolContext["user"]; shop?: ToolContext["shop"]; settings?: object };
+async function say(script: (Scripted | ((s: Sent) => Scripted))[], body: Partial<AgentRequest>, who: Who = {}) {
+  const claude = fakeClaude(script);
+  const events: AgentEvent[] = [];
+  await answer({
+    db: t.sql, client: claude.client, settings: agentSettings({ shoppers: true, renters: true, ...who.settings }), siteUrl: "http://localhost", visitor: "test",
+    user: who.user ?? null, shop: who.shop ?? null, emit: (e) => events.push(e),
+    body: { audience: who.shop ? "renter" : "shopper", page: "/catalog", market: "EU", cart: [], ...body },
+  });
+  if (claude.failures.length) throw claude.failures[0];
+  let text = "";
+  for (const e of events) if (e.t === "text") text += e.text; else if (e.t === "rewind") text = text.slice(0, -e.chars);
+  const start = events.find((e) => e.t === "start");
+  return { events, text, sent: claude.sent, left: claude.left(), chat: start?.t === "start" ? start.conversation : undefined, cards: events.flatMap((e) => (e.t === "card" ? [e.card] : [])), error: events.find((e) => e.t === "error") };
+}
+const lastResult = (s: Sent) => {
+  const m = [...s.messages].reverse().find((x) => x.role === "user" && Array.isArray(x.content) && (x.content as { type: string }[])[0]?.type === "tool_result")!;
+  return (m.content as { content: string; is_error?: boolean }[])[0]!;
+};
+type Row = Record<string, unknown>;
+
+test("a shopper asks, the assistant searches the real catalogue, shows cards, and the chat goes on word for word", async () => {
+  let found: { products: { slug: string; price: string }[] } = { products: [] };
+  const one = await say([
+    { blocks: [{ tool: "search_products", input: {} }] },
+    (s) => {
+      found = JSON.parse(lastResult(s).content);
+      return { blocks: [{ tool: "show_products", input: { slugs: [found.products[0]!.slug] } }] };
+    },
+    () => ({ blocks: [{ text: `This one costs ${found.products[0]!.price.replace("from ", "")}. Shall I add it?` }] }),
+  ], { message: "What do you have for my dog?" });
+  assert.ok(found.products.length > 0);
+  assert.equal(one.error, undefined);
+  assert.match(one.text, /^This one costs €/);
+  assert.equal(one.cards[0]!.kind, "products");
+  assert.deepEqual(one.events.filter((e) => e.t === "doing").map((e) => e.t === "doing" && e.label), ["Looking through our products", "Choosing for you"]);
+  assert.ok(one.chat);
+
+  const two = await say([{ blocks: [{ text: "You're welcome!" }] }], { message: "Thanks", conversation: one.chat });
+  assert.equal(two.chat, undefined, "the same chat");
+  const [first, second] = [one.sent.at(-1)!, two.sent[0]!];
+  assert.deepEqual(second.messages.slice(0, first.messages.length), first.messages, "history is only added to");
+  assert.deepEqual([second.system, second.tools, second.model], [first.system, first.tools, first.model]);
+  assert.deepEqual(second.messages.map((m) => m.role), ["user", "system", "assistant", "user", "assistant", "user", "assistant", "user", "system"]);
+  assert.equal(second.model, "claude-opus-5-6");
+  const [row] = await t.sql<Row[]>`select turns, busy_until, cost_micros::int as cost, user_id from public.agent_conversations where id = ${one.chat.id}`;
+  assert.deepEqual([row!.turns, row!.busy_until, row!.user_id], [2, null, null]);
+  assert.equal(row!.cost, 4 * 1800); // 100 in, 2,000 from cache, 50 out: $0.0018 each
+  assert.doesNotMatch(JSON.stringify(await t.sql`select * from public.agent_conversations`), new RegExp(one.chat.secret), "the secret itself is never stored");
+});
+
+test("the reviewer takes back an invented price, once", async () => {
+  const r = await say([{ blocks: [{ text: "It costs only €3.33 today." }] }, (s) => {
+    assert.match(String(s.messages.at(-1)!.content), /€3\.33 is in nothing you looked up/);
+    return { blocks: [{ text: "Let me check that for you first." }] };
+  }], { message: "How much is it?" });
+  assert.equal(r.text, "Let me check that for you first.");
+  assert.equal(r.left, 0);
+});
+
+test("wrong tool input, unknown tools and a lost connection don't break a chat", async () => {
+  const r = await say([
+    { blocks: [{ tool: "product_details", input: { slug: "../../etc" } }, { tool: "delete_everything", input: {} }] },
+    (s) => {
+      const results = s.messages.at(-1)!.content as { is_error: boolean; content: string }[];
+      assert.deepEqual(results.map((x) => x.is_error), [true, true]);
+      assert.match(results[0]!.content, /Invalid input: slug/);
+      return { blocks: [{ text: "Hello, this will be cut off" }], drop: true };
+    },
+    { blocks: [{ text: "Here I am." }] },
+  ], { message: "hi" });
+  assert.equal(r.text, "Here I am.");
+  assert.equal(r.error, undefined);
+  const [cost] = await t.sql<{ n: number }[]>`select cost_micros::int as n from public.agent_conversations where id = ${r.chat!.id}`;
+  assert.equal(cost!.n, 2 * 1800 + 820, "the reply that broke off is paid for too");
+});
+
+test("a call that was cut off never runs, and nothing broken stays in the chat", async () => {
+  const before = await t.sql`select count(*)::int as n from public.tenant_products`;
+  const r = await say([{ blocks: [{ tool: "create_draft_product", input: { title: "Half", description: "", price: "5", currency: "EUR" } }], stop: "max_tokens" }], { message: "Create it" }, { shop: shopA, user: { id: shopA.tenant.user_id, email: "a@test.local" } });
+  assert.match(r.error!.t === "error" ? r.error!.message : "", /too much at once/);
+  assert.deepEqual(await t.sql`select count(*)::int as n from public.tenant_products`, before);
+  assert.equal((await t.sql`select 1 from public.agent_messages where conversation_id = ${r.chat!.id}`).length, 0);
+  const next = await say([{ blocks: [{ text: "Yes." }] }], { message: "Still there?", conversation: r.chat }, { shop: shopA, user: { id: shopA.tenant.user_id, email: "a@test.local" } });
+  assert.equal(next.text, "Yes.");
+});
+
+test("refusals end the chat politely, server trouble is explained, both without a crash", async () => {
+  const no = await say([{ blocks: [{ text: "I" }], stop: "refusal" }], { message: "something forbidden" });
+  assert.ok(no.error?.t === "error" && no.error.closed && /can't help with that/.test(no.error.message));
+  const again = await say([{ blocks: [{ text: "Hi!" }] }], { message: "hello", conversation: no.chat });
+  assert.ok(again.chat && again.chat.id !== no.chat!.id, "a closed chat is not reopened");
+  const busy = await say([{ status: 429 }], { message: "hello" });
+  assert.match(busy.error?.t === "error" ? busy.error.message : "", /try again in a minute/);
+});
+
+test("a chat belongs to whoever holds its secret; one answer at a time", async () => {
+  const r = await say([{ blocks: [{ text: "Hi Alice" }] }], { message: "hello" }, { user: ALICE });
+  for (const [conversation, who] of [[{ id: r.chat!.id, secret: "x".repeat(32) }, { user: ALICE }], [r.chat!, { user: { id: randomUUID(), email: "eve@test.local" } }], [r.chat!, {}]] as const) {
+    const other = await say([{ blocks: [{ text: "New chat" }] }], { message: "continue", conversation }, who);
+    assert.ok(other.chat && other.chat.id !== r.chat!.id);
+    assert.doesNotMatch(JSON.stringify(other.sent[0]!.messages), /Alice/);
+  }
+  await t.sql`update public.agent_conversations set busy_until = now() + interval '1 minute' where id = ${r.chat!.id}`;
+  const twice = await say([], { message: "again", conversation: r.chat }, { user: ALICE });
+  assert.match(twice.error?.t === "error" ? twice.error.message : "", /still answering/);
+});
+
+test("orders: only the signed-in person's own; private links go to the screen, not to the model", async () => {
+  const guest = await say([{ blocks: [{ tool: "my_orders", input: { order_number: 1 } }] }, (s) => {
+    assert.match(lastResult(s).content, /not signed in/);
+    return { blocks: [{ tool: "order_form", input: { purpose: "track" } }] };
+  }, { blocks: [{ text: "Fill in this form." }] }], { message: "Where is order 1?" });
+  assert.deepEqual(guest.cards, [{ kind: "order-lookup", target: "order" }]);
+
+  const [o] = await t.sql<{ id: string; order_number: number }[]>`
+    insert into public.orders (email, status, currency, tax_mode, subtotal, discount_total, shipping_total, tax_total, total, ship_country, shipping_address)
+    values (${ALICE.email}, 'pending_payment', 'EUR', 'inclusive', 1000, 0, 0, 0, 1000, 'FR', ${t.sql.json({ fullName: "Alice Secretname", line1: "1 Hidden Street", city: "Lyon", postalCode: "69001", country: "FR" })}) returning id, order_number`;
+  const mine = await say([{ blocks: [{ tool: "my_orders", input: { order_number: Number(o!.order_number) } }] }, { blocks: [{ text: "It waits for payment." }] }], { message: "my order" }, { user: ALICE });
+  const seen = JSON.stringify(mine.sent.at(-1)!.messages);
+  assert.match(seen, /Waiting for payment/);
+  assert.doesNotMatch(seen, /Hidden Street|Secretname|[?&]t=/);
+  assert.ok(mine.cards[0]!.kind === "links" && mine.cards[0]!.items[0]!.href.startsWith(`/order?id=${o!.id}&t=`));
+  const eve = await say([{ blocks: [{ tool: "my_orders", input: { order_number: Number(o!.order_number) } }] }, { blocks: [{ text: "Not found." }] }], { message: "order" }, { user: { id: randomUUID(), email: "eve@test.local" } });
+  assert.match(lastResult(eve.sent.at(-1)!).content, /isn't in their account/);
+});
+
+test("renter: a visible change waits for the button, happens once, and only in their own shop", async () => {
+  const who = { shop: shopA, user: { id: shopA.tenant.user_id, email: "a@test.local" } };
+  const p = await createProduct(t.sql, shopA.tenant.id, { title: "Rope toy", description: null, price: 1990, currency: "EUR", paymentUrl: null, publish: true });
+  const foreign = await createProduct(t.sql, shopB.tenant.id, { title: "Not yours", description: null, price: 500, currency: "EUR", paymentUrl: null, publish: true });
+
+  const ask = await say([{ blocks: [{ tool: "edit_product", input: { id: p.id, price: "24.90" } }, { tool: "edit_product", input: { id: foreign.id, price: "1.00" } }] }, (s) => {
+    const [a, b] = s.messages.at(-1)!.content as { content: string; is_error?: boolean }[];
+    assert.match(a!.content, /NOT DONE YET/);
+    assert.ok(b!.is_error && /isn't in this shop/.test(b!.content));
+    return { blocks: [{ text: "Please check the new price and press the button." }] };
+  }], { message: "Raise the rope toy to 24.90" }, who);
+  const card = ask.cards.find((c) => c.kind === "confirm")!;
+  assert.ok(card.kind === "confirm");
+  assert.deepEqual(card.lines, ["Price: €19.90 → €24.90"]);
+  assert.equal((await getOwnProduct(t.sql, shopA.tenant.id, p.id))!.price, 1990, "nothing happened yet");
+
+  const stranger = await say([], { decision: { id: card.id, approve: true }, conversation: { id: ask.chat!.id, secret: "wrong-secret-wrong-secret" } }, who);
+  assert.match(stranger.error?.t === "error" ? stranger.error.message : "", /nothing was changed/);
+  const yes = await say([(s) => {
+    assert.match(JSON.stringify(s.messages.at(-2)), /I pressed the button on: Change “Rope toy”[\s\S]*Done\./);
+    return { blocks: [{ text: "Done, it's €24.90 now." }] };
+  }], { decision: { id: card.id, approve: true }, conversation: ask.chat }, who);
+  assert.equal(yes.text, "Done, it's €24.90 now.");
+  assert.ok(yes.events.some((e) => e.t === "refresh"));
+  assert.equal((await getOwnProduct(t.sql, shopA.tenant.id, p.id))!.price, 2490);
+  await t.sql`update public.tenant_products set price = 100 where id = ${p.id}`;
+  const twice = await say([], { decision: { id: card.id, approve: true }, conversation: ask.chat }, who);
+  assert.match(twice.error?.t === "error" ? twice.error.message : "", /already decided/);
+  assert.equal((await getOwnProduct(t.sql, shopA.tenant.id, p.id))!.price, 100, "pressing twice changes nothing");
+  assert.equal((await getOwnProduct(t.sql, shopB.tenant.id, foreign.id))!.price, 500);
+});
+
+test("renter orders: supplier and profit noted, tracking sent only after the button, the shopper's address never shown to the model", async () => {
+  const who = { shop: shopA, user: { id: shopA.tenant.user_id, email: "a@test.local" } };
+  const p = await createProduct(t.sql, shopA.tenant.id, { title: "Dog bed", description: null, price: 3000, currency: "EUR", paymentUrl: null, publish: true });
+  const noted = await say([{ blocks: [{ tool: "set_supplier", input: { id: p.id, supplier_link: "https://www.aliexpress.com/item/1.html", cost: "10.00" } }] }, { blocks: [{ text: "You keep €20.00 per sale." }] }], { message: "I pay 10 euros for the bed" }, who);
+  assert.equal(noted.text, "You keep €20.00 per sale.");
+  assert.match(lastResult(noted.sent.at(-1)!).content, /"profit_per_sale":"€20\.00 \(67%\)/);
+  assert.deepEqual(noted.cards, [], "private notes need no button");
+  const bad = await say([{ blocks: [{ tool: "set_supplier", input: { id: p.id, supplier_link: "javascript:alert(1)" } }] }, { blocks: [{ text: "That link isn't valid." }] }], { message: "link" }, who);
+  assert.equal(lastResult(bad.sent.at(-1)!).is_error, true);
+
+  const off = await say([{ blocks: [{ tool: "shop_orders", input: { which: "todo" } }] }, { blocks: [{ text: "ok" }] }], { message: "orders?" }, who);
+  assert.match(lastResult(off.sent.at(-1)!).content, /isn't switched on/);
+  await t.sql`insert into public.store_settings (key, value) values ('tenants.checkout', 'true'::jsonb) on conflict (key) do update set value = 'true'::jsonb`;
+  const [o] = await t.sql<{ id: string; number: number }[]>`
+    insert into public.tenant_orders (tenant_id, status, currency, items_total, shipping_total, total, country, customer_email, customer_name, ship_to, provider, is_test, account_id, payment_id, paid_at, seller)
+    values (${shopA.tenant.id}, 'paid', 'EUR', 3000, 0, 3000, 'FR', 'zoe@test.local', 'Zoe Privatename', ${t.sql.json({ name: "Zoe Privatename", line1: "9 Quiet Lane", line2: null, city: "Nantes", postalCode: "44000", region: null, country: "FR" })},
+            'dev-simulator', true, 'sim_acct', 'sim_pay_agent', now(), ${t.sql.json({ brand: "Doggo", legalName: "Doggo SARL", address: "1 Test Street, Paris", country: "FR", registration: "123", vatId: null, email: "a@test.local", daysMin: 3, daysMax: 9, returnsPolicy: "Return it within 30 days please." })}) returning id, number`;
+  await t.sql`insert into public.tenant_order_items (order_id, product_id, title, quantity, unit_price, supplier_url, supplier_cost) values (${o!.id}, ${p.id}, 'Dog bed', 1, 3000, 'https://www.aliexpress.com/item/1.html', 1000)`;
+  const number = Number(o!.number);
+
+  const ask = await say([{ blocks: [{ tool: "shop_orders", input: { which: "todo" } }] }, { blocks: [{ tool: "add_tracking", input: { number, carrier: "Colissimo", tracking_number: "6A123456789" } }] }, { blocks: [{ text: "Check it and press Send it." }] }], { message: "add tracking 6A123456789 Colissimo" }, who);
+  const seen = JSON.stringify(ask.sent.at(-1)!.messages);
+  assert.match(seen, /Nantes, FR/);
+  assert.match(seen, /aliexpress\.com\/item\/1/);
+  assert.doesNotMatch(seen, /Quiet Lane|Privatename|zoe@test/);
+  const status = async () => (await t.sql<{ status: string }[]>`select status from public.tenant_orders where id = ${o!.id}`)[0]!.status;
+  assert.equal(await status(), "paid");
+  const card = ask.cards.find((c) => c.kind === "confirm")!;
+  await say([{ blocks: [{ text: "Sent." }] }], { decision: { id: card.kind === "confirm" ? card.id : "", approve: true }, conversation: ask.chat }, who);
+  assert.equal(await status(), "shipped");
+  assert.equal((await t.sql`select 1 from public.email_outbox where to_address = 'zoe@test.local'`).length, 1);
+
+  const other = await say([{ blocks: [{ tool: "add_tracking", input: { number, carrier: "DHL", tracking_number: "12345678" } }] }, { blocks: [{ text: "Not yours." }] }], { message: "tracking" }, { shop: shopB, user: { id: shopB.tenant.user_id, email: "b@test.local" } });
+  assert.match(lastResult(other.sent.at(-1)!).content, /isn't in this shop/);
+});
+
+test("what a button did is remembered even when the reply about it fails", async () => {
+  const who = { shop: shopA, user: { id: shopA.tenant.user_id, email: "a@test.local" } };
+  const ask = await say([{ blocks: [{ tool: "open_or_close_shop", input: { open: true } }] }, { blocks: [{ text: "Press the button." }] }], { message: "Open my shop" }, who);
+  const card = ask.cards.find((c) => c.kind === "confirm")!;
+  await say([{ status: 429 }], { decision: { id: card.kind === "confirm" ? card.id : "", approve: true }, conversation: ask.chat }, who);
+  assert.equal((await t.sql<Row[]>`select storefront_open from public.tenant_accounts where id = ${shopA.tenant.id}`)[0]!.storefront_open, true);
+  await say([(s) => {
+    assert.match(JSON.stringify(s.messages), /I pressed the button on: Open your shop/);
+    return { blocks: [{ text: "Yes, it is open." }] };
+  }], { message: "Is it open now?", conversation: ask.chat }, who);
+});
+
+test("messages to the team: shown first, sent after the button, at most three an hour", async () => {
+  const input = { name: "Lena", email: "lena@example.com", message: "I would like to order 200 dog beds for my shelter." };
+  for (let n = 1; n <= 4; n++) {
+    const ask = await say([{ blocks: [{ tool: "contact_team", input }] }, { blocks: [{ text: "Check it, then press Send." }] }], { message: "write to them" });
+    const card = ask.cards.find((c) => c.kind === "confirm")!;
+    await say([(s) => {
+      assert.match(JSON.stringify(s.messages.at(-2)), n <= 3 ? /Sent\. The team answers/ : /already sent several messages/);
+      return { blocks: [{ text: "ok" }] };
+    }], { decision: { id: card.kind === "confirm" ? card.id : "", approve: true }, conversation: ask.chat });
+  }
+  assert.equal((await t.sql`select 1 from public.admin_notifications where kind = 'customer_message'`).length, 3);
+});
+
+test("memory: only for signed-in people, used in the next chat, deleted with the account", async () => {
+  const bob = { id: randomUUID(), email: "bob@test.local" };
+  const guest = await say([{ blocks: [{ tool: "remember", input: { fact: "Has a small beagle" } }] }, (s) => ({ blocks: [{ text: lastResult(s).is_error ? "ok" : "bad" }] })], { message: "I have a beagle" });
+  assert.equal(guest.text, "ok");
+  await say([{ blocks: [{ tool: "remember", input: { fact: "Has a small beagle called Max" } }, { tool: "remember", input: { fact: "Phone 0612345678" } }] }, { blocks: [{ text: "Noted." }] }], { message: "I have a beagle" }, { user: bob });
+  assert.deepEqual((await listMemories(t.sql, bob.id, "shopper")).map((m) => m.fact), ["Has a small beagle called Max"]);
+  const next = await say([{ blocks: [{ text: "Hi again!" }] }], { message: "hello" }, { user: bob });
+  assert.match(JSON.stringify(next.sent[0]!.messages[0]), /beagle called Max/);
+  assert.equal(next.sent[0]!.messages[0]!.role, "user", "never as an instruction");
+  assert.doesNotMatch(JSON.stringify(next.sent[0]!.system), /beagle/);
+  await deleteCustomerData(t.sql, bob.id);
+  assert.equal((await t.sql`select 1 from public.agent_memories where user_id = ${bob.id}`).length + (await t.sql`select 1 from public.agent_conversations where user_id = ${bob.id}`).length, 0);
+});
+
+test("the daily limit stops new answers before they cost anything; old chats are deleted", async () => {
+  await t.sql`update public.agent_usage set cost_micros = 1000000`;
+  const r = await say([], { message: "hello" }, { settings: { dailyLimitUsd: 1 } });
+  assert.match(r.error?.t === "error" ? r.error.message : "", /as much as I can today/);
+  assert.equal(r.sent.length, 0);
+  await t.sql`update public.agent_conversations set updated_at = now() - interval '31 days'`;
+  assert.ok((await purgeOldChats(t.sql)) > 5);
+  assert.equal((await t.sql`select 1 from public.agent_messages`).length, 0);
+});

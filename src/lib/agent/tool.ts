@@ -1,0 +1,83 @@
+/**
+ * What a tool of the assistant looks like. The model only chooses a tool and fills in its input; who is asking comes
+ * from the session (never from the model), so it can't reach anyone else's data whatever it is told.
+ */
+import { z } from "zod";
+import type { Db } from "../db/client";
+import type { CartLineInput } from "../cart/pricing";
+import type { MarketId } from "../markets";
+import type { LeaseRow } from "../rentals/service";
+import type { TenantRow } from "../tenants/service";
+import type { AgentCard, AgentEvent, Audience } from "./events";
+
+export interface ToolContext {
+  db: Db;
+  now: Date;
+  siteUrl: string;
+  visitor: string;
+  audience: Audience;
+  conversationId: string;
+  /** Signed in with a confirmed email address, or null. */
+  user: { id: string; email: string } | null;
+  /** Renter dashboard only. */
+  shop: { tenant: TenantRow; leases: LeaseRow[] } | null;
+  market: MarketId;
+  cart: CartLineInput[];
+  show(card: AgentCard): void;
+  emit(event: AgentEvent): void;
+}
+
+/** What the person sees before they press the button. */
+export interface Proposal {
+  title: string;
+  lines: string[];
+  button: string;
+}
+
+export interface AgentTool {
+  name: string;
+  description: string;
+  input: z.ZodType;
+  /** Shown while it works. */
+  doing: string;
+  /** Checks the input and describes the change; null = harmless, do it right away. */
+  confirm?: (input: never, ctx: ToolContext) => Promise<Proposal | null>;
+  run: (input: never, ctx: ToolContext) => Promise<unknown>;
+}
+
+export function defineTool<S extends z.ZodType>(t: {
+  name: string;
+  description: string;
+  input: S;
+  doing: string;
+  confirm?: (input: z.infer<S>, ctx: ToolContext) => Promise<Proposal | null>;
+  run: (input: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
+}): AgentTool {
+  return t as unknown as AgentTool;
+}
+
+/** A problem the model can explain or work around ("That product no longer exists."). */
+export class ToolProblem extends Error {
+  override name = "ToolProblem";
+}
+
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; [k: string]: unknown };
+  eager_input_streaming: true;
+}
+
+export const toolDefinitions = (tools: readonly AgentTool[]): ToolDefinition[] =>
+  tools.map((t) => {
+    const schema = z.toJSONSchema(t.input, { io: "input" }) as Record<string, unknown>;
+    delete schema.$schema;
+    return { name: t.name, description: t.description, input_schema: { ...schema, type: "object" }, eager_input_streaming: true };
+  });
+
+const MAX_RESULT = 14_000;
+/** Tool result as text for the model. Too long = said so, instead of cut in silence. */
+export function resultText(v: unknown): string {
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  return s.length <= MAX_RESULT ? s : `${s.slice(0, MAX_RESULT)}\n[Cut here: ask for something narrower to see the rest.]`;
+}
