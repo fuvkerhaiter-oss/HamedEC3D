@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { getAgentAvailability } from "@/lib/agent/public";
 import { getCatalog } from "@/lib/catalog/source";
 import { getChampions } from "@/lib/club/looks";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
 };
 
 export default async function StorePage() {
-  const [{ categories, products }, settings, shops, champions] = await Promise.all([getCatalog(), getStorefrontSettings(), loadPublicShops(), getChampions()]);
+  const [{ categories, products }, settings, shops, champions, assistant] = await Promise.all([getCatalog(), getStorefrontSettings(), loadPublicShops(), getChampions(), getAgentAvailability()]);
   const listed = products.filter((p) => p.status === "published" && (isIndexable(p) || !products.some(isIndexable)));
   return (
     <>
@@ -48,7 +49,7 @@ export default async function StorePage() {
           <p>The 3D store needs JavaScript and WebGL. <Link href="/catalog">Shop the same products in the catalog</Link>.</p>
         </div>
       </noscript>
-      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops, champions, saver: settings.saver }} />
+      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops, champions, saver: settings.saver, assistant: assistant.shoppers }} />
     </>
   );
 }

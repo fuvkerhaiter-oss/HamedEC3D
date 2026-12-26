@@ -3,6 +3,7 @@
 import { Hand } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { CartButton } from "@/components/CartButton";
+import { AgentLauncher } from "@/features/agent/AgentLauncher";
 import { MarketSwitch } from "@/components/MarketSwitch";
 import { useCart } from "@/features/cart/cart-store";
 import { useClub } from "@/features/club/club-store";
@@ -142,6 +143,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
 
       {!locked && !inspect && !mapOpen && (
         <div className="fixed z-30 flex items-center gap-3" style={{ right: "calc(env(safe-area-inset-right, 0px) + 1rem)", top: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}>
+          {catalog.assistant && <div className="max-sm:absolute max-sm:right-0 max-sm:top-14"><AgentLauncher audience="shopper" inline /></div>}
           <MusicToggle />
           <MarketSwitch dark />
           <CartButton dark />

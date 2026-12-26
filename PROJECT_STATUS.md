@@ -28,6 +28,13 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
+**AI assistant "Goldie"** (branch `feat/ai-agent`, not live yet; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, unanswered questions to teach, chats). To put it online, in this order:
+1. Merge; run `docs/live-database-update.sql` in Supabase (migration `20261228000001_ai_agent.sql`).
+2. ★ Owner: API key from platform.claude.com (with a monthly limit there) into Vercel as `ANTHROPIC_API_KEY`.
+3. `npm run agent:exam` with that key: the real model has NOT been tested yet, only our side against a stand-in.
+4. Load the privacy texts again in Admin → Pages (new paragraph about the assistant, EN and FR), have them reviewed.
+5. Switch it on in Admin → AI assistant.
+
 **Dropshipping for shop renters**: live since 2026-12-26 (merge commit 061ca8a; both database updates were run on the live database "Mega" the same day, before the deploy). Live site checked on a computer and in a phone view, 0 errors. The checkout in rented shops is online but **switched off** (needs `STRIPE_CONNECT_WEBHOOK_SECRET` and the points below):
 - **Import** (`/seller/products/import`): products, photos and sizes from the renter's Shopify store (official Storefront API without a key, read by the renter's browser) or a CSV file. A second import refreshes instead of adding copies. Photos are copied one by one while the products page is open; `import/remote.ts` refuses private network addresses.
 - **Supplier and profit**: private supplier link, cost and note per product; profit per sale.

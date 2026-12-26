@@ -15,6 +15,7 @@ import { getPaymentProvider } from "@/lib/payments/registry";
 import { queueRentalReminders } from "@/lib/rentals/service";
 import { closeUnpaidRentals, queueTrialReminders } from "@/lib/rentals/trials";
 import { getMediaStorage } from "@/lib/media/storage";
+import { purgeOldChats } from "@/lib/agent/store";
 import { closeStaleShopOrders } from "@/lib/tenants/checkout/orders";
 import { checkoutAllowed } from "@/lib/tenants/checkout/setup";
 import { purgeHelperRows } from "@/lib/usage/cleanup";
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
   const clubEntriesPurged = await step("giveaway-retention", () => purgeOldEntries(db)); // see the giveaway rules
   await step("stale-shop-orders", async () => ((await checkoutAllowed(db)) ? closeStaleShopOrders(db) : 0)); // renters' payment pages nobody finished
   const rateBuckets = await step("rate-limit-purge", () => purgeRateLimitBuckets(db));
+  const chatsPurged = await step("assistant-chats", () => purgeOldChats(db)); // 30 days, as the privacy policy says
   const helperRows = await step("helper-rows", () => purgeHelperRows(db)); // bots' visits, old sessions, logs and alerts
   // Sundays: files no product or shop uses any more (a day of grace; stops by itself when the result looks wrong).
   const files = new Date().getUTCDay() !== 0 ? null : await step("unused-files", async () => {
@@ -76,7 +78,7 @@ export async function GET(req: Request) {
   const financials = await step("payment-financials", () => syncMissingPaymentFinancials(db, (id) => getPaymentProvider(id))); // Stripe fees
 
   return NextResponse.json(
-    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, clubEntriesPurged, rateBuckets, helperRows, files, usage: usage && { saver: usage.saver, items: usage.items.map((i) => `${i.id} ${Math.round(i.share * 100)}%`) }, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
+    { expired, rentalReminders, trialReminders, rentalsClosed, visitsPurged, clubEntriesPurged, chatsPurged, rateBuckets, helperRows, files, usage: usage && { saver: usage.saver, items: usage.items.map((i) => `${i.id} ${Math.round(i.share * 100)}%`) }, emails, financials, jobs: jobs?.processed ?? null, sync, failed },
     { status: failed.length ? 500 : 200 },
   );
 }
