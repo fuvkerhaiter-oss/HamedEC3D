@@ -28,8 +28,8 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
-**AI assistant "Goldie"** (branch `feat/ai-agent`, not live yet; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, unanswered questions to teach, chats). To put it online, in this order:
-1. Merge; run `docs/live-database-update.sql` in Supabase (migration `20261228000001_ai_agent.sql`).
+**AI assistant "Goldie"** (code on `main` since 2026-12-26, but nobody sees it until the steps below are done; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, unanswered questions to teach, chats). Checks on 2026-12-26: typecheck, lint, production build, unit 383, integration 158, e2e 45 passed / 2 skipped. To switch it on, in this order:
+1. Run `docs/live-database-update.sql` in Supabase (migration `20261228000001_ai_agent.sql`).
 2. ★ Owner: API key from platform.claude.com (with a monthly limit there) into Vercel as `ANTHROPIC_API_KEY`.
 3. `npm run agent:exam` with that key: the real model has NOT been tested yet, only our side against a stand-in.
 4. Load the privacy texts again in Admin → Pages (new paragraph about the assistant, EN and FR), have them reviewed.
