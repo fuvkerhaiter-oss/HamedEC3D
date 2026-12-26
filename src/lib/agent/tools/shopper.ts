@@ -92,6 +92,7 @@ const showProducts = defineTool({
   description: "Show one to four products as cards with photo, price and button. Use it whenever you recommend something.",
   input: z.strictObject({ slugs: z.array(slug).min(1).max(4) }),
   doing: "Choosing for you",
+  atMost: 2,
   async run(i, ctx) {
     const { products } = await shelf();
     const items: ProductCard[] = i.slugs.flatMap((s) => products.find((p) => p.slug === s) ?? []).map((p) => ({
@@ -99,7 +100,7 @@ const showProducts = defineTool({
     }));
     if (!items.length) throw new ToolProblem("None of these products exist. Use search_products.");
     ctx.show({ kind: "products", items });
-    return { shown: items.map((x) => x.name) };
+    return `The person now sees ${items.map((x) => x.name).join(", ")} as cards with photo, price and button. Don't show or list them again. Write one or two sentences: why they fit, and what you would like to know.`;
   },
 });
 

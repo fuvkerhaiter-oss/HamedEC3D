@@ -89,7 +89,7 @@ Open language models, our own loop (`src/lib/agent/`), for shoppers (site + 3D s
 - **Security**: who is asking comes from the session, never from the model; tools can't name a user or shop. Tools with `confirm` only prepare a change (`agent_actions`); it runs once, after the person presses the button. Texts from brands and customers are data; the system channel only holds our own words. No web browsing, no code, no payments.
 - **Add a tool**: `defineTool` in `agent/tools/*`, add it to the list. Give it `confirm` when others can see the result or it is hard to undo. A chat keeps the instructions and tools it started with (stored), so the host can reuse what it already read: never change stored messages, only add.
 - **Logo**: `docs/brand/goldie/` (SVG), editable in Figma: https://www.figma.com/design/Diz0NHmAAtmOmVOmQxXnxU
-- **Tests**: `tests/helpers/fake-model.ts` plays the model's host (unit, integration, e2e; no key, no cost). `npm run agent:exam` puts the real model through 19 situations (free; `-- all 3` repeats each three times). Run it after every change of instructions, tools or model.
+- **Tests**: `tests/helpers/fake-model.ts` plays the model's host (unit, integration, e2e; no key, no cost). `npm run agent:exam` puts the real model through 27 situations (free; `-- all 3` repeats each three times). Run it after every change of instructions, tools or model.
 
 ## Suppliers
 `SupplierAdapter` declares `capabilities`; unsupported ops → manual fallback. `submitToSupplier` reserves an idempotency key before calling the supplier, retries only retryable errors, and sends timeouts to manual reconciliation (never blind resubmits). Real adapters only with real API docs + credentials.

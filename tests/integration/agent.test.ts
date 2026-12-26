@@ -113,6 +113,38 @@ test("wrong tool input, unknown tools and a lost connection don't break a chat",
   assert.ok(cost!.n > 2 * 125 + 100, "the reply that broke off is paid for too");
 });
 
+test("going round in circles: the same step runs once, then it has to answer", async () => {
+  const step = { blocks: [{ tool: "show_links", input: { links: [{ label: "All products", path: "/catalog" }] } }] };
+  const r = await say([step, step, step, (s) => {
+    assert.equal(s.tool_choice, "none");
+    assert.match(toolResults(s)[0]!.content, /already did this/);
+    return { blocks: [{ text: "Here you are." }] };
+  }], { message: "show me everything" });
+  assert.equal(r.text, "Here you are.");
+  assert.equal(r.cards.length, 1, "shown once");
+});
+
+test("two lookups at once, whatever way the host numbers them; broken input never spoils the chat", async () => {
+  const two = [{ tool: "search_products", input: { words: "oil" } }, { tool: "search_products", input: { words: "juice" } }];
+  const r = await say([{ blocks: two, samePlace: true }, (s) => {
+    assert.deepEqual(s.messages.at(-3)!.tool_calls!.map((c) => c.function.arguments), ['{"words":"oil"}', '{"words":"juice"}']);
+    return { blocks: [{ rawTool: "search_products", json: '{"words": "oi' }] };
+  }, (s) => {
+    assert.equal(s.messages.at(-2)!.tool_calls![0]!.function.arguments, "{}", "hosts refuse anything else");
+    assert.ok(toolResults(s)[0]!.is_error);
+    return { blocks: [{ text: "Both are here." }] };
+  }], { message: "oil and juice" });
+  assert.equal(r.text, "Both are here.");
+});
+
+test("nothing usable twice: it is told what is missing instead of giving up", async () => {
+  const r = await say([{ blocks: [] }, { blocks: [] }, (s) => {
+    assert.match(String(s.messages.at(-1)!.content), /not written as words/);
+    return { blocks: [{ text: "Here I am." }] };
+  }], { message: "hi" });
+  assert.deepEqual([r.text, r.error], ["Here I am.", undefined]);
+});
+
 test("a tool call written as text is never left on screen: the answer is written again", async () => {
   const r = await say([{ blocks: [{ text: 'Voici : <<<show_products(slugs=["a"])>>>' }] }, { blocks: [] }, { blocks: [{ text: "Voici notre choix." }] }], { message: "bonjour" });
   assert.equal(r.text, "Voici notre choix.");

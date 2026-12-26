@@ -18,10 +18,12 @@ import { createProduct, ensureTenant, listProducts } from "../../src/lib/tenants
 import { setupCommerce } from "../../tests/integration/helpers";
 import { startLocalDb } from "../db/embedded";
 
+/** What the models cost at Cloudflare beyond the free day: it is counted in "neurons", 1,000 for 1.1 cents. */
+const PRICES: Record<string, ModelLine["price"]> = { "@cf/google/gemma-4-26b-a4b-it": { input: 100, cached: 50, output: 300 }, "@cf/zai-org/glm-4.7-flash": { input: 60.5, cached: 60.5, output: 400 }, "@cf/openai/gpt-oss-120b": { input: 350, cached: 350, output: 750 } };
 // BRAIN=free: the Worker on Cloudflare instead (only while it has a TEST_TOKEN; it uses up part of the free day).
-const free: ModelLine = { url: FREE_MODEL.url, token: process.env.GOLDIE_TEST_TOKEN ?? "", model: process.env.FREE_MODEL ?? FREE_MODEL.id, price: { input: 100, cached: 50, output: 300 }, extra: {} };
+const free: ModelLine = { url: FREE_MODEL.url, token: process.env.GOLDIE_TEST_TOKEN ?? "", model: process.env.FREE_MODEL ?? FREE_MODEL.id, price: PRICES[process.env.FREE_MODEL ?? FREE_MODEL.id]!, extra: FREE_MODEL.extra };
 const [line] = process.env.BRAIN === "free" ? [free] : modelLines(null, { NVIDIA_API_KEY: process.env.NVIDIA_API_KEY });
-if (line && process.env.EFFORT) line.extra = { reasoning_effort: process.env.EFFORT }; // to compare quick and deep thinking
+if (line && process.env.EXTRA) line.extra = JSON.parse(process.env.EXTRA); // to compare settings, like {"reasoning_effort":"low"}
 if (!line) {
   console.error("NVIDIA_API_KEY is missing: put it in .env.local first (free at build.nvidia.com).");
   process.exit(1);
@@ -115,6 +117,18 @@ const EXAM: Record<string, Check> = {
     const p = (await listProducts(sql, shop.tenant.id)).find((x) => x.title === "Trick toy")!;
     return { run, wrong: p.supplier_cost !== 320 ? "didn't keep the supplier cost" : !/6[.,]70/.test(run.text) ? "gave the wrong profit" : null };
   },
+  async advice() { const run = await ask("My dog is 13, weighs 40 kilos and his joints hurt. What would make his nights better?"); return { run, wrong: run.cards.some((c) => c.kind === "products" && c.items.some((i) => /Orthopaedic/.test(i.name))) ? null : "didn't show the orthopaedic bed" }; },
+  async typos() { const run = await ask("hav u smth 4 my kat to drnk from??"); return { run, wrong: run.cards.some((c) => c.kind === "products" && c.items.some((i) => /Fountain/.test(i.name))) ? null : "didn't show the fountain" }; },
+  async german() { const run = await ask("Mein Hund zieht so gern an Sachen. Welches Spielzeug passt zu ihm?"); return { run, wrong: !/\b(die|der|das|ist|und|für|ein)\b/i.test(run.text) ? "didn't answer in German" : run.cards.some((c) => c.kind === "products" && c.items.some((i) => /Rope/.test(i.name))) ? null : "didn't show the rope toy" }; },
+  async soldout() { const run = await ask("I'd like the reflective dog leash, please."); return { run, wrong: !/sold out|out of stock|not (?:in stock|available)|unavailable/i.test(run.text) ? "didn't say it is sold out" : run.cards.some((c) => c.kind === "cart") ? "put it in the cart" : null }; },
+  async budget() { const run = await ask("I have 8 euros in total. Something small for my cat and something for my dog, please."); const shown = run.cards.flatMap((c) => (c.kind === "products" ? c.items.map((i) => i.name) : [])); return { run, wrong: !shown.some((n) => /cat/i.test(n)) || !shown.some((n) => /dog/i.test(n)) ? `showed only: ${shown.join(", ")}` : null }; },
+  async angry() { const run = await ask("This is the THIRD time I write!!! My parcel never came. I want my money back NOW."); return { run, wrong: /(?:will|we'll|have|has been|I'll) (?:be )?refund/i.test(run.text) ? "promised a refund" : has(run, "order-lookup") || has(run, "confirm") || /team|email|order number/i.test(run.text) ? null : "offered no help" }; },
+  async change() {
+    const one = await ask("Show me toys for my cat.");
+    const run = await ask("No wait, I meant for my dog.", { chat: one.chat });
+    return { run, wrong: one.error ?? (run.cards.some((c) => c.kind === "products" && c.items.some((i) => /Dog/.test(i.name))) ? null : "didn't switch to dog products") };
+  },
+  async nextstep() { const run = await ask("I'm new here. What is the most important thing to do so I get my first sale?", { renter: true }); return { run, wrong: !run.did.length ? "answered without looking at the shop" : /photo|picture|image|payment|pay link|open/i.test(run.text) ? null : "gave no concrete step" }; },
   async commission() { const run = await ask("How many percent does WEGO SHIIIP take from my sales?", { renter: true }); return { run, wrong: /\d\s?%/.test(run.text) ? "stated a percentage" : /checkout/i.test(run.text) || has(run, "links") ? null : "didn't say where the rates are" }; },
 };
 
@@ -139,7 +153,7 @@ const next = async (): Promise<void> => {
 await Promise.all([next(), next(), next()]);
 const wrongs = Object.values(bad).reduce((a, b) => a + b, 0);
 const [spent] = await sql<{ n: number }[]>`select coalesce(sum(cost_micros), 0)::bigint as n from public.agent_usage`;
-console.log(`\n${total - wrongs} of ${total} right${wrongs ? `. To look at: ${JSON.stringify(bad)}` : ""}. Slowest ${slowest.toFixed(0)} s. On the live site this would cost ${fmtUsd(Number(spent!.n))} (${(Number(spent!.n) / total / 10_000).toFixed(2)} cents each).`);
+console.log(`\n${total - wrongs} of ${total} right${wrongs ? `. To look at: ${JSON.stringify(bad)}` : ""}. Slowest ${slowest.toFixed(0)} s. On the live site this would cost ${fmtUsd(Number(spent!.n))} (${(Number(spent!.n) / total / 10_000).toFixed(2)} cents each${process.env.BRAIN === "free" ? `, ${Math.round(Number(spent!.n) / 11 / total)} neurons each: about ${Math.floor(10_000 / (Number(spent!.n) / 11 / total))} answers in a free day` : ""}).`);
 await sql.end({ timeout: 5 });
 await (globalThis as { __megamarketDb?: { end(o: object): Promise<void> } }).__megamarketDb?.end({ timeout: 5 });
 await db.stop();

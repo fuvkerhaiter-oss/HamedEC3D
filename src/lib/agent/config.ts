@@ -11,8 +11,9 @@ export interface Price {
 }
 /** First choice, through Vercel's AI Gateway: the dearer of the two hosts we allow, so the daily limit is never too generous. */
 export const MODEL = { id: "nvidia/nemotron-3.5-super-vl", trialId: "nvidia/nemotron-3.5-super-vl-120b-a12b", name: "NVIDIA Nemotron 3.5 Super", price: { input: 200, cached: 40, output: 500 } } as const;
-/** Free, on the shop's own Cloudflare account (tools/cloudflare/goldie-brain.js): stops for the day instead of costing money. */
-export const FREE_MODEL = { id: "@cf/google/gemma-4-26b-a4b-it", name: "Google Gemma 4", url: "https://goldie-brain.devalicondo.workers.dev/v1", price: { input: 0, cached: 0, output: 0 } } as const;
+/** Free, on the shop's own Cloudflare account (tools/cloudflare/goldie-brain.js): stops for the day instead of costing
+ * money. Without its long thinking it was as right in our exam, and three to five times faster. */
+export const FREE_MODEL = { id: "@cf/google/gemma-4-26b-a4b-it", name: "Google Gemma 4", url: "https://goldie-brain.devalicondo.workers.dev/v1", price: { input: 0, cached: 0, output: 0 }, extra: { chat_template_kwargs: { enable_thinking: false } } } as const;
 export const modelName = (id: string): string => [MODEL, FREE_MODEL].find((m) => m.id === id)?.name ?? id;
 
 /** One answer may take this many rounds of looking things up. */

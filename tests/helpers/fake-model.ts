@@ -8,6 +8,8 @@ export interface Scripted {
   stop?: string;
   /** HTTP error instead of an answer. As the last thing in a script it stays that way. */
   status?: number;
+  /** All tool calls in the same place, told apart only by their id (some hosts do this). */
+  samePlace?: boolean;
   /** The connection breaks after the first words. */
   drop?: boolean;
 }
@@ -30,7 +32,8 @@ export function reply(body: Sent, s: Scripted, n: number): Response {
     else {
       const [name, json] = "tool" in b ? [b.tool, JSON.stringify(b.input)] : [b.rawTool, b.json];
       // The input comes in pieces, like from the real one.
-      chunks.push(chunk({ tool_calls: [{ index, id: `call-${++callCount}`, type: "function", function: { name, arguments: json.slice(0, 5) } }] }), chunk({ tool_calls: [{ index, function: { arguments: json.slice(5) } }] }));
+      const place = s.samePlace ? 0 : index;
+      chunks.push(chunk({ tool_calls: [{ index: place, id: `call-${++callCount}`, type: "function", function: { name, arguments: json.slice(0, 5) } }] }), chunk({ tool_calls: [{ index: place, id: null, function: { name: null, arguments: json.slice(5) } }] }));
       index++;
     }
   }

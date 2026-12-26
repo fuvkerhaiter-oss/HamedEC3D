@@ -7,7 +7,7 @@
  */
 import { MAX_STEPS } from "./config";
 import { logError } from "../log";
-import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse, turnedAway } from "./model";
+import { askModel, CHECK, type Message, ModelError, type ModelLine, type Reply, type ToolResult, type ToolUse, turnedAway, UNUSABLE } from "./model";
 import { reviewAnswer } from "./review";
 import { type AgentTool, type Proposal, resultText, type ToolContext, type ToolDefinition, ToolProblem } from "./tool";
 
@@ -49,6 +49,10 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
   let rounds = 0;
   let reviewed = false;
   let model: string | undefined;
+  /** What it did in this answer, and how often it wanted to do the same again. */
+  const done = new Map<string, number>();
+  let circles = 0;
+  let nudged = false;
   const stop = (outcome: Outcome): TurnResult => ({ outcome, model, messages: outcome === "answered" || (rounds > 0 && outcome !== "refused") ? kept : [] });
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -58,10 +62,16 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
 
     let reply: Reply;
     try {
-      reply = await ask(t, [...t.history, ...kept]);
+      reply = await ask(t, [...t.history, ...kept], circles >= 2);
     } catch (e) {
       if (t.signal?.aborted) return stop("left");
       if (Date.now() >= t.hardStop - 100) return stop("timeout");
+      if (e instanceof ModelError && e.message === UNUSABLE && !nudged) {
+        // The same question again brings the same muddle: say what is missing instead.
+        nudged = true;
+        kept.push({ role: "user", content: `${CHECK} the person has not received your last reply, because it was empty or not written as words. Answer them now in plain sentences, from what you already looked up, without mentioning this check.]` });
+        continue;
+      }
       if (e instanceof ModelError && (e.status === 429 || e.status === 503)) return stop("busy");
       logError("[agent] no reply", e);
       return turnedAway(e) ? { ...stop("off"), trouble: e } : stop("failed");
@@ -90,7 +100,15 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
     const early = reply.content.reduce((n, x) => n + (x.type === "text" ? x.text.length : 0), 0);
     if (early) t.ctx.emit({ t: "rewind", chars: early });
     for (const label of new Set(calls.map((c) => t.tools.find((x) => x.name === c.name)?.doing))) if (label) t.ctx.emit({ t: "doing", label });
-    const results = await Promise.all(calls.map((c) => useTool(t, c)));
+    const results = await Promise.all(calls.map((c) => {
+      const [same, often] = [`${c.name} ${JSON.stringify(c.input)}`, c.name].map((k) => {
+        done.set(k, (done.get(k) ?? 0) + 1);
+        return done.get(k)!;
+      }) as [number, number];
+      if (same === 1 && often <= (t.tools.find((x) => x.name === c.name)?.atMost ?? Infinity)) return useTool(t, c);
+      circles++; // a second time would show it twice, or put it in the cart twice
+      return { type: "tool_result" as const, tool_use_id: c.id, content: "You already did this for this answer; it worked and nothing has changed since. Don't do it again: write your answer to the person now." };
+    }));
     kept.push({ role: "assistant", content: reply.content }, { role: "user", content: results });
     rounds++;
     if (!withinLimit) return stop("limit");
@@ -110,14 +128,14 @@ function sourcesOf(t: TurnInput, kept: Message[]): string[] {
 }
 
 /** One request, written to the chat as it comes. Trouble on the way is tried again, twice. */
-async function ask(t: TurnInput, messages: Message[]): Promise<Reply> {
+async function ask(t: TurnInput, messages: Message[], answerNow: boolean): Promise<Reply> {
   const tooLate = AbortSignal.timeout(Math.max(1000, t.hardStop - Date.now()));
   const signal = t.signal ? AbortSignal.any([t.signal, tooLate]) : tooLate;
   for (let attempt = 0; ; attempt++) {
     let shown = 0;
     try {
       return await askModel(t.lines, {
-        system: t.system, tools: t.definitions, messages, signal, session: t.ctx.conversationId,
+        system: t.system, tools: t.definitions, messages, signal, session: t.ctx.conversationId, answerNow,
         onText(text) {
           shown += text.length;
           t.ctx.emit({ t: "text", text });
@@ -127,7 +145,7 @@ async function ask(t: TurnInput, messages: Message[]): Promise<Reply> {
       if (!(e instanceof ModelError)) throw e;
       // Begun is paid for: count it, or closing the window again and again would get around the daily limit.
       if (e.cost) await t.spend(e.cost);
-      const worthIt = e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
+      const worthIt = (e.status === 0 && (e.message !== UNUSABLE || attempt < 1)) || e.status === 408 || e.status === 429 || e.status >= 500;
       if (signal.aborted || !worthIt || attempt >= 2) throw e;
       if (shown) t.ctx.emit({ t: "rewind", chars: shown });
       if (e.status) await new Promise((r) => setTimeout(r, (t.lines[0]?.fetch ? 1 : 1500) * (attempt + 1)));

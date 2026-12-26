@@ -29,6 +29,8 @@ export function reviewAnswer(answer: string, sources: readonly string[]): string
   const problems = [
     amounts.length && `the amount${amounts.length > 1 ? "s" : ""} ${amounts.slice(0, 4).join(", ")} ${amounts.length > 1 ? "are" : "is"} in nothing you looked up`,
     links.length && `the link${links.length > 1 ? "s" : ""} ${links.slice(0, 3).join(", ")} ${links.length > 1 ? "don't" : "doesn't"} lead to a page of this site`,
+    /^\s*(?:[-*]\s*)?\[[ xX]\]/m.test(answer) && "it contains a checklist with boxes, which looks as if things were done; the plan is on screen already",
+    /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?>/i.test(answer) && "it contains HTML code, and people see that as gibberish; write plain sentences",
   ].filter(Boolean);
   return problems.length ? problems.join("; ") : null;
 }

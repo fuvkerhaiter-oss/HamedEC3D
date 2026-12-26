@@ -40,6 +40,8 @@ export interface AgentTool {
   input: z.ZodType;
   /** Shown while it works. */
   doing: string;
+  /** Often enough in one answer: a model that goes round in circles is stopped. */
+  atMost?: number;
   /** Checks the input and describes the change; null = harmless, do it right away. */
   confirm?: (input: never, ctx: ToolContext) => Promise<Proposal | null>;
   run: (input: never, ctx: ToolContext) => Promise<unknown>;
@@ -50,6 +52,7 @@ export function defineTool<S extends z.ZodType>(t: {
   description: string;
   input: S;
   doing: string;
+  atMost?: number;
   confirm?: (input: z.infer<S>, ctx: ToolContext) => Promise<Proposal | null>;
   run: (input: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
 }): AgentTool {

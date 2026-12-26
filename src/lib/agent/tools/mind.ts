@@ -10,7 +10,7 @@ export const planTool = defineTool({
   doing: "Making a plan",
   async run({ steps }, ctx) {
     ctx.show({ kind: "plan", steps });
-    return "Shown.";
+    return "The person sees this plan as a checklist next to the chat. Don't write the plan or its steps in your answer.";
   },
 });
 

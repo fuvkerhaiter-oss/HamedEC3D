@@ -69,7 +69,7 @@ export function modelLines(vercelToken: string | null, env: Env = process.env): 
     if (!vercelToken) return [];
     return [
       { url: "https://ai-gateway.vercel.sh/v1", token: vercelToken, model: MODEL.id, price: MODEL.price, extra: { reasoning: { effort: "high" }, providerOptions: { gateway: { only: ["togetherai", "baseten"], disallowPromptTraining: true } } } },
-      { url: FREE_MODEL.url, token: vercelToken, model: FREE_MODEL.id, price: FREE_MODEL.price, extra: {} },
+      { url: FREE_MODEL.url, token: vercelToken, model: FREE_MODEL.id, price: FREE_MODEL.price, extra: FREE_MODEL.extra },
     ];
   }
   if (env.AGENT_STAND_IN_URL) return [{ url: env.AGENT_STAND_IN_URL, token: "stand-in", model: MODEL.id, price: MODEL.price, extra: {} }];
@@ -132,9 +132,14 @@ export function modelTrouble(e: unknown): string {
   return "The model didn't answer. Try again in a minute.";
 }
 
+/** The reply came, but was empty or a tool call written as text. */
+export const UNUSABLE = "unusable reply";
+
 export interface AskOptions {
   system: string;
   tools: readonly ToolDefinition[];
+  /** No more tools: it has to answer now. */
+  answerNow?: boolean;
   /** The same for a whole chat: the host then finds what it has already read, which is faster. */
   session?: string;
   messages: readonly Message[];
@@ -157,8 +162,8 @@ export function toWire(system: string, messages: readonly Message[]): Record<str
     if (m.role === "system") continue; // written together with the message before it, below
     if (m.role === "assistant") {
       const text = m.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-      const calls = m.content.flatMap((b) => (b.type === "tool_use" ? [{ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } }] : []));
-      out.push({ role: "assistant", content: text || (calls.length ? null : "…"), ...(calls.length ? { tool_calls: calls } : {}) });
+      const calls = m.content.flatMap((b) => (b.type === "tool_use" ? [{ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(isObject(b.input) ? b.input : {}) } }] : []));
+      out.push({ role: "assistant", content: text || (calls.length ? "" : "…"), ...(calls.length ? { tool_calls: calls } : {}) });
       continue;
     }
     const blocks = typeof m.content === "string" ? [{ type: "text" as const, text: m.content }] : m.content;
@@ -170,6 +175,7 @@ export function toWire(system: string, messages: readonly Message[]): Record<str
   }
   return out;
 }
+const isObject = (v: unknown): v is object => typeof v === "object" && v !== null && !Array.isArray(v);
 /** How the reviewer's message begins. Only the app writes it: see `spoken`. */
 export const CHECK = "[Check by the app:";
 
@@ -184,7 +190,7 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
   const body = JSON.stringify({
     model: line.model, stream: true, stream_options: { include_usage: true }, max_tokens: 8000, ...line.extra,
     messages: toWire(o.system, o.messages),
-    ...(o.tools.length ? { tools: o.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })) } : {}),
+    ...(o.tools.length ? { tools: o.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })), ...(o.answerNow ? { tool_choice: "none" } : {}) } : {}),
   });
   const res = await (line.fetch ?? fetch)(`${line.url}/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${line.token}`, "content-type": "application/json", ...(o.session ? { "x-session-affinity": o.session } : {}) }, body, signal: o.signal }).catch((e: unknown) => {
     throw new ModelError(`no connection: ${e instanceof Error ? e.name : "unknown"}`, 0);
@@ -193,6 +199,8 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
 
   let text = "", thought = 0, finish: string | null = null, usage: Chunk["usage"] = null;
   const calls: { id: string; name: string; args: string }[] = [];
+  /** Place in the reply → the call being written there. Some hosts give two calls the same place. */
+  const open = new Map<number, (typeof calls)[number]>();
   // Hosts count at the very end. If it breaks off before that, about four letters make one token.
   const tokens = (): TokenUse => {
     if (usage) {
@@ -208,13 +216,19 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
     if (!data || data === "[DONE]") return;
     const c = JSON.parse(data) as Chunk;
     if (c.error) throw new Error(typeof c.error === "string" ? c.error : (c.error.message ?? "error in the reply"));
-    if (c.usage) usage = c.usage;
+    if (c.usage?.prompt_tokens) usage = c.usage; // some hosts send a count with every word; the whole count names the question too
     const choice = c.choices?.[0];
     if (!choice) return;
     if (choice.finish_reason) finish = choice.finish_reason;
     for (const [k, v] of Object.entries(choice.delta ?? {})) if (k.startsWith("reasoning") && typeof v === "string") thought += v.length;
     for (const t of choice.delta?.tool_calls ?? []) {
-      const call = (calls[t.index ?? 0] ??= { id: "", name: "", args: "" });
+      const place = t.index ?? 0;
+      let call = open.get(place);
+      if (!call || (t.id && call.id && t.id !== call.id)) {
+        call = { id: "", name: "", args: "" };
+        open.set(place, call);
+        calls.push(call);
+      }
       if (t.id) call.id = t.id;
       if (t.function?.name) call.name = t.function.name;
       call.args += t.function?.arguments ?? "";
@@ -240,24 +254,24 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
   }
   if (!finish) throw new ModelError("reply broke off without an end", 0, cost());
   // Now and then a model writes its tool call as text ("<<<show_products(...)>>>"), or nothing at all: that is no answer.
-  const wanted = calls.filter(Boolean);
-  if (finish !== "length" && finish !== "content_filter" && !wanted.length && (!text.trim() || writesTools(text, o.tools))) throw new ModelError("unusable reply", 0, cost());
+  if (finish !== "length" && finish !== "content_filter" && !calls.length && (!text.trim() || writesTools(text, o.tools))) throw new ModelError(UNUSABLE, 0, cost());
 
   return {
-    content: [...(text ? [{ type: "text" as const, text }] : []), ...wanted.map((c, i) => ({ type: "tool_use" as const, id: c.id || `call_${i}`, name: c.name, input: parsed(c.args) }))],
-    stop: finish === "length" ? "length" : finish === "content_filter" ? "refused" : wanted.length ? "tools" : "answer",
+    content: [...(text ? [{ type: "text" as const, text }] : []), ...calls.map((c, i) => ({ type: "tool_use" as const, id: c.id || `call_${i}`, name: c.name, input: parsed(c.args) }))],
+    stop: finish === "length" ? "length" : finish === "content_filter" ? "refused" : calls.length ? "tools" : "answer",
     cost: cost(),
     model: line.model,
   };
 }
 
 /** Names like show_products are never words for a person. */
-const writesTools = (text: string, tools: readonly ToolDefinition[]) => /<\/?(?:tool_call|function|think)\b|<<</.test(text) || tools.some((t) => t.name.includes("_") && text.includes(t.name));
+const writesTools = (text: string, tools: readonly ToolDefinition[]) => /<\/?(?:tool_call|function|think)\b|<<<|\{\s*"\w+"\s*:/.test(text) || tools.some((t) => t.name.includes("_") && text.includes(t.name));
 
 /** Broken input becomes something every tool refuses, so the model is told and tries again. */
 function parsed(args: string): unknown {
   try {
-    return args.trim() ? JSON.parse(args) : {};
+    const v: unknown = args.trim() ? JSON.parse(args) : {};
+    return isObject(v) ? v : "not a JSON object";
   } catch {
     return "not valid JSON";
   }

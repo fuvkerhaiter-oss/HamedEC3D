@@ -79,6 +79,13 @@ test("reviewer: amounts must have been looked up, sums of them are fine", () => 
   for (const bad of ["[win](https://evil.example)", "[x](//evil.example)", "[x](javascript:alert(1))", "[x](/admin/orders)", "[x](/shipping-info)"]) assert.match(reviewAnswer(bad, [])!, /link/, bad);
 });
 
+test("reviewer: a checklist that looks finished is taken back", () => {
+  assert.match(reviewAnswer("Please press the button.\n- [x] Close the shop\n- [ ] Lower the price", [])!, /checklist/);
+  assert.match(reviewAnswer('<ul id="plan"><li>Close the shop</li></ul> Please confirm.', [])!, /HTML/);
+  assert.equal(reviewAnswer("For dogs <10 kg and cats >3 kg, I <3 this one.", []), null);
+  assert.equal(reviewAnswer("- Soft\n- Washable\nSee [all products](/catalog).", []), null);
+});
+
 test("help search: the right passage first, nothing when nothing fits", () => {
   const docs = [
     { title: "Returns", href: "/pages/returns", body: "Intro text.\n\n# How long you have\nYou can return an item within 14 days of delivery.\n\n# Who pays\nYou pay the return parcel." },

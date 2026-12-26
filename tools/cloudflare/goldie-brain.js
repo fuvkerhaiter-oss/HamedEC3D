@@ -54,7 +54,7 @@ const worker = {
     } catch {
       return json(400, "invalid", "Not JSON.");
     }
-    const input = { messages: b.messages, ...(b.tools?.length ? { tools: b.tools } : {}), max_tokens: Math.min(Number(b.max_tokens) || 4000, 8000), stream: true, stream_options: { include_usage: true }, ...(b.chat_template_kwargs ? { chat_template_kwargs: b.chat_template_kwargs } : {}), ...(b.reasoning_effort ? { reasoning_effort: b.reasoning_effort } : {}) };
+    const input = { messages: b.messages, ...(b.tools?.length ? { tools: b.tools, ...(b.tool_choice ? { tool_choice: b.tool_choice } : {}) } : {}), max_tokens: Math.min(Number(b.max_tokens) || 4000, 8000), stream: true, stream_options: { include_usage: true }, ...(b.chat_template_kwargs ? { chat_template_kwargs: b.chat_template_kwargs } : {}), ...(b.reasoning_effort ? { reasoning_effort: b.reasoning_effort } : {}) };
     const session = req.headers.get("x-session-affinity");
     try {
       const out = await env.AI.run(testing && b.model?.startsWith("@cf/") ? b.model : env.MODEL, input, session ? { headers: { "x-session-affinity": session.slice(0, 80) } } : {});
