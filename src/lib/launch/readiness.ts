@@ -13,7 +13,7 @@ import { getSetting } from "../admin/services/settings";
 import { legalPageProblems, sellerIdentityProblems, type SellerIdentity } from "../legal/readiness";
 import { paymentProviderStatuses } from "../payments/registry";
 import { mfaRequiredFor } from "../admin/totp";
-import { multiplayerEnabled } from "@/features/store3d/multiplayer/rooms";
+import { roomsOpen } from "@/features/store3d/multiplayer/rooms";
 import { isChristmasSeason } from "@/features/store3d/env/christmas";
 import { xmasMusicSrc } from "@/features/store3d/xmas/hall-audio";
 import { ASSET_LICENCES, type AssetLicence } from "./asset-licences";
@@ -52,7 +52,7 @@ export interface LaunchFacts {
   mfaEnforcedForAll: boolean;
   mfaEnforcedForSuperAdmin: boolean;
   admins: { active: number; enrolled: number };
-  multiplayerInProduction: boolean;
+  roomsOpen: boolean;
   christmas: { season: boolean; music: boolean };
   licences: readonly AssetLicence[];
 }
@@ -152,11 +152,11 @@ export function buildLaunchChecks(f: LaunchFacts): LaunchCheck[] {
     },
     {
       id: "multiplayer",
-      label: "Multiplayer / voice off in production",
-      status: f.multiplayerInProduction ? "warn" : "pass",
+      label: "Rooms and voice in the 3D store",
+      status: "pass",
       gatesCheckout: false,
-      detail: f.multiplayerInProduction ? "NEXT_PUBLIC_MULTIPLAYER=on: peer-to-peer rooms and voice are live." : "Off (NEXT_PUBLIC_MULTIPLAYER is not \"on\").",
-      fix: f.multiplayerInProduction ? "Keep only with a TURN relay, moderation and an updated privacy policy; otherwise remove NEXT_PUBLIC_MULTIPLAYER." : "",
+      detail: f.roomsOpen ? "Open: up to 20 people a room, through our own relay (nobody sees another person's internet address, nothing is recorded)." : "Closed (NEXT_PUBLIC_MULTIPLAYER=off).",
+      fix: "",
     },
     {
       id: "christmas-music",
@@ -220,7 +220,7 @@ export async function gatherLaunchFacts(db: Db, env: NodeJS.ProcessEnv = process
     mfaEnforcedForAll: mfaRequiredFor("SUPPORT", env),
     mfaEnforcedForSuperAdmin: mfaRequiredFor("SUPER_ADMIN", env),
     admins: { active: admins[0]?.active ?? 0, enrolled: admins[0]?.enrolled ?? 0 },
-    multiplayerInProduction: multiplayerEnabled(env.NEXT_PUBLIC_MULTIPLAYER, "production"),
+    roomsOpen: roomsOpen(env.NEXT_PUBLIC_MULTIPLAYER),
     christmas: { season: isChristmasSeason(now, env.NEXT_PUBLIC_CHRISTMAS), music: xmasMusicSrc(env.NEXT_PUBLIC_XMAS_MUSIC_SRC) !== null },
     licences: ASSET_LICENCES,
   };

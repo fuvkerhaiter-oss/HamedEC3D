@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { step, type Motion, type ShopperShape } from "../../src/features/store3d/collision";
-import { CHAMPIONS, championsColliders, CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, MIRROR, mirrorColliders, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
+import { resolve, step, type Motion, type ShopperShape } from "../../src/features/store3d/collision";
+import { arrival, CHAMPIONS, championsColliders, CHECKOUT_DESK, CLAW, COLUMNS, DUCKY, HALL, HOUSE_SHELVES, MIRROR, mirrorColliders, STAGE, STORE_CONFIG, STORE_ENV, shelfBox, shelfPlace } from "../../src/features/store3d/env/hall";
 import { MALL } from "../../src/features/store3d/env/mall";
 import type { Box } from "../../src/features/store3d/env/types";
 import { balloonCat, balloonDog, inPaw, pawCloud } from "../../src/features/store3d/hall/balloons";
@@ -26,6 +26,20 @@ function walkEast(x: number, z: number, seconds = 14): Motion {
   }
   return m;
 }
+
+test("many people arrive at once: all over the entrance, each with room for the trolley", () => {
+  const seen = new Set<string>();
+  for (let a = 0; a <= 1; a += 0.25) {
+    for (let b = 0; b <= 1; b += 0.125) {
+      const [x, , z] = arrival(a, b);
+      const m: Motion = { x, z, vx: 0, vz: 0 };
+      assert.equal(resolve(m, EAST, SHAPE, RECTS), false, `stands in something at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      assert.ok(walkEast(x, z, 1).x > x + 2, "and can walk in");
+      seen.add(`${x.toFixed(1)}:${z.toFixed(1)}`);
+    }
+  }
+  assert.ok(seen.size >= 40);
+});
 
 test("walking straight in ends at the golden dog; beside it the way to the mall is open", () => {
   const [x, , z] = STORE_CONFIG.spawn;

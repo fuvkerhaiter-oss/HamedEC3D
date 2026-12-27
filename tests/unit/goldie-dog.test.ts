@@ -6,6 +6,7 @@ import type { PublicShop } from "../../src/features/rentals/format";
 import { SITE } from "../../src/features/mall-plan/plan-data";
 import { placeBubble, type Screen } from "../../src/features/store3d/goldie/bubble";
 import { JOINT, pose, type Pose, S } from "../../src/features/store3d/goldie/dog";
+import { around, comfortable, heelSpot } from "../../src/features/store3d/goldie/heel";
 import { type Goal, goalFor, type World } from "../../src/features/store3d/goldie/goals";
 import { STORE_CONFIG, STORE_ENV } from "../../src/features/store3d/env/hall";
 import { buildStoreLayout } from "../../src/features/store3d/layout";
@@ -92,4 +93,30 @@ test("his body: standing, trotting and sitting keep the paws on the floor", () =
   const shoulder = out.hipY + Math.sin(out.tilt) * (JOINT.shoulder[0] - JOINT.hip[0]) * S;
   assert.ok(Math.abs(shoulder - JOINT.shoulder[1] * S) < 0.03, `front paws ${((shoulder - JOINT.shoulder[1] * S) * 100).toFixed(1)} cm off the floor`);
   assert.equal(out.bob, 0);
+});
+
+test("Goldie stays at the shopper's side: in the picture, never in front of the trolley, never through them", () => {
+  const you = { x: 0, z: 0, yaw: 0 }; // looks towards -z
+  const free = (x: number, z: number): [number, number] => [x, z];
+  for (const tall of [false, true]) {
+    const spot = heelSpot(you, [1, -1], [0, 0], tall, free)!;
+    assert.ok(comfortable(you, spot[0], spot[1], tall), "a place he is happy with");
+    assert.ok(spot[0] > 0, "on the side he came from");
+    assert.ok(heelSpot(you, [-1, -1], [0, 0], tall, free)![0] < 0);
+  }
+  const ahead = heelSpot(you, [1, -1], [0, -3], false, free)!;
+  assert.ok(ahead[1] < heelSpot(you, [1, -1], [0, 0], false, free)![1] - 1, "further ahead while the shopper walks");
+  // A shelf 1.5 m ahead: he sits beside the shopper. A shelf on the right: he changes sides.
+  assert.ok(Math.abs(heelSpot(you, [1, -1], [0, 0], false, (x, z) => (z < -1.4 ? [x, -0.2] : [x, z]))![1]) < 1);
+  assert.ok(heelSpot(you, [1, -1], [0, 0], false, (x, z) => (x > 0.5 ? null : [x, z]))![0] < 0);
+  assert.equal(heelSpot(you, [1, -1], [0, 0], false, () => null), null);
+  // Behind them, called to the front: the way leads around, not through.
+  for (let [x, z] = [0.2, 3], n = 0; n < 40; n++) {
+    const to = around(you, [x, z], [1.25, -2.5]);
+    const far = Math.hypot(to[0] - x, to[1] - z);
+    if (far < 0.05) break;
+    [x, z] = [x + ((to[0] - x) / far) * 0.4, z + ((to[1] - z) / far) * 0.4];
+    assert.ok(Math.hypot(x, z) > 1.05, `too close: ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.ok(n < 39, "he gets there");
+  }
 });

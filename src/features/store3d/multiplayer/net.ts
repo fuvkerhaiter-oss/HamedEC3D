@@ -1,56 +1,57 @@
 "use client";
 
 /**
- * Shared 3D store: auto-matched rooms of up to ROOM_CAPACITY shoppers, avatars and proximity voice chat.
- *
- * - Matchmaking + presence + WebRTC signaling: Supabase Realtime (public broadcast/presence channels with the
- *   publishable key; no tables, no secrets). Rooms are `mm-store-room-<n>`; a shopper takes the first room
- *   with a free seat (see rooms.ts `mustMoveOn`).
- * - Voice + positions: a peer-to-peer WebRTC mesh (≤ 9 peers). Audio goes through Web Audio panners so voices
- *   come from the avatar (closer = louder). Positions use an unreliable data channel; Realtime broadcast is
- *   the low-rate fallback while a peer's data channel isn't open (e.g. a strict NAT without TURN).
+ * Rooms of the 3D store: up to 20 people see each other walk, dance and fill their trolleys, and can talk. Everything
+ * goes through our relay (tools/cloudflare/wego-rooms.js), never from person to person, so nobody learns another
+ * person's internet address. What travels: wire.ts. The sound: voice.ts.
  */
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { create } from "zustand";
-import { localChannel } from "./local-channel";
 import { cleanLook, type Look } from "@/lib/club/wardrobe";
 import { cleanEmote, emoteMs, type EmoteId } from "./emotes";
-import { multiplayerEnabled, VOICE_CONSENT_KEY } from "./rooms";
-import { BASKET_MAX, cleanBasket, cleanName, cleanPose, MAX_ROOMS, packBasket, mustMoveOn, packPose, randomColor, randomName, ROOM_CAPACITY, type AvatarKind, type MemberMeta, type Pose } from "./rooms";
+import { BASKET_MAX, cleanBasket, cleanName, packBasket, packPose, randomColor, randomName, roomsUrl, VOICE_CONSENT_KEY, type AvatarKind, type Pose } from "./rooms";
+import { dropVoice, hearVoice, micErrorMessage, openMic, stopVoices, unlockVoiceAudio, type Mic } from "./voice";
+import { encodeVoice, Gate, packStep, unpack } from "./wire";
 
+export { setListener, setVoicePosition, unlockVoiceAudio, voiceLevel } from "./voice";
+
+/** off: shopping alone, by choice or because there are no rooms here · unavailable: the relay can't be reached just now. */
 export type NetStatus = "off" | "connecting" | "online" | "unavailable";
 
-/** The slice of a Realtime channel this module uses (Supabase in production, local-channel.ts in dev without keys). */
-export interface Chan {
-  on(type: "presence" | "broadcast", filter: { event: string }, cb: (m: { payload: unknown }) => void): Chan;
-  subscribe(cb: (status: string) => void): Chan;
-  track(meta: Record<string, unknown>): Promise<unknown>;
-  presenceState(): Record<string, Record<string, unknown>[]>;
-  send(msg: { type: "broadcast"; event: string; payload: unknown }): Promise<unknown>;
-  remove(): void;
+export interface Member {
+  id: string;
+  name: string;
+  /** The character they walk around as; `color` and `avatar` are taken from it. */
+  look: Look;
+  color: string;
+  avatar: AvatarKind;
+  mic: boolean;
+  /** Most people in the room have muted them: the relay doesn't pass their voice on. */
+  silenced: boolean;
+  /** Product ids in their trolley (display only). */
+  basket: string[];
 }
-export interface Member { id: string; name: string; /** The character they walk around as; `color` and `avatar` are taken from it. */ look: Look; color: string; avatar: AvatarKind; mic: boolean; /** Product ids in their trolley (display only). */ basket: string[] }
 
 interface NetState {
   status: NetStatus;
   message: string | null;
   room: number | null;
   me: Member;
-  /** DEV only: same-browser test room (no Supabase keys). */
-  local: boolean;
-  /** Other shoppers in my room (seat order). */
+  /** The others in my room, in the order they came. */
   members: Member[];
   micOn: boolean;
   micError: string | null;
-  /** Ids of shoppers I muted. */
+  /** Ids of people I muted. */
   muted: string[];
-  /** The shopper asked to talk but has not accepted the voice notice yet (RoomHud shows it). */
+  /** I turned all voices off. */
+  deaf: boolean;
+  /** I want to talk but have not accepted the voice notice yet (RoomHud shows it). */
   voiceConsentNeeded: boolean;
-  /** Currently playing emote on my avatar (null when idle). */
+  /** The list of people is open (RoomHud). */
+  panel: boolean;
+  /** My dance (null = none). */
   myEmote: EmoteId | null;
 }
 
-const ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 const stored = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const store = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 
@@ -70,155 +71,153 @@ export const useNet = create<NetState>()(() => ({
   status: "off",
   message: null,
   room: null,
-  me: { id: ID, name: "Shopper", ...dressed(typeof window !== "undefined" ? storedLook() : cleanLook(null)), mic: false, basket: [] },
+  me: { id: "me", name: "Shopper", ...dressed(typeof window !== "undefined" ? storedLook() : cleanLook(null)), mic: false, silenced: false, basket: [] },
   members: [],
-  local: false,
   micOn: false,
   micError: null,
   muted: [],
+  deaf: false,
   voiceConsentNeeded: false,
+  panel: false,
   myEmote: null,
 }));
 
-/** Latest pose per remote shopper (mutable, read every frame by the avatars; never triggers renders). */
+/** Latest step per person (mutable, read every frame by the avatars; never triggers renders). */
 export const remotePoses = new Map<string, { pose: Pose; at: number }>();
-/** Active emote per remote shopper (mutable, read every frame by the avatars; never triggers renders). */
+/** Current dance per person (same). */
 export const remoteEmotes = new Map<string, { emote: EmoteId; startedAt: number }>();
 
-const ICE: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
-if (process.env.NEXT_PUBLIC_TURN_URL) {
-  ICE.push({ urls: process.env.NEXT_PUBLIC_TURN_URL, username: process.env.NEXT_PUBLIC_TURN_USERNAME, credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL });
-}
-
-interface PeerAudio { el: HTMLAudioElement; src?: MediaStreamAudioSourceNode; panner?: PannerNode; gain?: GainNode; analyser?: AnalyserNode; buf?: Uint8Array<ArrayBuffer> }
-interface Peer { id: string; pc: RTCPeerConnection; tx?: RTCRtpTransceiver; dc?: RTCDataChannel; ice: RTCIceCandidateInit[]; audio?: PeerAudio }
-
-let sb: SupabaseClient | null = null;
-let channel: Chan | null = null;
-let localMode = false;
-let roomNo = 0;
-let joinedAt = 0;
+let ws: WebSocket | null = null;
 let running = false;
-let micTrack: MediaStreamTrack | null = null;
-let voiceConsentAccepted = false;
-let audioCtx: AudioContext | null = null;
+let tries = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
+let beat: ReturnType<typeof setInterval> | undefined;
+const seats = new Map<number, string>();
+let mic: Mic | null = null;
 let myBasket: string[] = [];
-let basketTimer: ReturnType<typeof setTimeout> | null = null;
-let emoteTimer: ReturnType<typeof setTimeout> | null = null;
-const peers = new Map<string, Peer>();
-// Dev-only handle for browser testing.
-if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") (window as unknown as { __mmNet?: unknown }).__mmNet = { peers, remotePoses };
+let basketTimer: ReturnType<typeof setTimeout> | undefined;
+let emoteTimer: ReturnType<typeof setTimeout> | undefined;
 
-type Signal = { to: string; from: string; kind: "offer" | "answer" | "ice"; data: unknown };
-
-// ---------------------------------------------------------------- lifecycle
+// ── in and out
 
 export function startMultiplayer(): void {
-  if (running) return;
-  if (!multiplayerEnabled()) return; // stays "off": solo shopping, no peer connections (see rooms.ts)
+  if (running || typeof WebSocket === "undefined" || !roomsUrl(location.hostname)) return;
   running = true;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const me = { id: ID, name: cleanName(stored("mm-name") ?? randomName()), ...dressed(useNet.getState().me.look), mic: false, basket: myBasket };
-  store("mm-name", me.name);
+  const name = cleanName(stored("mm-name") ?? randomName());
+  store("mm-name", name);
+  const { me } = useNet.getState();
   store("mm-look", JSON.stringify(me.look));
-  useNet.setState({ me });
-  localMode = (!url || !key) && process.env.NODE_ENV !== "production" && typeof BroadcastChannel !== "undefined";
-  if (((!url || !key) && !localMode) || typeof RTCPeerConnection === "undefined") {
-    useNet.setState({ status: "unavailable", message: "Shared rooms aren't available on this device or server." });
-    return;
-  }
-  if (!localMode) {
-    sb ??= createClient(url!, key!, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        storageKey: "sb-multiplayer-auth",
-      },
-      realtime: { params: { eventsPerSecond: 20 } },
-    });
-  }
-  useNet.setState({ local: localMode });
-  joinRoom(1);
+  useNet.setState({ me: { ...me, name }, status: "connecting" });
+  tries = 0;
+  connect();
 }
 
 export function stopMultiplayer(): void {
   running = false;
-  leaveRoom();
-  micTrack?.stop();
-  micTrack = null;
-  audioCtx?.close().catch(() => {});
-  audioCtx = null;
-  useNet.setState({ status: "off", room: null, members: [], micOn: false });
+  clearTimeout(retry);
+  closeMic();
+  forget();
+  useNet.setState({ status: "off", room: null, members: [], message: null, panel: false });
 }
 
-function leaveRoom() {
-  for (const id of [...peers.keys()]) dropPeer(id);
+function forget() {
+  clearInterval(beat);
+  const old = ws;
+  ws = null;
+  old?.close();
+  seats.clear();
   remotePoses.clear();
   remoteEmotes.clear();
-  channel?.remove();
-  channel = null;
+  stopVoices();
 }
 
-function myMeta(): Record<string, unknown> {
-  const { me, micOn } = useNet.getState();
-  return { id: ID, name: me.name, look: me.look, joinedAt, mic: micOn, basket: packBasket(myBasket) };
+function connect() {
+  const url = roomsUrl(location.hostname);
+  if (!running || !url) return;
+  const s = new WebSocket(url);
+  ws = s;
+  s.binaryType = "arraybuffer";
+  s.onopen = () => {
+    const { me, micOn, deaf } = useNet.getState();
+    say({ t: "hi", name: me.name, look: me.look, basket: packBasket(myBasket), mic: micOn, deaf });
+    beat = setInterval(() => s.readyState === WebSocket.OPEN && s.send("ping"), 25_000);
+  };
+  s.onmessage = ({ data }) => {
+    if (s !== ws) return;
+    if (typeof data !== "string") return heard(data as ArrayBuffer);
+    if (data === "pong") return;
+    try {
+      told(JSON.parse(data) as Told);
+    } catch {
+      /* not from our relay */
+    }
+  };
+  s.onclose = () => {
+    if (s !== ws) return;
+    forget();
+    useNet.setState({ members: [], muted: [], room: null });
+    if (!running) return;
+    tries++;
+    useNet.setState(tries < 3 ? { status: "connecting" } : { status: "unavailable", message: "The rooms are resting just now. You can shop on your own; we keep trying." });
+    retry = setTimeout(connect, [1000, 2500, 8000, 20_000][tries - 1] ?? 60_000);
+  };
 }
 
-function joinRoom(n: number) {
-  if ((!sb && !localMode) || !running) return;
-  leaveRoom();
-  if (n > MAX_ROOMS) {
-    useNet.setState({ status: "unavailable", message: "The store is full right now." });
-    return;
+const say = (m: Record<string, unknown>) => void (ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m)));
+
+interface Card { id: string; slot: number; name: unknown; look: unknown; basket: unknown; mic: unknown; silenced: unknown }
+type Told = { t: "in"; you: string; room: number; people: Card[] } | { t: "join" | "person"; p: Card } | { t: "left"; id: string } | { t: "dance"; id: string; dance: unknown };
+
+/** What others send is never trusted: names, clothes and trolleys are cleaned here. */
+function member(c: Card): Member {
+  seats.set(c.slot, c.id);
+  return { id: c.id, name: cleanName(c.name), ...dressed(cleanLook(c.look)), mic: c.mic === true, silenced: c.silenced === true, basket: cleanBasket(c.basket) };
+}
+
+function told(m: Told) {
+  const { members, me } = useNet.getState();
+  if (m.t === "in") {
+    tries = 0;
+    lastSent = null;
+    useNet.setState({ status: "online", message: null, room: m.room, members: m.people.map(member), me: { ...me, id: m.you, silenced: false } });
+  } else if (m.t === "join") {
+    lastSent = null; // the newcomer should see where I stand
+    useNet.setState({ members: [...members.filter((x) => x.id !== m.p.id), member(m.p)] });
+  } else if (m.t === "person") {
+    if (m.p.id === me.id) useNet.setState({ me: { ...me, silenced: m.p.silenced === true } });
+    else {
+      const now = member(m.p);
+      useNet.setState({ members: members.map((x) => (x.id === now.id ? now : x)) });
+    }
+  } else if (m.t === "left") {
+    remotePoses.delete(m.id);
+    remoteEmotes.delete(m.id);
+    dropVoice(m.id);
+    for (const [seat, id] of seats) if (id === m.id) seats.delete(seat);
+    useNet.setState((s) => ({ members: s.members.filter((x) => x.id !== m.id), muted: s.muted.filter((x) => x !== m.id) }));
+  } else if (m.t === "dance") {
+    const emote = cleanEmote(m.dance);
+    if (emote) remoteEmotes.set(m.id, { emote, startedAt: performance.now() });
+    else remoteEmotes.delete(m.id);
   }
-  roomNo = n;
-  joinedAt = Date.now();
-  useNet.setState({ status: "connecting", room: null, members: [] });
-  const name = `mm-store-room-${n}`;
-  let ch: Chan;
-  if (localMode || !sb) ch = localChannel(name, ID);
-  else {
-    const client = sb;
-    const rc = client.channel(name, { config: { presence: { key: ID }, broadcast: { self: false } } });
-    ch = Object.assign(rc, { remove: () => void client.removeChannel(rc) }) as unknown as Chan;
-  }
-  channel = ch;
-  ch.on("presence", { event: "sync" }, () => ch === channel && onSync(ch))
-    .on("broadcast", { event: "sig" }, ({ payload }) => ch === channel && onSignal(payload as Signal))
-    .on("broadcast", { event: "pose" }, ({ payload }) => ch === channel && onBroadcastPose(payload as { from: string; p: unknown }))
-    .on("broadcast", { event: "emote" }, ({ payload }) => ch === channel && onBroadcastEmote(payload as { from: string; e: unknown }))
-    .subscribe((status) => {
-      if (ch !== channel) return;
-      if (status === "SUBSCRIBED") ch.track(myMeta()).catch(() => {});
-      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        useNet.setState({ status: "unavailable", message: "Couldn't reach the shared room. You're shopping solo." });
-      }
-    });
 }
 
-function onSync(ch: Chan) {
-  const state = ch.presenceState() as Record<string, Partial<MemberMeta & { look: unknown; mic: boolean; basket: unknown }>[]>;
-  const all = Object.entries(state).map(([key, metas]) => {
-    const m = metas[0]!;
-    return { id: key, name: cleanName(m.name), ...dressed(cleanLook(m.look)), joinedAt: Number(m.joinedAt) || 0, mic: !!m.mic, basket: cleanBasket(m.basket) };
-  });
-  if (!all.some((m) => m.id === ID)) return; // my own track hasn't landed yet
-  if (mustMoveOn(all, ID, ROOM_CAPACITY)) return joinRoom(roomNo + 1);
-  const others = all.filter((m) => m.id !== ID).sort((a, b) => a.joinedAt - b.joinedAt);
-  useNet.setState({ status: "online", message: null, room: roomNo, members: others.map(({ id, name, look, color, avatar, mic, basket }) => ({ id, name, look, color, avatar, mic, basket })) });
-  const ids = new Set(others.map((m) => m.id));
-  for (const id of [...peers.keys()]) if (!ids.has(id)) dropPeer(id);
-  for (const id of ids) if (!peers.has(id) && ID < id) void callPeer(id); // lower id makes the offer
+function heard(data: ArrayBuffer) {
+  const m = unpack(data);
+  const id = m && seats.get(m.seat);
+  if (!id) return;
+  if (m.kind === "step") remotePoses.set(id, { pose: m.pose, at: performance.now() });
+  else hearVoice(id, m.frame);
 }
 
-/** Rename myself (persisted). */
+// ── me
+
+/** Rename myself (kept in this browser). */
 export function setMyName(raw: string): void {
   const name = cleanName(raw);
   store("mm-name", name);
   useNet.setState((s) => ({ me: { ...s.me, name } }));
-  channel?.track(myMeta()).catch(() => {});
+  say({ t: "me", name });
 }
 
 /** What my character looks like (kept in this browser, shown to the others in my room). What may be worn: ../wardrobe/wearing. */
@@ -226,354 +225,110 @@ export function setMyLook(raw: Look): void {
   const look = cleanLook(raw);
   store("mm-look", JSON.stringify(look));
   useNet.setState((s) => ({ me: { ...s.me, ...dressed(look) } }));
-  channel?.track(myMeta()).catch(() => {});
+  say({ t: "me", look });
 }
 
-/** My trolley contents (product ids) for the other shoppers; debounced so a burst of adds is one presence update. */
+/** What is in my trolley, for the others; a burst of adds is one message. */
 export function setMyBasket(productIds: readonly string[]): void {
   const next = productIds.slice(0, BASKET_MAX);
   if (next.length === myBasket.length && next.every((id, i) => id === myBasket[i])) return;
   myBasket = next;
-  if (basketTimer) clearTimeout(basketTimer);
-  basketTimer = setTimeout(() => {
-    basketTimer = null;
-    channel?.track(myMeta()).catch(() => {});
-  }, 350);
+  clearTimeout(basketTimer);
+  basketTimer = setTimeout(() => say({ t: "me", basket: packBasket(myBasket) }), 350);
 }
 
-// ---------------------------------------------------------------- WebRTC
-
-function send(sig: Omit<Signal, "from">) {
-  channel?.send({ type: "broadcast", event: "sig", payload: { ...sig, from: ID } }).catch(() => {});
-}
-
-function newPeer(id: string): Peer {
-  dropPeer(id);
-  const pc = new RTCPeerConnection({ iceServers: ICE });
-  const peer: Peer = { id, pc, ice: [] };
-  peers.set(id, peer);
-  pc.onicecandidate = (e) => e.candidate && send({ to: id, kind: "ice", data: e.candidate.toJSON() });
-  pc.ontrack = (e) => attachAudio(peer, e.streams[0] ?? new MediaStream([e.track]));
-  pc.ondatachannel = (e) => setupDc(peer, e.channel);
-  pc.onconnectionstatechange = () => {
-    if (pc.connectionState !== "failed" || peers.get(id) !== peer) return;
-    // Retry once the dust settles (the offerer re-calls; the answerer waits for the new offer).
-    setTimeout(() => { if (peers.get(id) === peer && ID < id && useNet.getState().members.some((m) => m.id === id)) void callPeer(id); }, 3000);
-  };
-  return peer;
-}
-
-function setupDc(peer: Peer, dc: RTCDataChannel) {
-  peer.dc = dc;
-  dc.onmessage = (e) => {
-    const data = safeJson(e.data);
-    if (data && typeof data === "object" && !Array.isArray(data) && "e" in data) {
-      applyRemoteEmote(peer.id, (data as { e: unknown }).e);
-      return;
-    }
-    const pose = cleanPose(data);
-    if (pose) remotePoses.set(peer.id, { pose, at: performance.now() });
-  };
-}
-
-async function callPeer(id: string) {
-  const peer = newPeer(id);
-  peer.tx = peer.pc.addTransceiver("audio", { direction: "sendrecv" });
-  if (micTrack) await peer.tx.sender.replaceTrack(micTrack);
-  setupDc(peer, peer.pc.createDataChannel("pose", { ordered: false, maxRetransmits: 0 }));
-  await peer.pc.setLocalDescription(await peer.pc.createOffer());
-  send({ to: id, kind: "offer", data: peer.pc.localDescription?.toJSON() });
-}
-
-async function onSignal(sig: Signal) {
-  if (!sig || sig.to !== ID || typeof sig.from !== "string") return;
-  try {
-    if (sig.kind === "offer") {
-      const peer = newPeer(sig.from); // a fresh offer always means a fresh connection
-      await peer.pc.setRemoteDescription(sig.data as RTCSessionDescriptionInit);
-      peer.tx = peer.pc.getTransceivers().find((t) => t.receiver.track?.kind === "audio") ?? peer.pc.getTransceivers()[0];
-      if (peer.tx) {
-        peer.tx.direction = "sendrecv"; // lets the mic start later with replaceTrack, no renegotiation
-        if (micTrack) await peer.tx.sender.replaceTrack(micTrack);
-      }
-      await peer.pc.setLocalDescription(await peer.pc.createAnswer());
-      send({ to: sig.from, kind: "answer", data: peer.pc.localDescription?.toJSON() });
-      await flushIce(peer);
-    } else if (sig.kind === "answer") {
-      const peer = peers.get(sig.from);
-      if (!peer || peer.pc.signalingState !== "have-local-offer") return;
-      await peer.pc.setRemoteDescription(sig.data as RTCSessionDescriptionInit);
-      await flushIce(peer);
-    } else if (sig.kind === "ice") {
-      const peer = peers.get(sig.from);
-      if (!peer) return;
-      const c = sig.data as RTCIceCandidateInit;
-      if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(c);
-      else peer.ice.push(c);
-    }
-  } catch {
-    /* a malformed or stale signal; the connection retries on failure */
-  }
-}
-
-async function flushIce(peer: Peer) {
-  for (const c of peer.ice.splice(0)) await peer.pc.addIceCandidate(c).catch(() => {});
-}
-
-function dropPeer(id: string) {
-  const peer = peers.get(id);
-  if (!peer) return;
-  peers.delete(id);
-  remotePoses.delete(id);
-  peer.dc?.close();
-  peer.pc.close();
-  const a = peer.audio;
-  if (a) {
-    a.el.srcObject = null;
-    a.src?.disconnect();
-    a.panner?.disconnect();
-    a.gain?.disconnect();
-  }
-}
-
-const safeJson = (s: unknown) => { try { return JSON.parse(String(s)); } catch { return null; } };
-
-// ---------------------------------------------------------------- positions
-
-let lastDc = 0;
-let lastBroadcast = 0;
+/** How often others get my steps (ms). They walk smoothly in between (RemotePlayers). */
+export const STEP_MS = 200;
+let lastAt = 0;
 let lastSent: Pose | null = null;
 
-/** Called every frame with the local camera pose; throttles itself (10 Hz P2P, ≤ 2.5 Hz broadcast fallback). */
+/** Called every frame with where I am; sends only while I move, at most five times a second. */
 export function sendPose(x: number, y: number, z: number, yaw: number, now: number): void {
-  if (!channel || peers.size === 0 || now - lastDc < 100) return;
-  lastDc = now;
+  if (now - lastAt < STEP_MS || ws?.readyState !== WebSocket.OPEN || !useNet.getState().members.length) return;
   const pose = packPose(x, y, z, yaw);
-  const msg = JSON.stringify(pose);
-  let needsFallback = false;
-  for (const p of peers.values()) {
-    if (p.dc?.readyState === "open") p.dc.send(msg);
-    else needsFallback = true;
-  }
-  const moved = !lastSent || pose.some((v, i) => Math.abs(v - lastSent![i]!) > 0.02);
-  if (needsFallback && now - lastBroadcast > 400 && (moved || now - lastBroadcast > 8000)) {
-    lastBroadcast = now;
-    lastSent = pose;
-    channel.send({ type: "broadcast", event: "pose", payload: { from: ID, p: pose } }).catch(() => {});
-  }
+  if (lastSent && pose.every((v, i) => Math.abs(v - lastSent![i]!) < 0.03)) return;
+  lastAt = now;
+  lastSent = pose;
+  ws.send(packStep(pose));
 }
 
-function applyRemoteEmote(from: string, raw: unknown) {
-  if (raw === null) {
-    remoteEmotes.delete(from);
-    return;
-  }
-  const emote = cleanEmote(raw);
-  if (emote) remoteEmotes.set(from, { emote, startedAt: performance.now() });
-}
-
-function onBroadcastEmote(msg: { from: string; e: unknown }) {
-  if (!msg || typeof msg.from !== "string" || msg.from === ID) return;
-  applyRemoteEmote(msg.from, msg.e);
-}
-
-/** Trigger (or stop, if null / same emote) an emote on my avatar and broadcast it to everyone in the room. */
+/** Starts a dance (or ends it: null, or the same one again); everyone in the room sees it. */
 export function triggerEmote(emote: EmoteId | null): void {
-  const cur = useNet.getState().myEmote;
-  const next = emote && emote === cur ? null : emote;
-  if (emoteTimer) {
-    clearTimeout(emoteTimer);
-    emoteTimer = null;
-  }
+  const next = emote && emote === useNet.getState().myEmote ? null : emote;
+  clearTimeout(emoteTimer);
   useNet.setState({ myEmote: next });
-  if (next) {
-    emoteTimer = setTimeout(() => {
-      emoteTimer = null;
-      useNet.setState({ myEmote: null });
-    }, emoteMs(next));
-  }
-  const msg = JSON.stringify({ e: next });
-  for (const p of peers.values()) {
-    if (p.dc?.readyState === "open") {
-      try { p.dc.send(msg); } catch { /* ignore */ }
-    }
-  }
-  channel?.send({ type: "broadcast", event: "emote", payload: { from: ID, e: next } }).catch(() => {});
+  if (next) emoteTimer = setTimeout(() => useNet.setState({ myEmote: null }), emoteMs(next));
+  say({ t: "dance", dance: next });
 }
 
-function onBroadcastPose(msg: { from: string; p: unknown }) {
-  if (!msg || typeof msg.from !== "string" || !peers.has(msg.from)) return;
-  if (peers.get(msg.from)!.dc?.readyState === "open") return; // the P2P stream is fresher
-  const pose = cleanPose(msg.p);
-  if (pose) remotePoses.set(msg.from, { pose, at: performance.now() });
+// ── voice
+
+/** Mutes someone for me. When most people in the room do, the relay stops passing their voice on. */
+export function setPeerMuted(id: string, on: boolean): void {
+  useNet.setState((s) => ({ muted: on ? [...new Set([...s.muted, id])] : s.muted.filter((x) => x !== id) }));
+  if (on) dropVoice(id);
+  say({ t: "mute", id, on });
 }
 
-// ---------------------------------------------------------------- voice
-
-/** Call inside a click/tap: browsers (iOS especially) only start audio after a user gesture. */
-export function unlockVoiceAudio(): void {
-  if (!audioCtx) {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    audioCtx = new Ctx();
-    for (const p of peers.values()) if (p.audio && !p.audio.src) wireSpatial(p.id, p.audio);
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
-  for (const p of peers.values()) p.audio?.el.play().catch(() => {});
+/** Turns all voices off for me (or on again); it says nothing about anyone. */
+export function setDeaf(deaf: boolean): void {
+  useNet.setState({ deaf });
+  if (deaf) stopVoices();
+  say({ t: "me", deaf });
 }
 
-function attachAudio(peer: Peer, stream: MediaStream) {
-  const el = peer.audio?.el ?? new Audio();
-  el.autoplay = true;
-  el.setAttribute("playsinline", "");
-  el.srcObject = stream;
-  peer.audio = { el };
-  if (audioCtx) wireSpatial(peer.id, peer.audio);
-  else el.muted = mutedPeers.has(peer.id); // no Web Audio yet: play directly (non-spatial) until unlocked
-  el.play().catch(() => {});
+function closeMic() {
+  mic?.stop();
+  mic = null;
+  useNet.setState({ micOn: false });
 }
 
-function wireSpatial(id: string, a: PeerAudio) {
-  if (!audioCtx || !(a.el.srcObject instanceof MediaStream)) return;
-  // Chrome only feeds a remote WebRTC stream into Web Audio while a (muted) media element plays it.
-  a.el.muted = true;
-  a.src = audioCtx.createMediaStreamSource(a.el.srcObject);
-  a.analyser = audioCtx.createAnalyser();
-  a.analyser.fftSize = 256;
-  a.buf = new Uint8Array(new ArrayBuffer(a.analyser.fftSize));
-  a.panner = new PannerNode(audioCtx, { panningModel: "HRTF", distanceModel: "inverse", refDistance: 2.5, maxDistance: 40, rolloffFactor: 1.1 });
-  a.gain = new GainNode(audioCtx, { gain: mutedPeers.has(id) ? 0 : 1 });
-  a.src.connect(a.analyser);
-  a.src.connect(a.panner).connect(a.gain).connect(audioCtx.destination);
-}
-
-/** Shoppers I've muted (this visit only). Muting is local: it only silences them for me. */
-const mutedPeers = new Set<string>();
-
-export function setPeerMuted(id: string, muted: boolean): void {
-  if (muted) mutedPeers.add(id);
-  else mutedPeers.delete(id);
-  const a = peers.get(id)?.audio;
-  if (a?.gain) a.gain.gain.value = muted ? 0 : 1;
-  else if (a) a.el.muted = muted;
-  useNet.setState({ muted: [...mutedPeers] });
-}
-
-function setParam(p: AudioParam | undefined, v: number) {
-  if (p && audioCtx) p.setTargetAtTime(v, audioCtx.currentTime, 0.05);
-}
-
-export function setListener(x: number, y: number, z: number, fx: number, fz: number): void {
-  const l = audioCtx?.listener;
-  if (!l) return;
-  if (l.positionX) {
-    setParam(l.positionX, x); setParam(l.positionY, y); setParam(l.positionZ, z);
-    setParam(l.forwardX, fx); setParam(l.forwardY, 0); setParam(l.forwardZ, fz);
-    setParam(l.upX, 0); setParam(l.upY, 1); setParam(l.upZ, 0);
-  } else {
-    l.setPosition(x, y, z);
-    l.setOrientation(fx, 0, fz, 0, 1, 0);
-  }
-}
-
-export function setVoicePosition(id: string, x: number, y: number, z: number): void {
-  const p = peers.get(id)?.audio?.panner;
-  if (!p) return;
-  setParam(p.positionX, x); setParam(p.positionY, y); setParam(p.positionZ, z);
-}
-
-/** 0..1 loudness of a shopper's voice right now (drives the speaking ring). */
-export function voiceLevel(id: string): number {
-  const a = peers.get(id)?.audio;
-  if (!a?.analyser || !a.buf) return 0;
-  a.analyser.getByteTimeDomainData(a.buf);
-  let sum = 0;
-  for (let i = 0; i < a.buf.length; i++) { const d = (a.buf[i]! - 128) / 128; sum += d * d; }
-  return Math.min(1, Math.sqrt(sum / a.buf.length) * 6);
-}
-
-function micErrorMessage(err: unknown): string {
-  const name = err instanceof Error ? err.name : "";
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No microphone found. Connect a mic and try again.";
-  }
-  if (name === "NotReadableError" || name === "TrackStartError") {
-    return "Your microphone is busy or unavailable in another app.";
-  }
-  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-    return "Microphone blocked. Allow it in your browser's site settings to talk.";
-  }
-  return "Couldn't start microphone. Check your browser settings and try again.";
-}
-
-async function openMicTrack(): Promise<MediaStreamTrack> {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    const track = stream.getAudioTracks()[0];
-    if (!track) throw new Error("no track");
-    return track;
-  } catch (err) {
-    if (err instanceof Error && (err.name === "OverconstrainedError" || err.name === "ConstraintNotSatisfiedError")) {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const track = stream.getAudioTracks()[0];
-      if (!track) throw new Error("no track");
-      return track;
-    }
-    throw err;
-  }
-}
-
+let opening = false;
 export async function toggleMic(): Promise<void> {
   unlockVoiceAudio();
-  if (micTrack) {
-    micTrack.onended = null;
-    micTrack.stop();
-    micTrack = null;
-    for (const p of peers.values()) await p.tx?.sender.replaceTrack(null).catch(() => {});
-    useNet.setState({ micOn: false, micError: null });
-  } else {
-    if (!voiceConsentAccepted && stored(VOICE_CONSENT_KEY) !== "yes") {
-      useNet.setState({ voiceConsentNeeded: true });
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      useNet.setState({ micError: "This browser can't use a microphone here (HTTPS is required)." });
-      return;
-    }
+  if (opening) return;
+  if (mic) {
+    closeMic();
     useNet.setState({ micError: null });
-    try {
-      const track = await openMicTrack();
-      micTrack = track;
-      track.onended = () => {
-        if (micTrack !== track) return;
-        micTrack = null;
-        for (const p of peers.values()) void p.tx?.sender.replaceTrack(null).catch(() => {});
-        useNet.setState({ micOn: false });
-        channel?.track(myMeta()).catch(() => {});
-      };
-      for (const p of peers.values()) await p.tx?.sender.replaceTrack(track).catch(() => {});
-      useNet.setState({ micOn: true, micError: null });
-    } catch (err) {
-      useNet.setState({ micError: micErrorMessage(err) });
-      return;
-    }
+    return say({ t: "me", mic: false });
   }
-  channel?.track(myMeta()).catch(() => {});
+  if (stored(VOICE_CONSENT_KEY) !== "yes" && !accepted) return useNet.setState({ voiceConsentNeeded: true });
+  opening = true;
+  useNet.setState({ micError: null });
+  try {
+    const gate = new Gate();
+    const state = { index: 0 };
+    const opened = await openMic(
+      (frame) => {
+        for (const f of gate.hear(frame)) {
+          const packed = encodeVoice(f, state);
+          // A slow connection drops words rather than piling them up.
+          if (ws?.readyState === WebSocket.OPEN && ws.bufferedAmount < 12_000) ws.send(packed);
+        }
+      },
+      () => {
+        closeMic();
+        say({ t: "me", mic: false });
+      },
+    );
+    if (!running) return opened.stop();
+    mic = opened;
+    useNet.setState({ micOn: true });
+    say({ t: "me", mic: true });
+  } catch (err) {
+    useNet.setState({ micError: micErrorMessage(err) });
+  } finally {
+    opening = false;
+  }
 }
 
+let accepted = false;
 /** The shopper accepted the voice notice: remember it and open the microphone. */
 export async function acceptVoiceNotice(): Promise<void> {
-  voiceConsentAccepted = true;
+  accepted = true;
   store(VOICE_CONSENT_KEY, "yes");
   useNet.setState({ voiceConsentNeeded: false });
   await toggleMic();
 }
 
-export function declineVoiceNotice(): void {
-  useNet.setState({ voiceConsentNeeded: false });
-}
-
-/** Silence everyone in the room for me (local only), or undo it. */
-export function setAllMuted(muted: boolean): void {
-  for (const m of useNet.getState().members) setPeerMuted(m.id, muted);
-}
+export const declineVoiceNotice = (): void => useNet.setState({ voiceConsentNeeded: false });

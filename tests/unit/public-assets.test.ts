@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import known from "./public-assets.json";
 
-const files = ["audio", "fonts", "images", "models", "video"].flatMap((dir) =>
+const files = ["audio", "fonts", "images", "models", "video", "voice"].flatMap((dir) =>
   readdirSync(`public/${dir}`, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => `${e.parentPath}/${e.name}`.replaceAll("\\", "/").slice("public/".length)),
 );
 const hash = (f: string) => {

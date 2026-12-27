@@ -49,7 +49,7 @@ export default async function StorePage() {
           <p>The 3D store needs JavaScript and WebGL. <Link href="/catalog">Shop the same products in the catalog</Link>.</p>
         </div>
       </noscript>
-      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops, champions, saver: settings.saver, assistant: assistant.shoppers }} />
+      <StoreClient catalog={{ categories, products, supporters: settings.supporters, shops, champions, saver: settings.saver, assistant: assistant.shoppers, dog: assistant.dog }} />
     </>
   );
 }

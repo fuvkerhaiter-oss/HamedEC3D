@@ -35,6 +35,7 @@ function Icon({ d, className = "" }: { d: string; className?: string }) {
 
 const ICON = {
   mouse: "M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6Zm0 0v5",
+  people: "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0M16 4.500a3.500 3.500 0 0 1 0 6.500M17.500 14.500A6 6 0 0 1 21 20",
   stick: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
   drag: "M5 12h14M12 5v14M8 8l-3 4 3 4M16 8l3 4-3 4",
   hand: "M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5v-6a1.5 1.5 0 0 1 3 0V11m0-4.5a1.5 1.5 0 0 1 3 0V13a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5.2-3l-2.1-3.7a1.5 1.5 0 0 1 2.6-1.5L8 13",
@@ -174,7 +175,8 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <TouchRow icon={ICON.hand} title="Hand button" label="See the product in front of you" />
                 <TouchRow icon={ICON.cart} title="Cart button" label="Review your cart & pay" />
                 <TouchRow icon={ICON.map} title="Round map" label="Tap it to see the whole mall" />
-                {goldie && <TouchRow icon={ICON.hand} title="Goldie, the golden dog" label="Tap him: he walks you to anything" />}
+                {goldie && <TouchRow icon={ICON.hand} title="Goldie button" label="Ask the golden dog at your side anything" />}
+                <TouchRow icon={ICON.people} title="People and microphone" label="At the top: who is here, talk, mute" />
               </ul>
             ) : (
               <ul className="mt-1 grid divide-y divide-[#ecebe3] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
@@ -189,7 +191,8 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 <Row keys={<Key>G</Key>} label="Dance" hint="Or a number key" />
                 <Row keys={<Key>C</Key>} label="Open cart" />
                 <Row keys={<Key>M</Key>} label="Music on / off" />
-                <Row keys={<Key>V</Key>} label="Talk (mic on / off)" hint="With other shoppers in your room" />
+                <Row keys={<Key>V</Key>} label="Talk (mic on / off)" hint="With the people in your room" />
+                <Row keys={<Key>P</Key>} label="People in your room" hint="Up to 20 · mute anyone" />
                 <Row keys={<Key wide>Esc</Key>} label="Pause" hint="Shows this menu" />
               </ul>
             )}

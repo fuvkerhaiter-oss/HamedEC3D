@@ -6,6 +6,8 @@ import { interactWithTarget, openCartFromStore } from "../actions";
 import { joystickVector, resetTouchInput, SPRINT_FROM, touchInput } from "../input/touch-input";
 import { useStoreUi } from "../ui-store";
 import { useClawGame } from "../wing/claw-machine";
+import { GoldieIcon } from "@/features/agent/GoldieIcon";
+import { talkToGoldie, useGoldie } from "../goldie/goldie-store";
 
 /** Knob travel radius (px). The base is drawn a bit larger than this. */
 const TRAVEL = 52;
@@ -251,7 +253,7 @@ function RoundButton({
           </span>
         )}
       </button>
-      {caption && <span className="pointer-events-none text-[10px] font-medium uppercase tracking-wider text-white drop-shadow">{caption}</span>}
+      {caption && <span className="pointer-events-none whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-white drop-shadow">{caption}</span>}
     </div>
   );
 }
@@ -260,6 +262,7 @@ function ActionButtons() {
   const target = useStoreUi((s) => s.target);
   const clawPhase = useClawGame((s) => s.phase);
   const count = useCart((s) => cartCount(s.lines));
+  const goldie = useGoldie((s) => s.on);
   const interactCaption = target ? (target.kind === "product" || target.kind === "tenantProduct" ? "Inspect" : target.kind === "claw" ? (clawPhase === "idle" ? "Play" : clawPhase === "aimX" || clawPhase === "aimZ" ? "Stop" : "Wait") : target.kind === "wheel" ? "Spin" : target.kind === "shop" ? (target.rented ? "Info" : "Rent") : "Checkout") : "Interact";
 
   return (
@@ -269,9 +272,17 @@ function ActionButtons() {
         right: "calc(env(safe-area-inset-right, 0px) + clamp(14px, 4vw, 36px))",
         bottom: "calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 4vh, 36px))",
         gridTemplateColumns: "auto auto",
-        gridTemplateAreas: '"cart cam" "interact interact"',
+        gridTemplateAreas: goldie ? '"goldie goldie" "cart cam" "interact interact"' : '"cart cam" "interact interact"',
       }}
     >
+      {/* Beside the others when the phone lies on its side: there is no height for a third row. */}
+      {goldie && (
+        <div className="justify-self-end [grid-area:goldie] short:absolute short:bottom-0 short:right-[calc(100%+0.75rem)] short:[grid-area:auto]">
+          <RoundButton label="Ask Goldie anything" onPress={talkToGoldie} caption="Ask Goldie">
+            <GoldieIcon size={50} className="rounded-full" />
+          </RoundButton>
+        </div>
+      )}
       <div style={{ gridArea: "cart" }}>
         <RoundButton label={`Open cart, ${count} item${count === 1 ? "" : "s"}`} onPress={openCartFromStore} badge={count} caption="Cart">
           <CartIcon />

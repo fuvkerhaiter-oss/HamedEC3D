@@ -8,6 +8,7 @@ import { MAX_MESSAGE, type AgentCard, type Audience } from "@/lib/agent/events";
 import { resizedImageUrl } from "@/lib/catalog/image";
 import { guideLink } from "@/lib/store-guide";
 import { type Entry, useAgent } from "./agent-store";
+import { ChartCard } from "./ChartCard";
 import { GoldieIcon } from "./GoldieIcon";
 import { PageLink } from "./PageLink";
 import { useGuideHost } from "./guide-host";
@@ -15,6 +16,7 @@ import { RichText } from "./RichText";
 
 const START: Record<Audience, { hello: string; ideas: string[] }> = {
   shopper: { hello: "Hi, I'm Goldie. I can find the right thing for your pet, fill your cart, check your order, or run ahead of you to any shelf of our 3D store.", ideas: ["Help me find something for my dog", "Where is my order?", "What does delivery cost?", "I want to return something"] },
+  owner: { hello: "Hi, I'm Goldie. I read your real numbers, draw them for you, and search the internet for products and ideas that fit your customers.", ideas: ["How is my shop doing? Show me a chart", "Which product would be good for my customers?", "Where do my visitors come from?", "What do people ask that you can't answer?"] },
   renter: { hello: "Hi, I'm Goldie. I can set up your shop with you: write your products, check what's missing and explain your numbers.", ideas: ["What should I do next?", "Write a new product with me", "How is my shop doing?", "Open my shop to shoppers"] },
 };
 
@@ -226,6 +228,17 @@ function Card({ card, choice, busy, leave, decide }: { card: AgentCard; choice?:
           <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber"><ShoppingCart className="h-[18px] w-[18px]" /></span>
           <span className="min-w-0 flex-1"><b>In your cart:</b> {card.quantity} × {card.name}</span>
           <button type="button" onClick={() => { leave(); useCart.getState().setOpen(true); }} className="shrink-0 font-semibold underline underline-offset-2">See cart</button>
+        </div>
+      );
+    case "chart":
+      return <ChartCard chart={card.chart} />;
+    case "sources":
+      return (
+        <div className="text-sm">
+          <p className="text-ink-soft">I read these pages:</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {card.items.map((s) => <li key={s.url} className="max-w-full"><a href={s.url} title={s.title} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-8 items-center gap-1 rounded-full bg-white px-3 ring-1 ring-line transition hover:ring-ink"><span className="truncate">{s.site}</span><ArrowUpRight aria-hidden className="h-3.5 w-3.5 shrink-0" /></a></li>)}
+          </ul>
         </div>
       );
     case "plan":

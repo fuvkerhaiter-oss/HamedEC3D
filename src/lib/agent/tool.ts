@@ -21,10 +21,14 @@ export interface ToolContext {
   user: { id: string; email: string } | null;
   /** Renter dashboard only. */
   shop: { tenant: TenantRow; leases: LeaseRow[] } | null;
+  /** Admin area only: what this admin may see. */
+  admin?: { permissions: ReadonlySet<string> } | null;
   market: MarketId;
   cart: CartLineInput[];
   /** Products it looked up in this answer: one it names gets its card, with the way into the 3D store, even if it forgot to show it. */
   found: Map<string, ProductCard>;
+  /** Everything it had in front of it so far in this chat (set by the brain). */
+  sources?: () => string[];
   show(card: AgentCard): void;
   emit(event: AgentEvent): void;
 }

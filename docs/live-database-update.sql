@@ -589,12 +589,34 @@ $update$;
 end if;
 end $step$;
 
+-- ═════════ 20261229000001_ai_agent_owner.sql ═════════
+do $step$ begin
+if not exists (select 1 from pg_constraint where conname = 'agent_conversations_audience_check' and pg_get_constraintdef(oid) like '%owner%') then
+execute $update$
+-- AI assistant: the owner can chat with Goldie in the admin area (audience 'owner'), about the shop's own numbers.
+-- Only widens three checks; no data is changed.
+--
+-- Rollback (manual, if ever needed): delete the rows with audience = 'owner', then put the three checks back to
+--   check (audience in ('shopper', 'renter')).
+
+alter table public.agent_conversations drop constraint if exists agent_conversations_audience_check;
+alter table public.agent_conversations add constraint agent_conversations_audience_check check (audience in ('shopper', 'renter', 'owner'));
+
+alter table public.agent_gaps drop constraint if exists agent_gaps_audience_check;
+alter table public.agent_gaps add constraint agent_gaps_audience_check check (audience in ('shopper', 'renter', 'owner'));
+
+alter table public.agent_memories drop constraint if exists agent_memories_audience_check;
+alter table public.agent_memories add constraint agent_memories_audience_check check (audience in ('shopper', 'renter', 'owner'));
+$update$;
+end if;
+end $step$;
+
 -- Tell the Supabase command line these are done (only where it kept track of the earlier ones).
 do $history$ begin
 if to_regclass('supabase_migrations.schema_migrations') is not null then
   execute $update$
   insert into supabase_migrations.schema_migrations (version, name)
-  select v.version, v.name from (values ('20261208000001', 'pet_categories'), ('20261209000001', 'launch_signups'), ('20261218000001', 'rental_trials'), ('20261223000001', 'rewards_club'), ('20261225000001', 'club_wardrobe'), ('20261226000001', 'tenant_dropshipping'), ('20261227000001', 'tenant_checkout'), ('20261227000002', 'tenant_commission'), ('20261228000001', 'ai_agent')) as v(version, name)
+  select v.version, v.name from (values ('20261208000001', 'pet_categories'), ('20261209000001', 'launch_signups'), ('20261218000001', 'rental_trials'), ('20261223000001', 'rewards_club'), ('20261225000001', 'club_wardrobe'), ('20261226000001', 'tenant_dropshipping'), ('20261227000001', 'tenant_checkout'), ('20261227000002', 'tenant_commission'), ('20261228000001', 'ai_agent'), ('20261229000001', 'ai_agent_owner')) as v(version, name)
    where exists (select 1 from supabase_migrations.schema_migrations where version = '20261207000001')
   on conflict (version) do nothing
   $update$;
@@ -621,6 +643,8 @@ union all
 select 'database' as what, 'tenant_commission' as name, case when to_regclass('public.tenant_withdrawals') is null then 'MISSING' else 'done' end as result
 union all
 select 'database' as what, 'ai_agent' as name, case when to_regclass('public.agent_conversations') is null then 'MISSING' else 'done' end as result
+union all
+select 'database' as what, 'ai_agent_owner' as name, case when not exists (select 1 from pg_constraint where conname = 'agent_conversations_audience_check' and pg_get_constraintdef(oid) like '%owner%') then 'MISSING' else 'done' end as result
 union all
 select 'booking', shop_id || ' ' || reference, status || ' until ' || coalesce(to_char(ends_at, 'YYYY-MM-DD'), '?')
   from public.shop_leases

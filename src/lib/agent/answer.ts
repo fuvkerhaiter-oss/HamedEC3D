@@ -9,6 +9,7 @@ import type { Message, ModelLine } from "./model";
 import { appNote, systemPrompt } from "./prompt";
 import { closeAction, countAnswer, decideAction, finishTurn, listMemories, loadMessages, openConversation, proposeAction, recordSpend, renewConversation, spentToday, startConversation } from "./store";
 import { type AgentTool, resultText, toolDefinitions, type ToolContext, ToolProblem } from "./tool";
+import { OWNER_TOOLS } from "./tools/owner";
 import { RENTER_TOOLS } from "./tools/renter";
 import { SHOPPER_TOOLS } from "./tools/shopper";
 
@@ -34,6 +35,7 @@ export interface AnswerInput {
   body: AgentRequest;
   user: ToolContext["user"];
   shop: ToolContext["shop"];
+  admin?: ToolContext["admin"];
   siteUrl: string;
   /** Tells visitors apart for limits (their network address). */
   visitor: string;
@@ -44,7 +46,7 @@ export interface AnswerInput {
   now?: Date;
 }
 
-export const toolsFor = (audience: AgentRequest["audience"]): readonly AgentTool[] => (audience === "renter" ? RENTER_TOOLS : SHOPPER_TOOLS);
+export const toolsFor = (audience: AgentRequest["audience"]): readonly AgentTool[] => (audience === "owner" ? OWNER_TOOLS : audience === "renter" ? RENTER_TOOLS : SHOPPER_TOOLS);
 
 export async function answer(o: AnswerInput): Promise<void> {
   const { db, body, emit } = o;
@@ -72,7 +74,7 @@ export async function answer(o: AnswerInput): Promise<void> {
   const chat = conversation;
 
   const shown = new Set<string>();
-  const ctx: ToolContext = { db, now, siteUrl: o.siteUrl, visitor: o.visitor, audience: body.audience, conversationId: chat.id, user: o.user, shop: o.shop, market: body.market, cart: body.cart, emit, found: new Map(), show: (card) => {
+  const ctx: ToolContext = { db, now, siteUrl: o.siteUrl, visitor: o.visitor, audience: body.audience, conversationId: chat.id, user: o.user, shop: o.shop, admin: o.admin ?? null, market: body.market, cart: body.cart, emit, found: new Map(), show: (card) => {
     shown.add(card.kind);
     emit({ t: "card", card });
   } };

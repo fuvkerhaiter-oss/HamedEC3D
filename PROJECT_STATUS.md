@@ -37,6 +37,13 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Migration `20261227000002_tenant_commission.sql` was run on the live database "Mega" on 2026-12-26, before the deploy.
 - Not tested with the real Stripe Connect yet, only with the simulator and faked answers. Accountant: commission needs invoices and usually VAT.
 
+**Rooms are back** (2026-12-27): 20 people a room, microphone, mute one or everyone, on computer and phone. They were switched off on the live site because the old version connected people directly and showed internet addresses; now everything goes through our own free relay (Worker `wego-rooms` in the shop's Cloudflare account, the owner agreed). Tested with 24 test visitors on the real relay, voice about 0.07 s; free for about 7 hours a day of one full, talking room. Design: "Rooms" in `ARCHITECTURE.md`.
+- ★ Owner: load the privacy texts again in Admin → Pages (EN and FR: rooms, voice, searching the internet) and have them reviewed.
+- Not tested with 20 real people on 20 real devices yet.
+- Checks on 2026-12-27: typecheck and lint clean, unit 409, integration 180, e2e 48 passed / 2 skipped; exam with the live free model: the 8 new situations right (three on the second try; the first misses were a test password not yet known everywhere), with the test model 8 of 8.
+
+**Goldie knows more** (2026-12-27; migration `20261229000001_ai_agent_owner.sql` was run on the live database "Mega" the same day): a chat for the owner in the admin area (real numbers as graphs, which products suit the customers), searching the internet with sources, graphs for renters and shoppers. The dog is always at the shopper's side; phones have an "Ask Goldie" button.
+
 **AI assistant "Goldie"** (live since 2026-12-26; design: "AI assistant" in `ARCHITECTURE.md`). For shoppers and shop renters, with an admin page (switches, daily limit, test button, unanswered questions to teach, chats). Free and without a key: Google Gemma 4 on the shop's own Cloudflare account through the Worker `goldie-brain` (10,000 neurons a day, about 130 to 170 answers; then Goldie hides until midnight UTC). With a payment card on file at Vercel, NVIDIA Nemotron answers first.
 - Exam with the real free model (`BRAIN=free npm run agent:exam`, needs a temporary TEST_TOKEN on the Worker): 26 of 27, the miss was fixed and that situation then right 3 of 3 times.
 - Goldie also lives in the 3D store as a golden dog who walks people to products, shops and places and tells price, sizes and stock there (speech bubble at his head). Checked on a computer and in phone views; no measurable cost in speed.

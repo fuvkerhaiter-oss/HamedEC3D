@@ -21,6 +21,8 @@ function think(sent: Sent): Scripted {
     return { blocks: [{ tool: "publish_products", input: { ids: [id], publish: true } }] };
   }
   if (used === "publish_products") return { blocks: [{ text: "Your first product is written. Check it and press the button to put it on your shelves." }] };
+  if (used === "shop_numbers") return { blocks: [{ text: "Your visits are growing. See [all reports](/admin/analytics)." }] };
+  if (/how is my shop doing\? show/i.test(human)) return { blocks: [{ tool: "shop_numbers", input: { about: "visits" } }, { tool: "shop_numbers", input: { about: "countries" } }] };
   if (/dog/i.test(human)) return { blocks: [{ tool: "search_products", input: {} }] };
   if (/order/i.test(human)) return { blocks: [{ tool: "order_form", input: { purpose: "track" } }] };
   if (/price/i.test(human)) return { blocks: [{ text: "It costs only €3.33 today, a real bargain." }] };

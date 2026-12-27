@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { analyticsUrl, cleanProps, deviceClass, searchResultsBucket } from "../../src/lib/analytics/events";
 import { sampleProductsAllowed, withoutHiddenSamples } from "../../src/lib/catalog/samples";
@@ -6,7 +7,7 @@ import { alertWebhookUrl, shouldAlert } from "../../src/lib/monitoring";
 import { windowStart } from "../../src/lib/rate-limit";
 import { checkPaymentLink } from "../../src/lib/tenants/payment-links";
 import { anonymizeIp } from "../../src/lib/visitors/parse";
-import { multiplayerEnabled } from "../../src/features/store3d/multiplayer/rooms";
+import { roomsOpen } from "../../src/features/store3d/multiplayer/rooms";
 
 test("sample products: visible in development, hidden + unsellable in production unless explicitly allowed", () => {
   const items = [{ isMock: true, id: "a" }, { isMock: false, id: "b" }];
@@ -26,12 +27,15 @@ test("visitor log keeps only a shortened IP", () => {
   assert.equal(anonymizeIp("203.0.113.57", { VISITOR_LOG_FULL_IP: "true" }), "203.0.113.57");
 });
 
-test("multiplayer: off in production unless switched on; on in development unless switched off", () => {
-  assert.equal(multiplayerEnabled(undefined, "production"), false, "off in production unless NEXT_PUBLIC_MULTIPLAYER=on");
-  assert.equal(multiplayerEnabled("on", "production"), true);
-  assert.equal(multiplayerEnabled("off", "production"), false);
-  assert.equal(multiplayerEnabled(undefined, "development"), true);
-  assert.equal(multiplayerEnabled("off", "development"), false);
+test("rooms: open, and never from person to person (that would show internet addresses)", () => {
+  assert.equal(roomsOpen(undefined), true);
+  assert.equal(roomsOpen("off"), false);
+  for (const f of ["net", "voice", "RoomHud", "RemotePlayers"]) {
+    for (const ext of ["ts", "tsx"]) {
+      const path = `src/features/store3d/multiplayer/${f}.${ext}`;
+      if (existsSync(path)) assert.doesNotMatch(readFileSync(path, "utf8"), /RTCPeerConnection|stun:/, path);
+    }
+  }
 });
 
 test("analytics never carries query strings, tokens or emails", () => {

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Goldie in the 3D store: a golden balloon dog that keeps the shopper company and, when the assistant (or the map) has a
- * goal for them, trots ahead along the way, waits when they fall behind, and sits down beside the goal.
+ * Goldie in the 3D store: a golden balloon dog that is always at the shopper's side (heel.ts) and, when the assistant (or
+ * the map) has a goal for them, trots ahead along the way, waits when they fall behind, and sits down beside the goal.
  */
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -19,14 +19,14 @@ import { useStoreUi, type InteractionTarget } from "../ui-store";
 import { useAgent } from "@/features/agent/agent-store";
 import { bubble, placeBubble, type Screen } from "./bubble";
 import { at, between, disposeDog, dogParts, JOINT, pose, type Pose, S, stride } from "./dog";
-import { useGoldie } from "./goldie-store";
+import { around, comfortable, heelSpot } from "./heel";
+import { RESTING, useGoldie } from "./goldie-store";
 
-const TOP_SPEED = 4.7; // m/s, a little faster than a running shopper
+const TOP_SPEED = 5.4; // m/s, faster than a running shopper
 const AHEAD = 3.9; // m in front of the shopper on the way: well before the trolley
 const TOO_FAR = 7; // m: then he stops and calls
 const CLOSE_AGAIN = 4.4;
-const FOLLOW_FROM = 4.6; // m: keeping company, he gets up at this distance…
-const FOLLOW_TO = 2.5; // …and stops at this one
+const LOST = 16; // m: the shopper took the map or a lift; he appears behind them and catches up
 const LEFT_BEHIND = 6.5; // m from the goal: the shopper has moved on
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -49,7 +49,7 @@ function readScreen(touch: boolean): Screen {
   return screen;
 }
 
-export function Goldie({ home, lowPower }: { home: Point; lowPower: boolean }) {
+export function Goldie({ home, talks, lowPower }: { home: Point; talks: boolean; lowPower: boolean }) {
   const parts = useMemo(() => dogParts(lowPower ? 0.42 : 0.62), [lowPower]);
   useEffect(() => () => disposeDog(parts), [parts]);
   const mats = useMemo(() => ({
@@ -74,18 +74,18 @@ export function Goldie({ home, lowPower }: { home: Point; lowPower: boolean }) {
 
   const me = useRef({
     x: home[0], z: home[1], yaw: Math.PI, speed: 0, gait: 0, sit: 1, still: 0,
-    steps: [] as Point[], plan: 0, spot: null as Point | null, spotFor: "", waiting: false, following: false, calm: null as boolean | null,
+    steps: [] as Point[], plan: 0, spot: null as Point | null, spotFor: "", waiting: false, heel: 0, lastX: 0, lastZ: 0, vx: 0, vz: 0, calm: null as boolean | null,
     neckYaw: 0, neckPitch: 0, blink: 2, greeted: false, called: 0, bx: 0, by: 0,
   });
   const p = useRef<Pose>({ hipY: 0, tilt: 0, legs: [0, 0, 0, 0], bob: 0 });
 
   useEffect(() => {
-    useGoldie.setState({ on: true });
+    useGoldie.setState({ on: true, talks });
     return () => {
       useGoldie.getState().stop();
       useGoldie.setState({ on: false });
     };
-  }, []);
+  }, [talks]);
 
   useFrame(({ clock, camera }, delta) => {
     const m = me.current;
@@ -104,7 +104,7 @@ export function Goldie({ home, lowPower }: { home: Point; lowPower: boolean }) {
     if (g.phase === "calling" && walking && you.valid) g.begin();
     if (walking && !m.greeted) {
       m.greeted = true;
-      if (g.phase === "free") g.tell({ text: ui.touchMode ? "Hi, I'm Goldie! Tap me and tell me what you're looking for. I'll take you there." : "Hi, I'm Goldie! Press T and tell me what you're looking for. I'll take you there." });
+      if (g.phase === "free") g.tell({ text: !talks ? RESTING : ui.touchMode ? "Hi, I'm Goldie and I stay with you! Tap my button and ask me anything." : "Hi, I'm Goldie and I stay with you! Press T and ask me anything." });
       m.called = t + 14;
       playWoof();
     }
@@ -115,7 +115,16 @@ export function Goldie({ home, lowPower }: { home: Point; lowPower: boolean }) {
     }
 
     // A phone held upright sees less to the sides.
-    const room = window.innerWidth < window.innerHeight ? 0.4 : 1;
+    const tall = window.innerWidth < window.innerHeight;
+    const room = tall ? 0.4 : 1;
+    // How the shopper walks, evened out.
+    if (you.valid && dt > 0) {
+      const jump = Math.hypot(you.x - m.lastX, you.z - m.lastZ) > 2;
+      m.vx = ease(m.vx, jump ? 0 : (you.x - m.lastX) / dt, 8, dt);
+      m.vz = ease(m.vz, jump ? 0 : (you.z - m.lastZ) / dt, 8, dt);
+      m.lastX = you.x;
+      m.lastZ = you.z;
+    }
 
     // ── where to
     const { route, dest } = useRoute.getState();
@@ -168,12 +177,26 @@ export function Goldie({ home, lowPower }: { home: Point; lowPower: boolean }) {
       if (t % 5 < 2) [lookX, lookY, lookZ] = g.goal.look;
       if (you.valid && Math.hypot(you.x - g.goal.place.x, you.z - g.goal.place.z) > LEFT_BEHIND) g.stop();
     } else if (walking && you.valid) {
+      // Always at their side: where they see him, wherever they walk and turn.
       m.waiting = false;
-      if (m.following ? gap > FOLLOW_TO : gap > FOLLOW_FROM) {
-        m.following = true;
-        const k = Math.max(0, gap - FOLLOW_TO) / Math.max(gap, 0.01);
-        want = [m.x + (you.x - m.x) * k, m.z + (you.z - m.z) * k];
-      } else m.following = false;
+      if (gap > LOST) {
+        const [fx, fz] = forwardXZ(you.yaw);
+        [m.x, m.z] = freeSpot(you.x - fx * 2.2 - fz * 0.8, you.z - fz * 2.2 + fx * 0.8) ?? [you.x, you.z];
+        m.steps = [];
+        m.spot = null;
+      }
+      m.heel -= dt;
+      const going = Math.hypot(m.vx, m.vz);
+      if (m.spotFor !== "heel") {
+        m.spotFor = "heel";
+        m.spot = null;
+      }
+      if (m.heel <= 0) {
+        m.heel = 0.12;
+        if (going > 0.5 || !comfortable(you, m.x, m.z, tall)) m.spot = heelSpot(you, [m.x, m.z], [m.vx, m.vz], tall, freeSpot);
+        else m.spot = null;
+      }
+      if (m.spot) want = around(you, [m.x, m.z], m.spot);
     }
     // The trolley rolls towards him: a step to the side he is on (on the way he simply runs on).
     if (you.valid && walking && gap < 2.6 && (g.phase !== "leading" || m.waiting)) {

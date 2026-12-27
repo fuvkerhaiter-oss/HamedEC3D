@@ -15,7 +15,7 @@ export function cents(raw: string): number {
 const PAGES = /^\/(?:[?#]|$)|^\/(store|catalog|club|rent-a-shop|contact|withdraw|account|guides|about|order|checkout|notify|seller)(?:[/?#]|$)|^\/(catalog|category|buy|guides|pages|account|seller|rent-a-shop)\/[A-Za-z0-9/_-]+(?:[?#]|$)/;
 
 /** What is wrong with the answer, in words for the assistant; null = fine. `sources`: everything it had in front of it. */
-export function reviewAnswer(answer: string, sources: readonly string[]): string | null {
+export function reviewAnswer(answer: string, sources: readonly string[], owner = false): string | null {
   const numbers = new Set<number>();
   const money = new Set<number>();
   for (const s of sources) {
@@ -25,7 +25,7 @@ export function reviewAnswer(answer: string, sources: readonly string[]): string
   // Simple sums on known amounts are fine: three of one thing, two things together, what is left of a budget.
   const explained = (n: number) => numbers.has(n) || [...money].some((k) => k > 0 && ((n % k === 0 && n / k <= 10) || money.has(n - k) || money.has(n + k)));
   const amounts = [...new Set([...answer.matchAll(MONEY)].filter((m) => !explained(cents((m[1] ?? m[2])!))).map((m) => m[0].trim()))];
-  const links = [...answer.matchAll(/\]\(([^)\s]*)\)/g)].map((m) => m[1]!).filter((l) => !PAGES.test(l));
+  const links = [...answer.matchAll(/\]\(([^)\s]*)\)/g)].map((m) => m[1]!).filter((l) => !PAGES.test(l) && !(owner && /^\/admin(?:[/?#]|$)/.test(l)));
   const problems = [
     amounts.length && `the amount${amounts.length > 1 ? "s" : ""} ${amounts.slice(0, 4).join(", ")} ${amounts.length > 1 ? "are" : "is"} in nothing you looked up`,
     links.length && `the link${links.length > 1 ? "s" : ""} ${links.slice(0, 3).join(", ")} ${links.length > 1 ? "don't" : "doesn't"} lead to a page of this site`,

@@ -72,8 +72,8 @@ Legal basis: your consent when you submit the review (art. 6(1)(a)). You can ask
 
 The 3D store and shared rooms
 Data: the display name you choose (you do not have to use your real name), your avatar colour, your position in the store, whether your microphone is on, the product IDs in your virtual trolley, and, only while you switch your microphone on, your voice.
-How it works: to match you with other shoppers and connect you, short-lived presence and connection messages pass through our real-time service provider (Supabase). Your voice and your avatar's movements then travel directly between the browsers in your room (a peer-to-peer WebRTC connection). They are not routed through our servers and are not recorded or stored by us. Other shoppers in your room hear you while your microphone is on.
-Important: like any peer-to-peer connection, the browsers of the other shoppers in your room can see your IP address, and so can the public connection-helper server (STUN server, operated by [Google LLC]) that browsers use to find a route to each other. If you do not want this, do not join a shared room or use the regular catalog.
+How it works: a room holds up to 20 people. What the others see and hear of you passes live through our relay, which runs at our provider [Cloudflare, Inc.]. It passes everything on at once and does not record or store any of it, voices included. Everyone in your room hears you while your microphone is on.
+The other people in your room do not see your IP address. You can mute anyone or everyone, leave the room at any time and go on alone, or use the regular catalog. When most people in a room mute somebody, the relay stops passing on that person's voice.
 Legal basis: your use of the feature you asked for (art. 6(1)(b)). The microphone is off until you switch it on, and your browser asks your permission first.
 The figures labelled "demo bot" in the store are computer-controlled characters. They are not real people and they do not collect any data.
 
@@ -110,6 +110,8 @@ Service providers acting on our instructions (processors):
 • Payments and fraud screening: [Stripe Payments Europe Ltd.], Ireland, and its affiliates. For some uses, such as fraud prevention and meeting its own legal duties, Stripe acts as an independent controller under its own privacy policy (stripe.com/privacy).
 • Transactional email: [Resend], USA.
 • AI assistant: [Cloudflare, Inc. (Workers AI)], USA, writes the answers. It does not keep the chats after answering and does not use them to train models. When this is set up, [Vercel Inc. (AI Gateway)], USA, passes the chat instead to [Together AI] or [Baseten], USA, who may not use it to train their models. The makers of the models (Google, NVIDIA) do not receive the chats. [Check the current data processing terms of these companies, and delete the ones you don't use.]
+• Rooms of the 3D store (names, movements and, while a microphone is on, voices): [Cloudflare, Inc.], USA, passes them on live and keeps nothing.
+• Looking things up for you: when a question to our AI assistant needs the internet, it sends a few general search words that it chose itself to a search engine, [Parallel Web Systems, Inc.] or [Exa Labs, Inc.], USA, or a topic to Wikipedia (Wikimedia Foundation, USA). Your name, your email address, your IP address and your chat are not sent.
 • Letter shapes in the 3D store: jsDelivr (a public file network). Only when a sign or a name uses letters our own font does not have, for example Greek or Arabic, your browser fetches them there, which shows jsDelivr your IP address.
 
 Order fulfilment partners:

@@ -9,6 +9,7 @@ test("CSP: production policy locks down scripts, framing, plugins and form targe
   const csp = contentSecurityPolicy(prod);
   for (const d of ["default-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "upgrade-insecure-requests"]) assert.ok(csp.includes(d), d);
   assert.match(csp, /connect-src [^;]*https:\/\/abc\.supabase\.co [^;]*wss:\/\/abc\.supabase\.co/);
+  assert.match(csp, /connect-src [^;]*wss:\/\/wego-rooms\./, "the rooms of the 3D store");
   assert.doesNotMatch(csp, /'unsafe-eval'/);
   assert.doesNotMatch(csp, /script-src[^;]*https:/, "no external script hosts");
   assert.ok(contentSecurityPolicy({ NODE_ENV: "development" }).includes("'unsafe-eval'"), "dev keeps HMR working");

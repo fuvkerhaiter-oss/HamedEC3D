@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
+import { getAdminSession, needsMfaEnrollment } from "@/lib/admin/guard";
 import { answer } from "@/lib/agent/answer";
 import { type AgentEvent, MAX_MESSAGE } from "@/lib/agent/events";
 import { pauseReason } from "@/lib/agent/health";
@@ -21,7 +22,7 @@ export const maxDuration = 120;
 
 const Body = z
   .strictObject({
-    audience: z.enum(["shopper", "renter"]),
+    audience: z.enum(["shopper", "renter", "owner"]),
     conversation: z.strictObject({ id: z.string().uuid(), secret: z.string().min(20).max(100) }).optional(),
     message: z.string().trim().min(1).max(MAX_MESSAGE).optional(),
     decision: z.strictObject({ id: z.string().uuid(), approve: z.boolean() }).optional(),
@@ -53,12 +54,18 @@ export async function POST(req: Request) {
     return json(200, { ok: true });
   }
   const [settings, paused] = await Promise.all([loadAgentSettings(db), pauseReason(db)]);
-  if (paused || !(body.audience === "renter" ? settings.renters : settings.shoppers)) return json(503, { error: "The assistant isn't available right now." });
+  if (paused || !(body.audience === "owner" || (body.audience === "renter" ? settings.renters : settings.shoppers))) return json(503, { error: "The assistant isn't available right now." });
 
   // Who is asking comes from the session, never from the request. Only a confirmed email address opens orders.
   let user: Parameters<typeof answer>[0]["user"] = null;
   let shop: Parameters<typeof answer>[0]["shop"] = null;
-  if (body.audience === "renter") {
+  let admin: Parameters<typeof answer>[0]["admin"] = null;
+  if (body.audience === "owner") {
+    const s = await getAdminSession();
+    if (!s || needsMfaEnrollment(s) || !s.permissions.has("analytics.view")) return json(401, { error: "Please sign in to the admin area again." });
+    admin = { permissions: s.permissions };
+    user = { id: s.user.id, email: s.user.email };
+  } else if (body.audience === "renter") {
     const s = await getSellerContext();
     if (s.kind !== "ok" || !s.email) return json(401, { error: "Please sign in to your shop account again." });
     shop = { tenant: s.tenant, leases: s.leases };
@@ -82,7 +89,7 @@ export async function POST(req: Request) {
         }
       };
       try {
-        await answer({ db, lines, settings, body, user, shop, siteUrl: siteUrl(req), visitor: ip, emit, onPause: () => { hide = true; }, signal: gone.signal });
+        await answer({ db, lines, settings, body, user, shop, admin, siteUrl: siteUrl(req), visitor: ip, emit, onPause: () => { hide = true; }, signal: gone.signal });
       } catch (e) {
         logError("[agent] route", e);
         emit({ t: "error", message: "Something went wrong on my side. Please try again.", closed: false });

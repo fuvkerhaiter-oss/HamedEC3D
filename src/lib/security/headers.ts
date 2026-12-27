@@ -18,6 +18,15 @@ function supabaseOrigins(env: Env): string[] {
   return ["https://*.supabase.co", "wss://*.supabase.co"];
 }
 
+/** The relay of the 3D store's rooms (features/store3d/multiplayer/rooms.ts), or the one a developer or a test runs. */
+function roomsOrigin(env: Env): string {
+  try {
+    return env.NEXT_PUBLIC_ROOMS_URL ? new URL(env.NEXT_PUBLIC_ROOMS_URL).origin : "wss://wego-rooms.devalicondo.workers.dev";
+  } catch {
+    return "wss://wego-rooms.devalicondo.workers.dev";
+  }
+}
+
 /**
  * Content-Security-Policy. Blocks scripts from other sites, plugins, <base> hijacking, framing (clickjacking)
  * and forms that post data away. 'unsafe-inline' for scripts is needed by Next's inline bootstrap without
@@ -38,7 +47,7 @@ export function contentSecurityPolicy(env: Env = process.env, alsoConnectTo: rea
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "font-src": ["'self'", "data:", "https://cdn.jsdelivr.net"],
     // blob:/data: = textures embedded in the GLB models (GLTFLoader fetches them as object URLs).
-    "connect-src": ["'self'", "blob:", "data:", ...supabase, "https://cdn.jsdelivr.net", "https://www.gstatic.com", ...alsoConnectTo, ...(dev ? ["ws:", "http://localhost:*", "http://127.0.0.1:*"] : [])],
+    "connect-src": ["'self'", "blob:", "data:", ...supabase, roomsOrigin(env), "https://cdn.jsdelivr.net", "https://www.gstatic.com", ...alsoConnectTo, ...(dev ? ["ws:", "http://localhost:*", "http://127.0.0.1:*"] : [])],
     "media-src": ["'self'", "blob:", "data:"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],

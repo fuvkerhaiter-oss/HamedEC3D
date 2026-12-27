@@ -15,7 +15,7 @@ import { OrderingNotice } from "@/features/checkout/OrderingNotice";
 import { MarketPrice } from "@/features/rentals/MarketPrice";
 import { fmtDay } from "@/features/rentals/format";
 import { shopsFreeText } from "@/features/rentals/free-text";
-import { multiplayerEnabled } from "@/features/store3d/multiplayer/rooms";
+import { roomsOpen } from "@/features/store3d/multiplayer/rooms";
 import { DEFAULT_PROGRAM, type ClubProgram } from "@/lib/club/program";
 import { loadProgram } from "@/lib/club/service";
 import { getSql, isDbConfigured } from "@/lib/db/client";
@@ -106,7 +106,7 @@ export default async function HomePage() {
         text={home.heroSubtitle || "Food, toys and beds for dogs and cats, on shelves you can walk along. Behind them, two glass-roofed avenues of shops. All in your browser, nothing to download."}
         shopHref={featured.length ? "#in-stock" : "/catalog"}
         freeText={shopsFreeText(freeShops, shops.length)}
-        company={multiplayerEnabled()}
+        company={roomsOpen()}
         shops={shops.map((s) => ({ id: s.id, label: s.label.replace("SHOP", "Shop"), where: s.where, size: `${s.widthM} by ${s.depthM} metres`, brand: s.state === "rented" ? s.brand : null, free: s.state === "available" }))}
         catalog={{ categories, products, supporters, shops, champions, saver }}
       />

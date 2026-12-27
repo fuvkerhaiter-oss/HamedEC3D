@@ -613,6 +613,7 @@ a, button, input, select, textarea, label, summary {
 }
 
 /* Assistant's chat window */
+@keyframes vsw-bar { from { transform: scaleX(0); } }
 @keyframes vsw-chat-in {
   from { opacity: 0; transform: translateY(1.5rem) scale(0.97); }
   to { opacity: 1; transform: none; }

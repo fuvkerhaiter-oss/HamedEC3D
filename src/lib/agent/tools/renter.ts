@@ -9,7 +9,9 @@ import { checkoutAllowed } from "../../tenants/checkout/setup";
 import { profitOf } from "../../tenants/profit";
 import { SupplierInput } from "../../tenants/schema";
 import { createProduct, currentLease, getOwnProduct, listProducts, MAX_PRODUCTS, openBlocker, paidUntil, setProductStatus, setStorefrontOpen, setSupplier, TenantError, tenantStats, type TenantProductRow, updateProduct } from "../../tenants/service";
+import { chartOf } from "../chart";
 import { defineTool, ToolProblem, type AgentTool, type ToolContext } from "../tool";
+import { RESEARCH_TOOLS } from "./research";
 import { MIND_TOOLS } from "./mind";
 import { contactTeamTool, noteGapTool, searchHelpTool, showLinksTool } from "./shared";
 
@@ -73,6 +75,24 @@ const myShop = defineTool({
       last_30_days: { product_views: stats.views30, buy_clicks: stats.clicks30, first_half: first, second_half: second, best: stats.top.map((p) => ({ title: p.title, views: p.views, clicks: p.clicks })) },
       note: checkout ? "Products with checkout switched on are sold here (/seller/checkout, /seller/orders); the others on the brand's own payment page, where WEGO SHIIIP sees Buy clicks but not sales." : "Sales happen on the brand's own payment page, so WEGO SHIIIP sees Buy clicks but not sales.",
     };
+  },
+});
+
+const myNumbers = defineTool({
+  name: "show_my_numbers",
+  description: "A chart of the renter's own numbers of the last 30 days: views or Buy clicks per day, or their best products.",
+  input: z.strictObject({ what: z.enum(["views", "buy_clicks", "best_products"]) }),
+  doing: "Drawing your numbers",
+  atMost: 3,
+  async run({ what }, ctx) {
+    const s = await tenantStats(ctx.db, mine(ctx).tenant.id, ctx.now);
+    const chart = chartOf({
+      ...(what === "best_products" ? { title: "Your products by views", type: "bar" as const, points: s.top.map((p) => ({ label: p.title, value: p.views })).sort((a, b) => b.value - a.value) }
+        : { title: what === "views" ? "Product views per day" : "Buy clicks per day", type: "line" as const, points: s.daily.map((d) => ({ label: d.day, value: what === "views" ? d.views : d.clicks })) }),
+      unit: "count", source: "Your shop, last 30 days",
+    });
+    if (chart) ctx.show({ kind: "chart", chart });
+    return { views: s.views30, buy_clicks: s.clicks30, best: s.top.map((p) => ({ title: p.title, views: p.views, clicks: p.clicks })), note: chart ? "The chart is on screen. Say what it means and one thing to do next." : "Nothing to draw yet: nobody has looked at the products in these 30 days. Say what would bring the first visitors." };
   },
 });
 
@@ -255,4 +275,4 @@ const trackingTool = defineTool({
   },
 });
 
-export const RENTER_TOOLS: readonly AgentTool[] = [myShop, myProducts, readProduct, draftProduct, editProduct, publishProducts, openShop, supplierDetails, shopOrders, orderedAtSupplier, trackingTool, ...MIND_TOOLS, searchHelpTool, showLinksTool, contactTeamTool, noteGapTool];
+export const RENTER_TOOLS: readonly AgentTool[] = [myShop, myNumbers, ...RESEARCH_TOOLS, myProducts, readProduct, draftProduct, editProduct, publishProducts, openShop, supplierDetails, shopOrders, orderedAtSupplier, trackingTool, ...MIND_TOOLS, searchHelpTool, showLinksTool, contactTeamTool, noteGapTool];

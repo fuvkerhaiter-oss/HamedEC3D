@@ -23,6 +23,7 @@ export const LIVE_UPDATES = [
   { file: "20261227000001_tenant_checkout.sql", missing: "to_regclass('public.tenant_orders') is null" },
   { file: "20261227000002_tenant_commission.sql", missing: "to_regclass('public.tenant_withdrawals') is null" },
   { file: "20261228000001_ai_agent.sql", missing: "to_regclass('public.agent_conversations') is null" },
+  { file: "20261229000001_ai_agent_owner.sql", missing: "not exists (select 1 from pg_constraint where conname = 'agent_conversations_audience_check' and pg_get_constraintdef(oid) like '%owner%')" },
 ] as const;
 const COPY = "backup_20261224";
 const COPIED = ["categories", "store_sections", "shop_leases", "discounts"];

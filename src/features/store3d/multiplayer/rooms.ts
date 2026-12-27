@@ -1,31 +1,7 @@
-/** Pure room logic for the shared 3D store (no network, unit-tested). */
+/** The rooms of the 3D store: names, what is shown of others, and where the relay is (no network, unit-tested). */
 
-export const ROOM_CAPACITY = 10;
-export const MAX_ROOMS = 200;
+export const ROOM_CAPACITY = 20;
 export const NAME_MAX = 20;
-
-export interface MemberMeta {
-  id: string;
-  name: string;
-  color: string;
-  /** ms since epoch when this shopper joined the room; earlier joiners keep their seat. */
-  joinedAt: number;
-}
-
-/** Seat order: first come, first served; id breaks ties so every client computes the same order. */
-export function seatOrder(members: MemberMeta[]): MemberMeta[] {
-  return [...members].sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-}
-
-/**
- * True when `myId` must leave this room for the next one: the room holds more than ROOM_CAPACITY
- * shoppers and I'm not among the first ROOM_CAPACITY. Two shoppers racing for the last seat both see
- * the same order, so exactly the later one moves on.
- */
-export function mustMoveOn(members: MemberMeta[], myId: string, capacity = ROOM_CAPACITY): boolean {
-  const idx = seatOrder(members).findIndex((m) => m.id === myId);
-  return idx >= capacity;
-}
 
 const ANIMALS = ["Panda", "Koala", "Otter", "Fox", "Penguin", "Llama", "Bunny", "Tiger", "Owl", "Dolphin", "Kitten", "Puppy", "Hedgehog", "Lion", "Zebra"];
 const MOODS = ["Happy", "Jolly", "Sunny", "Lucky", "Cosy", "Bouncy", "Cheery", "Snappy", "Zippy", "Merry"];
@@ -89,15 +65,17 @@ export function cleanBasket(raw: unknown): string[] {
 }
 
 /**
- * Shared rooms connect shoppers peer-to-peer (WebRTC), which shows each participant's IP address to the others, and
- * there is no server-side moderation yet. So they are OFF in production unless the owner turns them on on purpose
- * (NEXT_PUBLIC_MULTIPLAYER=on, after updating the privacy policy and setting up a TURN relay). On in development.
+ * The relay everyone in a room talks to (tools/cloudflare/wego-rooms.js), or null = shopping alone. Our own website has
+ * it; other places (a computer, tests) only when NEXT_PUBLIC_ROOMS_URL says so. NEXT_PUBLIC_MULTIPLAYER=off closes all rooms.
  */
-export function multiplayerEnabled(flag: string | undefined = process.env.NEXT_PUBLIC_MULTIPLAYER, nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
-  if (flag === "on") return true;
-  if (flag === "off") return false;
-  return nodeEnv !== "production";
+export function roomsUrl(host: string, url: string | undefined = process.env.NEXT_PUBLIC_ROOMS_URL, flag: string | undefined = process.env.NEXT_PUBLIC_MULTIPLAYER): string | null {
+  if (!roomsOpen(flag)) return null;
+  if (url) return url;
+  return /^(www\.)?wegoshiiip\.com$/.test(host) ? `${ROOMS_ORIGIN}/join` : null;
 }
+/** Rooms are open unless the owner closes them (NEXT_PUBLIC_MULTIPLAYER=off). */
+export const roomsOpen = (flag: string | undefined = process.env.NEXT_PUBLIC_MULTIPLAYER): boolean => flag !== "off";
+export const ROOMS_ORIGIN = "wss://wego-rooms.devalicondo.workers.dev";
 
 /** localStorage key: the shopper read and accepted the voice notice (bump the version when the notice changes). */
-export const VOICE_CONSENT_KEY = "mm.voiceConsent.v1";
+export const VOICE_CONSENT_KEY = "mm.voiceConsent.v2";

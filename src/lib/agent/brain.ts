@@ -53,6 +53,7 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
   const done = new Map<string, number>();
   let circles = 0;
   let nudged = false;
+  t.ctx.sources = () => sourcesOf(t, kept);
   const stop = (outcome: Outcome): TurnResult => ({ outcome, model, messages: outcome === "answered" || (rounds > 0 && outcome !== "refused") ? kept : [] });
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -86,7 +87,7 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
     if (reply.stop === "answer") {
       kept.push({ role: "assistant", content: reply.content });
       const answer = reply.content.map((x) => (x.type === "text" ? x.text : "")).join("");
-      const problem = reviewed || !withinLimit ? null : reviewAnswer(answer, sourcesOf(t, kept.slice(0, -1)));
+      const problem = reviewed || !withinLimit ? null : reviewAnswer(answer, sourcesOf(t, kept.slice(0, -1)), t.ctx.audience === "owner");
       if (!problem) return stop("answered");
       // Once: the reviewer sends the answer back, and what was already on screen is taken away again.
       reviewed = true;
@@ -146,8 +147,10 @@ async function ask(t: TurnInput, messages: Message[], answerNow: boolean): Promi
       // Begun is paid for: count it, or closing the window again and again would get around the daily limit.
       if (e.cost) await t.spend(e.cost);
       const worthIt = (e.status === 0 && (e.message !== UNUSABLE || attempt < 1)) || e.status === 408 || e.status === 429 || e.status >= 500;
-      if (signal.aborted || !worthIt || attempt >= 2) throw e;
-      if (shown) t.ctx.emit({ t: "rewind", chars: shown });
+      const again = !signal.aborted && worthIt && attempt < 2;
+      // What was already on screen of a muddled reply goes, also when there is no further try.
+      if (shown && (again || e.message === UNUSABLE)) t.ctx.emit({ t: "rewind", chars: shown });
+      if (!again) throw e;
       if (e.status) await new Promise((r) => setTimeout(r, (t.lines[0]?.fetch ? 1 : 1500) * (attempt + 1)));
     }
   }

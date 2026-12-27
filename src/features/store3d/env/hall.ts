@@ -57,6 +57,9 @@ export const STORE_CONFIG = {
   spawnYaw: -Math.PI / 2, // facing +X
 } as const;
 
+/** Where one of many people comes in: all over the entrance, so nobody stands inside somebody else. `a`, `b` = 0…1. */
+export const arrival = (a: number, b: number): Vec3 => [STORE_CONFIG.spawn[0] + a * 1.8, STORE_CONFIG.spawn[1], STORE_CONFIG.spawn[2] + (b - 0.5) * 4.4];
+
 /** The doors to the outside, in the middle of the glass front. */
 export const ENTRANCE = { x: HALL.x0, z0: HALL.zc - 2.6, z1: HALL.zc + 2.6 } as const;
 

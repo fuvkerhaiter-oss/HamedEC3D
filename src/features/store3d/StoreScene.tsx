@@ -38,8 +38,10 @@ export interface StoreCatalog {
   champions?: Champion[];
   /** Saving mode (lib/usage): smaller shelf photos. */
   saver?: boolean;
-  /** Goldie, the AI assistant, is switched on. */
+  /** Goldie, the AI assistant, is switched on and can answer. */
   assistant?: boolean;
+  /** Goldie, the golden dog, is in the store (also while his voice rests). */
+  dog?: boolean;
 }
 
 const center = (b: Box) => b.min.map((v, i) => (v + b.max[i]!) / 2) as [number, number, number];

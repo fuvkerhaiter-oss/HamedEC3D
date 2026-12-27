@@ -12,8 +12,10 @@ import { self } from "../self";
 import { basketSlot, TROLLEY, unitJitter } from "../trolley/geometry";
 import { ITEM_BOX, itemMaterial, useBasketUnits, type TrolleyCatalog } from "../trolley/visuals";
 import { emoteDef, emoteMs, type EmoteId } from "./emotes";
-import { remoteEmotes, remotePoses, sendPose, setListener, setMyBasket, setVoicePosition, useNet, voiceLevel, type Member } from "./net";
+import { remoteEmotes, remotePoses, sendPose, setListener, setMyBasket, setVoicePosition, STEP_MS, useNet, voiceLevel, type Member } from "./net";
 
+/** Nearer than this (m) somebody stands in my place: I would look out of their head. They are not drawn then. */
+const TOO_CLOSE = 0.85;
 const EYE_HEIGHT = 1.6; // poses are camera positions; feet are this far below
 /** Same place as my own trolley: in front of the shopper, origin on the floor (avatar-local, front = -Z). */
 export const TROLLEY_Z = TROLLEY.offsetFromPlayer[2];
@@ -50,7 +52,7 @@ function Avatar({ member, trolley, tc, lowPower }: { member: Member; trolley: TH
   const cart = useRef<THREE.Group>(null);
   const plus = useRef<THREE.Group>(null);
   const placed = useRef(false);
-  const motion = useRef({ speed: 0, jiggle: 0, popId: 0, popAt: -10, since: 0, away: 0 });
+  const motion = useRef({ step: 0, left: 0, speed: 0, jiggle: 0, popId: 0, popAt: -10, since: 0, away: 0 });
   const [activeEmote, setActiveEmote] = useState<EmoteId | null>(null);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3bdc7a", transparent: true, opacity: 0 }), []);
   const model = useMemo(() => {
@@ -96,15 +98,24 @@ function Avatar({ member, trolley, tc, lowPower }: { member: Member; trolley: TH
       g.rotation.y = yaw;
       placed.current = true;
     } else {
-      const k = 1 - Math.exp(-12 * dt); // smooth 10 Hz updates
+      // A new place comes five times a second; they walk there evenly until the next one (a little longer, so nobody stutters).
+      if (mo.step !== r.at) {
+        mo.step = r.at;
+        mo.left = (STEP_MS * 1.25) / 1000;
+      }
+      const far = Math.hypot(x - g.position.x, z - g.position.z) > 6; // the lift, the map: not a walk
+      const k = far ? 1 : Math.min(1, dt / Math.max(dt, mo.left));
+      mo.left = Math.max(0, mo.left - dt);
       const dx = (x - g.position.x) * k;
       const dz = (z - g.position.z) * k;
       g.position.x += dx;
       g.position.y += (feet - g.position.y) * k;
       g.position.z += dz;
       g.rotation.y += wrap(yaw - g.rotation.y) * k;
-      mo.speed += (Math.hypot(dx, dz) / Math.max(dt, 1e-3) - mo.speed) * 0.2;
+      mo.speed += ((far ? 0 : Math.hypot(dx, dz) / Math.max(dt, 1e-3)) - mo.speed) * 0.2;
     }
+    const { x: cx, z: cz } = state.camera.position;
+    g.visible = Math.hypot(g.position.x - cx, g.position.z - cz) > TOO_CLOSE;
     setVoicePosition(member.id, g.position.x, g.position.y + EYE_HEIGHT, g.position.z);
     const level = voiceLevel(member.id);
     const rm = ring.current?.material as THREE.MeshBasicMaterial | undefined;

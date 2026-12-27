@@ -4,7 +4,10 @@ import { agentSettings, costMicros, fmtUsd, FREE_MODEL, MODEL } from "../../src/
 import { searchHelp } from "../../src/lib/agent/knowledge";
 import { askModel, CHECK, type Message, modelLines, modelReady, modelTrouble, ModelError, nextMidnight, toWire, wakeAll } from "../../src/lib/agent/model";
 import { appNote, systemPrompt } from "../../src/lib/agent/prompt";
+import { chartOf, unknownNumbers } from "../../src/lib/agent/chart";
 import { cents, reviewAnswer } from "../../src/lib/agent/review";
+import { readCommands, Speech } from "../../src/lib/agent/speech";
+import { cleanQuery } from "../../src/lib/agent/web";
 import { resultText, toolDefinitions } from "../../src/lib/agent/tool";
 import { fakeModel } from "../helpers/fake-model";
 import { RENTER_TOOLS } from "../../src/lib/agent/tools/renter";
@@ -84,6 +87,39 @@ test("reviewer: a checklist that looks finished is taken back", () => {
   assert.match(reviewAnswer('<ul id="plan"><li>Close the shop</li></ul> Please confirm.', [])!, /HTML/);
   assert.equal(reviewAnswer("For dogs <10 kg and cats >3 kg, I <3 this one.", []), null);
   assert.equal(reviewAnswer("- Soft\n- Washable\nSee [all products](/catalog).", []), null);
+});
+
+test("speech: every language flows on at once, commands are held back from their first letter", () => {
+  const run = (text: string, size: number) => {
+    const pieces: string[] = [];
+    const s = new Speech(["show_products", "search_web"], (t) => pieces.push(t));
+    for (let i = 0; i < text.length; i += size) s.add(text.slice(i, i + size));
+    s.end();
+    return { pieces, said: s.said, stuck: s.stuck };
+  };
+  for (const size of [1, 3, 7, 200]) {
+    for (const plain of ["Hello, this costs €4.90 {really}. <3", "مرحبا، يسعدني مساعدتك", "你好,我可以帮你", "a < b and c"]) assert.deepEqual([run(plain, size).said, run(plain, size).stuck], [plain, false]);
+    for (const c of ['show_products{slugs:["a"]}', 'call:search_web{words:<|"|>x<|"|>}', "<<<show_products(x)>>>", '{"name": "x"}', "<tool_call>x", '<|tool_call>x']) {
+      const r = run(`Look here: ${c} and more`, size);
+      assert.deepEqual([r.said, r.stuck], ["Look here: ", true], `${c} in pieces of ${size}`);
+    }
+  }
+  assert.ok(run("Hello there, my friend", 3).pieces.length > 4, "it isn't kept back until the end");
+  assert.deepEqual(readCommands('x show_products{slugs:[<|"|>a<|"|>,<|"|>b<|"|>]} y search_web{"words":"cat, goal: {x}","goal":"g"}', ["show_products", "search_web"]).map((c) => [c.name, JSON.parse(c.args)]), [["show_products", { slugs: ["a", "b"] }], ["search_web", { words: "cat, goal: {x}", goal: "g" }]]);
+  assert.deepEqual(readCommands("show_products{slugs:[} show_products(a)", ["show_products"]), []);
+});
+
+test("charts: only numbers that were seen; nothing to draw means no chart", () => {
+  assert.deepEqual(unknownNumbers([24.9, 1299, 3, 50], ["from €24.90 to €1,299.00", '{"n":3}']), [50]);
+  assert.equal(chartOf({ title: "x", type: "bar", unit: "count", source: "s", points: [{ label: "a", value: 0 }, { label: "b", value: 0 }] }), null);
+  assert.equal(chartOf({ title: "x", type: "bar", unit: "count", source: "s", points: [{ label: "a", value: 4 }] }), null);
+  assert.equal(chartOf({ title: "x", type: "bar", unit: "count", source: "s", points: Array.from({ length: 30 }, (_, i) => ({ label: String(i), value: i })) })!.points.length, 12);
+});
+
+test("searching the internet: nothing that points to a person leaves the shop", () => {
+  assert.equal(cleanQuery("  cat   fountain steel "), "cat fountain steel");
+  for (const q of ["lena@example.com order", "call +33 6 12 34 56 78", "my password is x", "ab"]) assert.equal(cleanQuery(q), null, q);
+  assert.equal(cleanQuery("best dog bed 2026"), "best dog bed 2026");
 });
 
 test("help search: the right passage first, nothing when nothing fits", () => {

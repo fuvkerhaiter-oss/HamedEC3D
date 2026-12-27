@@ -22,7 +22,7 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader
-        eyebrow={r.chat.audience === "renter" ? "Shop renter" : "Shopper"}
+        eyebrow={r.chat.audience === "owner" ? "Admin area" : r.chat.audience === "renter" ? "Shop renter" : "Shopper"}
         title="Chat"
         description={`${fmtDate(r.chat.updated_at)} · ${modelName(r.chat.model)} · ${fmtUsd(Number(r.chat.cost_micros))}`}
         actions={<Link href="/admin/assistant" className="btn-ghost">Back</Link>}

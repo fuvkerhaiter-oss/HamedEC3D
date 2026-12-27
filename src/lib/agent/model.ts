@@ -10,6 +10,7 @@
  * On this computer, for tests only: NVIDIA's trial service with NVIDIA_API_KEY. Its terms forbid real visitors and
  * personal data (API Trial Terms of Service, 1.2, 2.6 and 4.3), so a deployed website never uses it.
  */
+import { readCommands, Speech } from "./speech";
 import { costMicros, FREE_MODEL, MODEL, type Price, type TokenUse } from "./config";
 import type { ToolDefinition } from "./tool";
 
@@ -197,6 +198,7 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
   });
   if (!res.ok || !res.body) throw new ModelError((await res.text().catch(() => "")).slice(0, 400) || "no answer", res.status || 502);
 
+  const speech = new Speech(o.tools.map((t) => t.name).filter((n) => n.includes("_")), o.onText);
   let text = "", thought = 0, finish: string | null = null, usage: Chunk["usage"] = null;
   const calls: { id: string; name: string; args: string }[] = [];
   /** Place in the reply → the call being written there. Some hosts give two calls the same place. */
@@ -236,7 +238,7 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
     const said = choice.delta?.content;
     if (said) {
       text += said;
-      o.onText(said);
+      speech.add(said);
     }
   };
 
@@ -253,19 +255,19 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
     throw new ModelError(`reply broke off: ${e instanceof Error ? e.message : "unknown"}`, 0, cost());
   }
   if (!finish) throw new ModelError("reply broke off without an end", 0, cost());
-  // Now and then a model writes its tool call as text ("<<<show_products(...)>>>"), or nothing at all: that is no answer.
-  if (finish !== "length" && finish !== "content_filter" && !calls.length && (!text.trim() || writesTools(text, o.tools))) throw new ModelError(UNUSABLE, 0, cost());
+  speech.end();
+  // A tool command written as text (speech.ts): do what it says if it can be read. If not, or if nothing came, that is no answer.
+  const whole = finish !== "length" && finish !== "content_filter";
+  if (whole && speech.stuck && !calls.length && !o.answerNow) calls.push(...readCommands(text, o.tools.map((t) => t.name)).map((c) => ({ id: `call_${crypto.randomUUID().slice(0, 8)}`, ...c })));
+  if (whole && !calls.length && (speech.stuck || !text.trim())) throw new ModelError(UNUSABLE, 0, cost());
 
   return {
-    content: [...(text ? [{ type: "text" as const, text }] : []), ...calls.map((c, i) => ({ type: "tool_use" as const, id: c.id || `call_${i}`, name: c.name, input: parsed(c.args) }))],
+    content: [...(speech.said ? [{ type: "text" as const, text: speech.said }] : []), ...calls.map((c, i) => ({ type: "tool_use" as const, id: c.id || `call_${i}`, name: c.name, input: parsed(c.args) }))],
     stop: finish === "length" ? "length" : finish === "content_filter" ? "refused" : calls.length ? "tools" : "answer",
     cost: cost(),
     model: line.model,
   };
 }
-
-/** Names like show_products are never words for a person. */
-const writesTools = (text: string, tools: readonly ToolDefinition[]) => /<\/?(?:tool_call|function|think)\b|<<<|\{\s*"\w+"\s*:/.test(text) || tools.some((t) => t.name.includes("_") && text.includes(t.name));
 
 /** Broken input becomes something every tool refuses, so the model is told and tries again. */
 function parsed(args: string): unknown {

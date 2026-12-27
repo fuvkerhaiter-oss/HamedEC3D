@@ -2,7 +2,9 @@ import { AdminShell } from "@/features/admin/AdminShell";
 import { DbDownNotice } from "@/features/admin/DbDownNotice";
 import { isDbUnreachable, logError } from "@/lib/log";
 import { ADMIN_NAV } from "@/features/admin/nav";
-import { requirePage } from "@/lib/admin/guard";
+import { needsMfaEnrollment, requirePage } from "@/lib/admin/guard";
+import { AgentLauncher } from "@/features/agent/AgentLauncher";
+import { getAgentAvailability } from "@/lib/agent/public";
 import { ROLE_LABELS } from "@/lib/admin/permissions";
 import { unreadCount } from "@/lib/admin/services/notifications";
 import { getSql } from "@/lib/db/client";
@@ -15,7 +17,8 @@ export const maxDuration = 30;
 async function loadShell() {
   const session = await requirePage(undefined, { allowWithoutMfa: true }); // each page enforces the two-factor policy itself (the set-up page must stay reachable)
   const unread = session.permissions.has("notifications.view") ? await unreadCount(getSql(), session.user.id) : 0;
-  return { session, unread };
+  const goldie = session.permissions.has("analytics.view") && !needsMfaEnrollment(session) && (await getAgentAvailability()).owner;
+  return { session, unread, goldie };
 }
 
 export default async function AdminPanelLayout({ children }: { children: React.ReactNode }) {
@@ -25,7 +28,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
     return null;
   });
   if (!shell) return <DbDownNotice />;
-  const { session, unread } = shell;
+  const { session, unread, goldie } = shell;
   const allowed = ADMIN_NAV.filter((n) => session.permissions.has(n.permission)).map((n) => n.href);
   return (
     <AdminShell
@@ -35,6 +38,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
       logout={logoutAction}
     >
       {children}
+      {goldie && <AgentLauncher audience="owner" />}
     </AdminShell>
   );
 }

@@ -19,7 +19,9 @@ import { quoteShipping } from "../../shipping/quote";
 import { GUIDE_PLACES, type GuidePlace } from "../../store-guide";
 import type { ProductCard } from "../events";
 import { defineTool, ToolProblem, type AgentTool } from "../tool";
+import { popularSlugs } from "../popular";
 import { MIND_TOOLS } from "./mind";
+import { searchWebTool, showChartTool } from "./research";
 import { contactTeamTool, noteGapTool, rentalInfoTool, searchHelpTool, showLinksTool } from "./shared";
 
 const slug = z.string().regex(/^[a-z0-9-]{1,120}$/);
@@ -55,10 +57,10 @@ const searchProducts = defineTool({
   }),
   doing: "Looking through our products",
   async run(i, ctx) {
-    const data = await shelf();
+    const [data, popular] = await Promise.all([shelf(), popularSlugs()]);
     const r = queryCatalog(data, { q: i.words ?? "", category: i.department ?? null, market: ctx.market, min: null, max: i.max_price ? i.max_price.toFixed(2) : null, inStock: i.in_stock_only ?? false, options: [], sort: i.sort ?? "relevance" });
     const dept = new Map(data.categories.map((c) => [c.id, c.name]));
-    const line = (p: (typeof r.products)[number]) => (ctx.found.set(p.slug, cardOf(p, ctx.market)), { slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p) });
+    const line = (p: (typeof r.products)[number]) => (ctx.found.set(p.slug, cardOf(p, ctx.market)), { slug: p.slug, name: p.name, price: priceText(p, ctx.market), department: dept.get(p.categoryId), about: plain(p.description, 160), choices: p.variants.length, sold_out: soldOut(p), ...(popular.includes(p.slug) ? { popular_right_now: true } : {}) });
     if (!r.products.length) {
       const every = queryCatalog(data, { q: "", category: null, market: ctx.market, min: null, max: null, inStock: false, options: [], sort: "relevance" });
       // A small shop: seeing all of it at once is better than guessing words again and again.
@@ -250,4 +252,4 @@ const rewards = defineTool({
   },
 });
 
-export const SHOPPER_TOOLS: readonly AgentTool[] = [searchProducts, productDetails, showProducts, addToCart, viewCart, deliveryPrices, myOrders, orderForm, mallShops, guideInStore, rewards, ...MIND_TOOLS, searchHelpTool, rentalInfoTool, showLinksTool, contactTeamTool, noteGapTool];
+export const SHOPPER_TOOLS: readonly AgentTool[] = [searchProducts, productDetails, showProducts, addToCart, viewCart, deliveryPrices, myOrders, orderForm, mallShops, guideInStore, rewards, searchWebTool, showChartTool, ...MIND_TOOLS, searchHelpTool, rentalInfoTool, showLinksTool, contactTeamTool, noteGapTool];

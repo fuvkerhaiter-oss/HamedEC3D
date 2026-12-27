@@ -88,6 +88,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
     return () => useGuideHost.setState({ go: null });
   }, [catalog.assistant, walked]);
   const dancing = useNet((s) => s.myEmote !== null);
+  const roomPanel = useNet((s) => s.panel || s.voiceConsentNeeded);
 
   // The club is loaded once the shopper walks in, so discoveries and the lucky wheel count from the first step.
   const inStore = locked && ready;
@@ -116,8 +117,8 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
     [],
   );
 
-  const showPause = ready && !locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect && !(catalog.assistant && chatOpen && walked);
-  const showTouchControls = touchMode && ready && locked && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
+  const showPause = ready && !locked && !(roomPanel && walked) && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect && !(catalog.assistant && chatOpen && walked);
+  const showTouchControls = touchMode && ready && locked && !roomPanel && !mapOpen && !clubOpen && !avatarPickerOpen && !product && !openShopId && !openTenantProduct && !cartOpen && !inspect;
 
   return (
     <>
@@ -146,7 +147,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
         </div>
       )}
 
-      {catalog.assistant && <GoldieSays />}
+      {catalog.dog && <GoldieSays />}
       {locked && !touchMode && <KeyHelp goldie={!!catalog.assistant} />}
 
       {showTouchControls && <TouchControls />}
@@ -228,7 +229,7 @@ export function Hud({ catalog, signs }: { catalog: StoreCatalog; signs: Sign[] }
   );
 }
 
-const HELP: [string, string][] = [["WASD", "walk"], ["E", "look at it"], ["T", "ask Goldie"], ["N", "map"], ["F", "clothes"], ["C", "cart"], ["Esc", "all keys"]];
+const HELP: [string, string][] = [["WASD", "walk"], ["E", "look at it"], ["T", "ask Goldie"], ["N", "map"], ["P", "people"], ["V", "talk"], ["C", "cart"], ["Esc", "all keys"]];
 /** The most important keys, on every background readable. It leaves after a while, so nothing stands in the view. */
 function KeyHelp({ goldie }: { goldie: boolean }) {
   return (

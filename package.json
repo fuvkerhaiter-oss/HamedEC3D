@@ -22,6 +22,7 @@
     "db:migrate": "tsx tools/db/migrate.ts",
     "content:legal": "tsx --env-file-if-exists=.env.local tools/content/seed-legal-pages.ts",
     "check:env": "tsx --env-file-if-exists=.env.local tools/ops/check-env.ts",
+    "rooms:local": "tsx tests/helpers/rooms-server.ts",
     "agent:exam": "tsx --env-file-if-exists=.env.local tools/agent/exam.ts",
     "supplier:token": "tsx tools/suppliers/iop-token.ts"
   },

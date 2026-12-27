@@ -16,8 +16,10 @@ export interface Say {
 }
 
 interface GoldieState {
-  /** The assistant is switched on: Goldie is in the store. */
+  /** Goldie is in the store. */
   on: boolean;
+  /** He can answer questions (his model isn't resting). */
+  talks: boolean;
   /** free: keeps the shopper company · calling: sits in front of them, ready to go · leading: walks ahead · there: sits at the goal. */
   phase: "free" | "calling" | "leading" | "there";
   /** Where to go, as text (lib/store-guide), while `calling`. */
@@ -43,6 +45,7 @@ export const setWorld = (w: (() => World) | null) => {
 
 export const useGoldie = create<GoldieState>()((set, get) => ({
   on: false,
+  talks: false,
   phase: "free",
   wanted: null,
   wantedTitle: null,
@@ -76,8 +79,11 @@ export const useGoldie = create<GoldieState>()((set, get) => ({
   },
 }));
 
+export const RESTING = "I've talked so much today that my voice rests until tomorrow. Pick a place on the map and I'll walk you there!";
+
 /** Opens the chat from inside the store. */
 export function talkToGoldie(): void {
+  if (!useGoldie.getState().talks) return useGoldie.getState().tell({ text: RESTING });
   useAgent.getState().setOpen(true, "shopper");
   useStoreUi.getState().releaseLock();
 }

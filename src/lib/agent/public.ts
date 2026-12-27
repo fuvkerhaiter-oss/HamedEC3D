@@ -6,12 +6,13 @@ import { pauseReason } from "./health";
 import { modelReady } from "./model";
 import { loadAgentSettings } from "./store";
 
-const OFF = { shoppers: false, renters: false };
+/** `dog`: he is in the 3D store and walks people along the map, also on days when his voice (the model) rests. */
+const OFF = { shoppers: false, renters: false, owner: false, dog: false };
 
 async function load(): Promise<typeof OFF> {
-  if (!isDbConfigured() || !modelReady()) return OFF;
+  if (!isDbConfigured()) return OFF;
   const [{ shoppers, renters }, paused] = await Promise.all([loadAgentSettings(getSql()), pauseReason(getSql())]);
-  if (paused) return OFF;
-  return { shoppers, renters };
+  const talks = modelReady() && !paused;
+  return { shoppers: talks && shoppers, renters: talks && renters, owner: talks, dog: shoppers };
 }
-export const getAgentAvailability = cache(cachedPublic("agent-availability-v3", STOREFRONT_TAG, load, { fallback: () => OFF }));
+export const getAgentAvailability = cache(cachedPublic("agent-availability-v4", STOREFRONT_TAG, load, { fallback: () => OFF }));

@@ -99,7 +99,7 @@ export default async function AssistantPage() {
           {chats.map((c) => (
             <tr key={c.id}>
               <td className="whitespace-nowrap">{fmtDate(c.updated_at)}</td>
-              <td>{c.audience === "renter" ? "Renter" : "Shopper"}</td>
+              <td>{c.audience === "owner" ? "You (admin)" : c.audience === "renter" ? "Renter" : "Shopper"}</td>
               <td className="max-w-md"><Link href={`/admin/assistant/${c.id}`} className="underline underline-offset-2">{c.first ?? "(open)"}</Link></td>
               <td className="tabular-nums">{c.turns}</td>
               <td className="tabular-nums">{fmtUsd(c.cost_micros)}</td>

@@ -1,7 +1,9 @@
 /** What travels between the assistant (server) and the chat window (browser): one JSON object per line. */
 import type { MarketId } from "../markets";
+import type { Chart } from "./chart";
 
-export type Audience = "shopper" | "renter";
+/** owner: a signed-in admin, inside the admin area. */
+export type Audience = "shopper" | "renter" | "owner";
 
 export interface ProductCard {
   slug: string;
@@ -26,6 +28,9 @@ export type AgentCard =
   | { kind: "order-lookup"; target: "order" | "withdraw" }
   | { kind: "confirm"; id: string; title: string; lines: string[]; button: string }
   | { kind: "cart"; name: string; quantity: number }
+  | { kind: "chart"; chart: Chart }
+  /** Pages on the internet it has read. */
+  | { kind: "sources"; items: { title: string; site: string; url: string }[] }
   /** A newer plan replaces the one on screen. */
   | { kind: "plan"; steps: { text: string; state: "todo" | "doing" | "done" | "waiting" }[] };
 

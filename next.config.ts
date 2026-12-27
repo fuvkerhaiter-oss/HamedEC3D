@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
       { source: "/models/:path*", headers: publicAsset },
       { source: "/audio/:path*", headers: publicAsset },
       { source: "/video/:path*", headers: publicAsset },
+      { source: "/voice/:path*", headers: publicAsset },
       { source: "/images/:path*", headers: publicAsset },
       { source: "/fonts/:path*", headers: publicAsset },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },

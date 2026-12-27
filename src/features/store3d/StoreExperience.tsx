@@ -11,7 +11,7 @@ import { useCart } from "@/features/cart/cart-store";
 import { BotShoppers } from "./bots/BotShoppers";
 import { botsEnabled } from "./bots/bots";
 import { KEYMAP } from "./controls";
-import { STORE_CONFIG, STORE_ENV } from "./env/hall";
+import { arrival, STORE_CONFIG, STORE_ENV } from "./env/hall";
 import { Goldie } from "./goldie/Goldie";
 import { setWorld, useGoldie } from "./goldie/goldie-store";
 import { mapLive } from "./map/map-live";
@@ -38,6 +38,7 @@ import { playFov, startSharpness } from "./picture";
 import { ViewQuality } from "./ViewQuality";
 import { RemotePlayers } from "./multiplayer/RemotePlayers";
 import { RoomHud } from "./multiplayer/RoomHud";
+import { roomsUrl } from "./multiplayer/rooms";
 import { compileAhead } from "./Backstage";
 import { StoreScene, type StoreCatalog } from "./StoreScene";
 import { FlightLayer } from "./trolley/FlightLayer";
@@ -158,6 +159,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
     return () => setWorld(null);
   }, [catalog, layout]);
   const setLocked = useStoreUi((s) => s.setLocked);
+  const [spawn] = useState(() => (!embedded && roomsUrl(window.location.hostname) ? arrival(Math.random(), Math.random()) : STORE_CONFIG.spawn));
   // Phones/tablets: render budget decided once at mount (GL context options can't change later).
   // iOS (all browsers there are WebKit) gets the tightest budget: Safari kills a WebGL tab at a much lower
   // memory level than Android Chrome, and iPhones report a 3× pixel ratio.
@@ -177,7 +179,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
   const onCompiled = useCallback(() => setCompiled(true), []);
   useEffect(() => {
     if (!ready || embedded) return;
-    const goldie = catalog.assistant ? wantsGoldie(window.location.search) : null;
+    const goldie = catalog.dog ? wantsGoldie(window.location.search) : null;
     if (goldie) {
       useAgent.getState().setOpen(false); // they came from the chat: now the dog does the talking
       useGoldie.getState().ask(goldie);
@@ -185,7 +187,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
     const tab = wantsWardrobe(window.location.search);
     if (tab) useStoreUi.getState().openAvatarPicker(true, tab);
     else if (wantsMap(window.location.search)) useStoreUi.getState().openDirectory(true);
-  }, [ready, embedded, catalog.assistant]);
+  }, [ready, embedded, catalog.dog]);
   const preview = embedded && stage === "preview";
   const playing = !embedded || stage === "play";
 
@@ -300,7 +302,7 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
             <StoreScene env={STORE_ENV} layout={layout} catalog={catalog} lowPower={lowPower} inMall={!!start}>
               <SceneReady inMall={!!start} onCompiled={onCompiled} />
             </StoreScene>
-            <Player spawn={start?.spawn ?? STORE_CONFIG.spawn} spawnYaw={start?.yaw ?? STORE_CONFIG.spawnYaw} obstacles={obstacles} trolley={<Trolley tc={trolleyCatalog} />} />
+            <Player spawn={start?.spawn ?? spawn} spawnYaw={start?.yaw ?? STORE_CONFIG.spawnYaw} obstacles={obstacles} trolley={<Trolley tc={trolleyCatalog} />} />
             <SelfView q={lowPower ? 0.55 : 0.85} shadow={!lowPower} />
             <RemotePlayers tc={trolleyCatalog} lowPower={lowPower} />
             {BOTS && playing && <BotShoppers env={STORE_ENV} obstacles={storeObstacles} spawn={BOT_SPAWN} lowPower={lowPower} />}
@@ -310,8 +312,8 @@ export default function StoreExperience({ catalog, embedded = false }: { catalog
             <TouchLook />
             <InspectCamera />
             <MapTracker />
-            {playing && <RouteGuide paws={!!catalog.assistant} />}
-            {playing && catalog.assistant && <Goldie home={goldieHome(start)} lowPower={lowPower} />}
+            {playing && <RouteGuide paws={!!catalog.dog} />}
+            {playing && catalog.dog && <Goldie home={goldieHome(start)} talks={!!catalog.assistant} lowPower={lowPower} />}
             {embedded && <CinematicCamera />}
           </Suspense>
           {/* Selector matches nothing on purpose: locking is triggered only by our own buttons. */}

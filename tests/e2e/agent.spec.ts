@@ -60,6 +60,7 @@ test("the door refuses nonsense and other sites", async ({ request }) => {
   expect((await request.post("/api/agent", { data: { ...ok } })).status()).toBe(400);
   expect((await request.post("/api/agent", { data: { ...ok, message: "x".repeat(2001) } })).status()).toBe(400);
   expect((await request.post("/api/agent", { data: { ...ok, message: "hi", audience: "renter" } })).status()).toBe(401);
+  expect((await request.post("/api/agent", { data: { ...ok, message: "hi", audience: "owner" } })).status()).toBe(401);
   expect((await request.post("/api/agent", { data: { ...ok, message: "hi" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
 });
 
@@ -94,4 +95,24 @@ test("the owner tests Goldie with one button, and the switches stay as they were
   await page.getByRole("button", { name: "Test Goldie now" }).click();
   await expect(page.getByText(/^Goldie answered in \d+\.\d seconds \(NVIDIA Nemotron 3\.5 Super\): “Hello! What can I do for you\?”$/)).toBeVisible();
   await expect(page.getByLabel("For shoppers")).toBeChecked();
+
+  // Goldie for the owner: real numbers as charts, in the admin area only.
+  const db = createSql(`postgres://postgres:postgres@127.0.0.1:${E2E_DB_PORT}/postgres`, 1);
+  await db`insert into public.site_visits (ip, visitor_key, country, device, is_bot, landing_path, last_path, started_at, last_seen_at)
+    select '203.0.113.0', md5('goldie' || n) || md5(n::text), (array['FR', 'FR', 'IT'])[1 + n % 3], 'mobile', false, '/', '/', now() - (n % 9) * interval '1 day', now() - (n % 9) * interval '1 day' from generate_series(1, 30) n`;
+  await db.end();
+  await page.getByRole("button", { name: "Ask Goldie" }).click();
+  const chat = page.getByRole("region", { name: "Goldie" });
+  await chat.getByRole("button", { name: "How is my shop doing? Show me a chart" }).click();
+  await expect(chat.getByText("Your visits are growing.")).toBeVisible();
+  const visits = chat.getByRole("img", { name: /^Visits per day/ });
+  await expect(visits).toBeVisible();
+  await expect(chat.getByText("France", { exact: true })).toBeVisible();
+  await visits.focus();
+  await page.keyboard.press("ArrowLeft"); // every value can be read with the keyboard
+  await expect(chat.getByText("(highest)")).toHaveCount(0);
+  await expect(chat.getByRole("link", { name: "all reports" })).toHaveAttribute("href", "/admin/analytics");
+  const serious = (await new AxeBuilder({ page }).include("section[aria-labelledby]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+  if (process.env.SHOT_DIR) await chat.screenshot({ path: `${process.env.SHOT_DIR}/owner-chart.png` });
 });
