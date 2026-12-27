@@ -56,6 +56,7 @@ const searchProducts = defineTool({
     sort: z.enum(["relevance", "price-asc", "price-desc"]).optional(),
   }),
   doing: "Looking through our products",
+  atMost: 5,
   async run(i, ctx) {
     const [data, popular] = await Promise.all([shelf(), popularSlugs()]);
     const r = queryCatalog(data, { q: i.words ?? "", category: i.department ?? null, market: ctx.market, min: null, max: i.max_price ? i.max_price.toFixed(2) : null, inStock: i.in_stock_only ?? false, options: [], sort: i.sort ?? "relevance" });
@@ -67,8 +68,11 @@ const searchProducts = defineTool({
       if (every.products.length <= 20) return { found: 0, note: "Nothing matches. Below is EVERYTHING the store sells, so don't search again: offer what fits, or say honestly that we don't have it.", whole_store: every.products.map(line) };
       return { found: 0, note: "Nothing matches. Try one other word, or list a department. After that, say honestly that you didn't find it.", departments: every.categories.filter((c) => c.count > 0).map((c) => ({ slug: c.slug, name: c.name, products: c.count })) };
     }
+    const all = data.products.length;
     return {
       found: r.products.length,
+      // A shop with few things: without this the assistant goes on looking for more.
+      ...(r.products.length === all ? { note: `This is EVERYTHING the store sells right now (${all}). Don't search again.` } : { store_sells: all }),
       products: r.products.slice(0, 10).map(line),
       departments: r.categories.filter((c) => c.count > 0).map((c) => ({ slug: c.slug, name: c.name, products: c.count })),
     };

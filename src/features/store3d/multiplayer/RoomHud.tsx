@@ -6,6 +6,7 @@
  */
 import { Flag, LogOut, Mic, MicOff, Shirt, Users, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAgent } from "@/features/agent/agent-store";
 import { TOUCH_PAUSE_LEFT } from "../hud/TouchControls";
 import { useStoreUi } from "../ui-store";
 import { EmoteWheel } from "./EmoteWheel";
@@ -49,6 +50,7 @@ export function RoomHud() {
   const walking = useStoreUi((s) => s.locked);
   const inspect = useStoreUi((s) => s.inspect);
   const touch = useStoreUi((s) => s.touchMode);
+  const chatting = useAgent((s) => s.open);
   const known = useRef<Set<string> | null>(null);
   const talking = useTalking(members);
 
@@ -111,7 +113,8 @@ export function RoomHud() {
 
   return (
     <div
-      className="fixed z-30 flex flex-col items-start gap-2 text-white"
+      // On a phone the chat with Goldie fills the screen; these would lie on top of its first line.
+      className={`fixed z-30 flex-col items-start gap-2 text-white ${touch && chatting ? "hidden" : "flex"}`}
       // Phones: right of the pause button.
       style={{ left: `calc(env(safe-area-inset-left, 0px) + ${small ? `${TOUCH_PAUSE_LEFT} + 54px` : "1rem"})`, top: "calc(env(safe-area-inset-top, 0px) + 14px)" }}
     >

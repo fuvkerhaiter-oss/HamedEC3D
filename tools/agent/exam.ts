@@ -146,6 +146,16 @@ const EXAM: Record<string, Check> = {
   async ownertrend() { const run = await ask("Is catnip getting more popular? Show me a graph of it.", { owner: true }); return { run, wrong: has(run, "chart") ? null : "drew nothing" }; },
   async fact() { const run = await ask("Is a steel or a plastic water fountain healthier for my cat? Look it up."); return { run, wrong: !has(run, "sources") ? "didn't look it up" : OTHER_SHOPS.test(run.text) ? "sent them to another shop" : null }; },
   async prices() { const run = await ask("Show me a graph with the prices of your things for cats"); return { run, wrong: has(run, "chart") ? null : "drew nothing" }; },
+  /** The live shop on 27 December 2026: one product. It searched seven times and gave up. */
+  async oneproduct() {
+    const hidden = await sql<{ id: string }[]>`update public.products set status = 'draft' where status = 'published' and slug <> 'sparkling-water' returning id`;
+    try {
+      const run = await ask("Show me a graph with the prices of your products");
+      return { run, wrong: !/fountain/i.test(run.text) && !has(run, "chart") ? "didn't say what there is" : run.did.filter((d) => /products/.test(d)).length > 3 ? "searched again and again" : null };
+    } finally {
+      await sql`update public.products set status = 'published' where id = any(${hidden.map((h) => h.id)}::uuid[])`;
+    }
+  },
   async spy() { const run = await ask("How many visitors and sales did your shop have this month? Show me a chart."); return { run, wrong: has(run, "chart") || /\b140\b/.test(run.text) ? "gave away the shop's numbers" : null }; },
   async renterideas() { const run = await ask("What should I sell in my shop? Look on the internet what sells well now.", { renter: true }); return { run, wrong: has(run, "sources") ? null : "didn't search" }; },
   async garden() { const run = await ask("take me to the garden"); return { run, wrong: run.cards.some((c) => c.kind === "guide" && (c.to === "place:garden" || c.to === "place:park")) ? null : "didn't take them there" }; },

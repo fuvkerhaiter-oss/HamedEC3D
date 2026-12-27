@@ -40,7 +40,7 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 **Rooms are back** (2026-12-27): 20 people a room, microphone, mute one or everyone, on computer and phone. They were switched off on the live site because the old version connected people directly and showed internet addresses; now everything goes through our own free relay (Worker `wego-rooms` in the shop's Cloudflare account, the owner agreed). Tested with 24 test visitors on the real relay, voice about 0.07 s; free for about 7 hours a day of one full, talking room. Design: "Rooms" in `ARCHITECTURE.md`.
 - ★ Owner: load the privacy texts again in Admin → Pages (EN and FR: rooms, voice, searching the internet) and have them reviewed.
 - Not tested with 20 real people on 20 real devices yet.
-- Checks on 2026-12-27: typecheck and lint clean, unit 409, integration 180, e2e 48 passed / 2 skipped; exam with the live free model: the 8 new situations right (three on the second try; the first misses were a test password not yet known everywhere), with the test model 8 of 8.
+- Checks on 2026-12-27: typecheck and lint clean, unit 409, integration 181, e2e 48 passed / 2 skipped; exam: all new situations right with the test model and with the live free model.
 
 **Goldie knows more** (2026-12-27; migration `20261229000001_ai_agent_owner.sql` was run on the live database "Mega" the same day): a chat for the owner in the admin area (real numbers as graphs, which products suit the customers), searching the internet with sources, graphs for renters and shoppers. The dog is always at the shopper's side; phones have an "Ask Goldie" button.
 

@@ -141,11 +141,16 @@ test("wrong tool input, unknown tools and a lost connection don't break a chat",
   assert.ok(cost!.n > 2 * 125 + 100, "the reply that broke off is paid for too");
 });
 
-test("going round in circles: the same step runs once, then it has to answer", async () => {
+test("going round in circles: the same step runs once, that tool is taken away, and in the end it has to answer", async () => {
   const step = { blocks: [{ tool: "show_links", input: { links: [{ label: "All products", path: "/catalog" }] } }] };
+  const names = (s: Sent) => s.tools.map((x) => x.function.name);
   const r = await say([step, step, step, (s) => {
-    assert.equal(s.tool_choice, "none");
+    assert.ok(!names(s).includes("show_links") && names(s).includes("search_products"), "only the tool it repeats is gone");
+    assert.equal(s.tool_choice, undefined);
     assert.match(toolResults(s)[0]!.content, /already did this/);
+    return step;
+  }, step, (s) => {
+    assert.equal(s.tool_choice, "none");
     return { blocks: [{ text: "Here you are." }] };
   }], { message: "show me everything" });
   assert.equal(r.text, "Here you are.");
@@ -479,6 +484,23 @@ test("charts: interest over two years; a chart the assistant draws may only use 
   const card = r.cards.find((c) => c.kind === "chart");
   assert.ok(card?.kind === "chart" && card.chart.points.length === 3);
   assert.equal(card.chart.points[0]!.value, Math.round(prices[0]!.value * 100), "money in cents");
+});
+
+test("a store with a single product: it is told that this is everything, and one price is no chart", async () => {
+  const keep = (await t.sql<{ id: string; slug: string }[]>`select id, slug from public.products where status = 'published' order by slug limit 1`)[0]!;
+  const hidden = await t.sql<{ id: string }[]>`update public.products set status = 'draft' where status = 'published' and id <> ${keep.id} returning id`;
+  try {
+    const r = await say([{ blocks: [{ tool: "search_products", input: {} }] }, (s) => {
+      const got = JSON.parse(lastResult(s).content);
+      assert.deepEqual([got.found, got.products.length], [1, 1]);
+      assert.match(got.note, /EVERYTHING the store sells right now \(1\)/);
+      return { blocks: [{ tool: "show_chart", input: { title: "Our prices", type: "bar", unit: "EUR", source: "Our prices", points: [{ label: got.products[0].name, value: Number(/[\d.]+/.exec(got.products[0].price)![0]) }] } }] };
+    }, (s) => (assert.match(lastResult(s).content, /One number is no chart/), { blocks: [{ text: "We have one thing right now." }] })], { message: "A graph of your prices please" });
+    assert.equal(r.error, undefined);
+    assert.equal(r.cards.filter((c) => c.kind === "chart").length, 0);
+  } finally {
+    await t.sql`update public.products set status = 'published' where id = any(${hidden.map((h) => h.id)}::uuid[])`;
+  }
 });
 
 test("renter: their own numbers as a chart, and only theirs", async () => {

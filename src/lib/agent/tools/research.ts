@@ -63,12 +63,13 @@ export const showChartTool = defineTool({
     title: z.string().min(3).max(70),
     type: z.enum(["bar", "line"]).describe("bar = compare things, line = over time"),
     unit: z.enum(["count", "percent", "EUR", "USD"]),
-    points: z.array(z.strictObject({ label: z.string().min(1).max(40), value: z.number().min(0).max(1e12).describe("As you read it, e.g. 24.90") })).min(2).max(12),
+    points: z.array(z.strictObject({ label: z.string().min(1).max(40), value: z.number().min(0).max(1e12).describe("As you read it, e.g. 24.90") })).min(1).max(12),
     source: z.string().min(3).max(60).describe("Where the numbers are from, e.g. Our prices"),
   }),
   doing: "Drawing a chart",
   atMost: 3,
   async run(i, ctx) {
+    if (i.points.length < 2) throw new ToolProblem("One number is no chart. If there is nothing to compare it with, say it in words and why there is no chart.");
     const wrong = unknownNumbers(i.points.map((p) => p.value), ctx.sources?.() ?? []);
     if (wrong.length) throw new ToolProblem(`Not drawn: ${wrong.slice(0, 4).join(", ")} ${wrong.length > 1 ? "stand" : "stands"} in nothing you looked up in this chat. Look the numbers up first, or do without a chart.`);
     const money = i.unit === "EUR" || i.unit === "USD";

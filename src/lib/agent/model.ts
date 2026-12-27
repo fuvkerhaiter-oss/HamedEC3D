@@ -139,6 +139,8 @@ export const UNUSABLE = "unusable reply";
 export interface AskOptions {
   system: string;
   tools: readonly ToolDefinition[];
+  /** Names of all tools, also of those it may not use now: people must not see them (speech.ts). */
+  names?: readonly string[];
   /** No more tools: it has to answer now. */
   answerNow?: boolean;
   /** The same for a whole chat: the host then finds what it has already read, which is faster. */
@@ -198,7 +200,7 @@ async function askOne(line: ModelLine, o: AskOptions): Promise<Reply> {
   });
   if (!res.ok || !res.body) throw new ModelError((await res.text().catch(() => "")).slice(0, 400) || "no answer", res.status || 502);
 
-  const speech = new Speech(o.tools.map((t) => t.name).filter((n) => n.includes("_")), o.onText);
+  const speech = new Speech((o.names ?? o.tools.map((t) => t.name)).filter((n) => n.includes("_")), o.onText);
   let text = "", thought = 0, finish: string | null = null, usage: Chunk["usage"] = null;
   const calls: { id: string; name: string; args: string }[] = [];
   /** Place in the reply → the call being written there. Some hosts give two calls the same place. */

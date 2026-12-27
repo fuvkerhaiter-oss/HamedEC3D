@@ -52,6 +52,8 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
   /** What it did in this answer, and how often it wanted to do the same again. */
   const done = new Map<string, number>();
   let circles = 0;
+  /** Tools it keeps repeating: taken away for the rest of this answer. If that doesn't help, it has to answer. */
+  const worn = new Set<string>();
   let nudged = false;
   t.ctx.sources = () => sourcesOf(t, kept);
   const stop = (outcome: Outcome): TurnResult => ({ outcome, model, messages: outcome === "answered" || (rounds > 0 && outcome !== "refused") ? kept : [] });
@@ -63,7 +65,7 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
 
     let reply: Reply;
     try {
-      reply = await ask(t, [...t.history, ...kept], circles >= 2);
+      reply = await ask(worn.size ? { ...t, definitions: t.definitions.filter((d) => !worn.has(d.name)) } : t, [...t.history, ...kept], circles >= 4);
     } catch (e) {
       if (t.signal?.aborted) return stop("left");
       if (Date.now() >= t.hardStop - 100) return stop("timeout");
@@ -107,7 +109,7 @@ export async function runTurn(t: TurnInput): Promise<TurnResult> {
         return done.get(k)!;
       }) as [number, number];
       if (same === 1 && often <= (t.tools.find((x) => x.name === c.name)?.atMost ?? Infinity)) return useTool(t, c);
-      circles++; // a second time would show it twice, or put it in the cart twice
+      if (++circles >= 2) worn.add(c.name); // a second time would show it twice, or put it in the cart twice
       return { type: "tool_result" as const, tool_use_id: c.id, content: "You already did this for this answer; it worked and nothing has changed since. Don't do it again: write your answer to the person now." };
     }));
     kept.push({ role: "assistant", content: reply.content }, { role: "user", content: results });
@@ -136,7 +138,7 @@ async function ask(t: TurnInput, messages: Message[], answerNow: boolean): Promi
     let shown = 0;
     try {
       return await askModel(t.lines, {
-        system: t.system, tools: t.definitions, messages, signal, session: t.ctx.conversationId, answerNow,
+        system: t.system, tools: t.definitions, names: t.tools.map((x) => x.name), messages, signal, session: t.ctx.conversationId, answerNow,
         onText(text) {
           shown += text.length;
           t.ctx.emit({ t: "text", text });
