@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { CATALOG_TAG, expirePublicData } from "@/lib/cache/public-data";
 import { z } from "zod";
@@ -12,7 +13,7 @@ const refresh = () => {
   revalidatePath("/category/[slug]", "page");
   revalidatePath("/catalog");
   revalidatePath("/store");
-  revalidatePath("/");
+  revalidateLanding();
 };
 
 const userErr = async <T,>(fn: () => Promise<T>) => {

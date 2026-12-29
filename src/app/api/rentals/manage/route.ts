@@ -1,3 +1,4 @@
+import { revalidateLanding } from "@/lib/cache/landing";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     await setTrialCancelled(db, leaseId, action === "cancel");
     expirePublicData(SHOPS_TAG);
     revalidatePath("/rent-a-shop");
+    revalidateLanding();
     return NextResponse.json({ ok: true });
   } catch (e) {
     if (e instanceof RentalError) return NextResponse.json({ error: e.message }, { status: 409 });

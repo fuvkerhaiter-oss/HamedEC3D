@@ -12,7 +12,7 @@ export function cents(raw: string): number {
   return Number(m[1]!.replace(/[.,]/g, "") || "0") * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
 
-const PAGES = /^\/(?:[?#]|$)|^\/(store|catalog|club|rent-a-shop|contact|withdraw|account|guides|about|order|checkout|notify|seller)(?:[/?#]|$)|^\/(catalog|category|buy|guides|pages|account|seller|rent-a-shop)\/[A-Za-z0-9/_-]+(?:[?#]|$)/;
+const PAGES = /^\/(?:[?#]|$)|^\/(store|catalog|club|shop|sell|rent-a-shop|contact|withdraw|account|guides|about|order|checkout|notify|seller)(?:[/?#]|$)|^\/(catalog|category|buy|guides|pages|account|seller|rent-a-shop)\/[A-Za-z0-9/_-]+(?:[?#]|$)/;
 
 /** What is wrong with the answer, in words for the assistant; null = fine. `sources`: everything it had in front of it. */
 export function reviewAnswer(answer: string, sources: readonly string[], owner = false): string | null {

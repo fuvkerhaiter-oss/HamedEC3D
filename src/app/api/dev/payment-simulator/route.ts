@@ -1,3 +1,4 @@
+import { revalidateLanding } from "@/lib/cache/landing";
 import { after, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
     expirePublicData(SHOPS_TAG);
     revalidatePath("/store");
     revalidatePath("/rent-a-shop");
+    revalidateLanding();
     return NextResponse.redirect(`${leaseUrl(siteUrl(req), leaseId)}&paid=1`, 303);
   }
   return NextResponse.redirect(`${orderUrl(siteUrl(req), orderId)}&paid=1`, 303);

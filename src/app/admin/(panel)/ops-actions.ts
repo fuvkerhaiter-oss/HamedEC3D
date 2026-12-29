@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, STOREFRONT_TAG, CATALOG_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
@@ -179,9 +180,9 @@ export const homeContentAction = adminAction(
   async (i, { sql, actor }) => {
     await setSetting(sql, actor, "storefront.home", i);
     expirePublicData(STOREFRONT_TAG);
-    revalidatePath("/");
+    revalidateLanding();
     revalidatePath("/", "layout");
-    return { ok: true, message: "Homepage content published." };
+    return { ok: true, message: "Published. The shoppers' landing page shows it now." };
   },
 );
 
@@ -226,7 +227,7 @@ export const settingsAction = adminAction(
     await setSetting(sql, actor, "store.default_low_stock_threshold", i.lowStock);
     await setSetting(sql, actor, "store.seller", { legalName: i.legalName, address: i.address, vatNumber: i.vatNumber, rea: i.rea, rcs: i.rcs, siret: i.siret, vatExempt: i.vatExempt, email: i.sellerEmail });
     expirePublicData(STOREFRONT_TAG);
-    revalidatePath("/");
+    revalidateLanding();
     revalidatePath("/store");
     revalidatePath("/admin/settings");
     return { ok: true, message: "Settings saved." };
@@ -312,7 +313,7 @@ export const saveSupportersAction = adminAction(
     await setSetting(sql, actor, SUPPORTERS_KEY, wall);
     expirePublicData(STOREFRONT_TAG);
     revalidatePath("/store");
-    revalidatePath("/");
+    revalidateLanding();
     revalidatePath("/admin/supporters");
     return { ok: true, message: `Saved ${wall.people.length} ${wall.people.length === 1 ? "name" : "names"}. The 3D store shows them within a minute.` };
   },

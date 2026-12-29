@@ -117,6 +117,11 @@ a, button, input, select, textarea, label, summary {
     linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--w) / 2 + 1px) no-repeat,
     radial-gradient(circle at 50% 0, #000 calc(var(--w) / 2 - 0.5px), transparent calc(var(--w) / 2)) 0 100% / var(--w) calc(var(--w) / 2) repeat-x;
 }
+/* Cut-out people standing in front of a framed picture. */
+.pop-frame { position: relative; height: clamp(17rem, 38vw, 33rem); }
+.pop-picture { position: absolute; inset: 14% 0 0; overflow: hidden; border: 5px solid #d8a850; border-radius: 1.25rem; box-shadow: var(--shadow-lift); }
+.pop-out { position: absolute; bottom: -5%; width: auto; max-width: none; filter: drop-shadow(0 1rem 0.8rem rgb(0 0 0 / 0.35)); }
+
 /* Marquee bulbs on the sign maker. */
 .vsw-bulb { animation: vsw-bulb 1.2s steps(2, jump-none) infinite; }
 @keyframes vsw-bulb {
@@ -529,6 +534,9 @@ a, button, input, select, textarea, label, summary {
   border-style: solid;
   border-color: transparent;
   border-image: url("/brand/navbar-banner.webp") 78 92 fill / 50% 34px / 0 stretch;
+  /* The pale middle also as a colour: readable while the picture loads, whatever lies behind the menu. */
+  border-radius: 999px;
+  background: #f7f6f1 content-box;
   filter: drop-shadow(0 6px 14px rgb(17 21 19 / 0.22));
 }
 
@@ -601,6 +609,13 @@ a, button, input, select, textarea, label, summary {
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
+/* The same fade for the still picture that stands there until the live shop is ready. */
+.shop-still {
+  -webkit-mask: linear-gradient(#000 70%, #0000 84.5%), linear-gradient(90deg, #0000, #000 4% 93%, #0000);
+  mask: linear-gradient(#000 70%, #0000 84.5%), linear-gradient(90deg, #0000, #000 4% 93%, #0000);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
 /* Rewards on the landing page: red velvet curtain and paper tickets with punched ends. */
 .prize-booth {
   background:
@@ -634,3 +649,185 @@ a, button, input, select, textarea, label, summary {
   from { transform: scale(0.35); opacity: 0; }
   60% { opacity: 1; }
 }
+
+/* ───────── The opening question (features/home/TwoDoors) ───────── */
+/* Where the slanted edge crosses the middle: from the left on computers, from the top of the pictures on phones. */
+@property --cut { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+.doors {
+  --lean: 3.4%;
+  --glide: 620ms cubic-bezier(0.22, 0.9, 0.25, 1);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  min-height: 40rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--color-brand-deep);
+  color: #fff;
+  transition: --cut var(--glide);
+}
+.doors-half { position: absolute; inset: 0; outline: none; }
+.doors-shade { position: absolute; }
+/* A picture and the things cut out of it share one box, so they always fit onto each other. */
+.doors-scene { position: absolute; aspect-ratio: var(--ratio); pointer-events: none; }
+.doors-plate {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.05) translate(calc(var(--mx, 0) * -1%), calc(var(--my, 0) * -1%));
+  transition: transform 700ms cubic-bezier(0.22, 0.9, 0.25, 1), filter 500ms;
+}
+.doors-dog { position: absolute; height: auto; filter: drop-shadow(0 1.4rem 1.2rem rgb(20 12 0 / 0.35)); transition: translate 700ms cubic-bezier(0.22, 0.9, 0.25, 1), opacity 300ms; translate: calc(var(--mx, 0) * -1.6rem) calc(var(--my, 0) * -0.7rem); }
+.doors-person { position: absolute; z-index: 5; pointer-events: none; transition: translate 700ms cubic-bezier(0.22, 0.9, 0.25, 1), scale var(--glide), opacity 260ms; transform-origin: 50% 100%; }
+.doors-person img { position: relative; width: auto; max-width: none; height: 100%; }
+/* Where the feet touch the floor, and the long soft shadow the skylight throws behind them. */
+.doors-person::before { content: ""; position: absolute; inset: auto 0 -1.5% 0; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(30 20 5 / 0.6), transparent); }
+.doors-person .doors-cast { position: absolute; left: 0; bottom: 1%; transform: skewX(-58deg) scaleY(0.24); transform-origin: 50% 100%; filter: brightness(0) blur(7px); opacity: 0.34; }
+.doors-words { position: absolute; display: flex; flex-direction: column; align-items: flex-start; transition: translate var(--glide); }
+.doors-title { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.045em; line-height: 0.9; }
+.doors-text { max-width: 23rem; text-wrap: pretty; font-weight: 500; line-height: 1.45; }
+.doors-button {
+  display: inline-flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.7rem;
+  border-radius: 999px;
+  padding-inline: 1.35rem 1.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.14), 0 0.9rem 1.8rem -0.8rem rgb(0 0 0 / 0.7);
+  transition: background-color 150ms;
+}
+.doors-button svg { width: 1.45rem; height: 1.45rem; stroke-width: 2.2; }
+.doors-button .doors-arrow { width: 1.2rem; height: 1.2rem; transition: translate 250ms cubic-bezier(0.22, 0.9, 0.25, 1); }
+.doors-button-shop { background: var(--color-amber); }
+.doors-button-sell { background: #fff; }
+.doors-half:hover .doors-arrow { translate: 0.3rem 0; }
+.doors-half:hover .doors-button-sell { background: var(--color-amber); }
+.doors-back { margin-bottom: 0.75rem; border-radius: 999px; background: var(--color-brand); padding: 0.3rem 0.8rem; font-size: 0.8125rem; font-weight: 600; }
+.doors-half:focus-visible .doors-button { outline: 3px solid #fff; outline-offset: 4px; }
+/* A real beam from the same workshop as the sign, tiled along the edge whatever its length and angle, with a medallion. */
+.doors-edge { position: absolute; inset: 0; z-index: 2; container-type: size; pointer-events: none; }
+.doors-beam { position: absolute; left: var(--x); top: var(--y); width: var(--beam); height: calc(100cqh + 100cqw); translate: -50% -50%; rotate: var(--angle); background: center / 100% auto repeat-y; box-shadow: 0 0 1.4rem rgb(20 12 0 / 0.55); }
+.doors-medallion { position: absolute; left: var(--x); top: var(--y); width: calc(var(--beam) * 2.9); max-width: none; height: auto; translate: -50% -50%; filter: drop-shadow(0 0.5rem 0.6rem rgb(10 8 0 / 0.55)); }
+.doors-sign img { width: 100%; height: auto; filter: drop-shadow(0 1.3rem 1.1rem rgb(10 12 6 / 0.45)); }
+
+/* Phones held upright: the question on top, the two doors below each other. */
+@media not all and ((min-width: 900px) or (orientation: landscape)) {
+  .doors { --top: 11.75rem; }
+  .doors { background: radial-gradient(75% 9rem at 50% 0, #2f7a55, transparent), var(--color-brand-deep); }
+  .doors-sign { position: absolute; z-index: 3; left: 50%; top: -1rem; width: min(92vw, 21.5rem); translate: -50% 0; pointer-events: none; }
+  .doors-half, .doors-edge { top: var(--top); }
+  .doors-shop { clip-path: polygon(0 0, 100% 0, 100% calc(var(--cut) - 3.2%), 0 calc(var(--cut) + 3.2%)); }
+  .doors-sell { clip-path: polygon(0 calc(var(--cut) + 3.2%), 100% calc(var(--cut) - 3.2%), 100% 100%, 0 100%); }
+  .doors-edge > * { --x: 50%; --y: var(--cut); --beam: 1.05rem; --angle: calc(90deg - atan2(6.4cqh, 100cqw)); }
+  .doors-scene { --ratio: 6 / 5 !important; width: max(100%, calc((100svh - var(--top)) * 0.66)); }
+  .doors-scene-shop { top: 0; right: -12%; }
+  .doors-scene-sell { bottom: 0; right: -4%; }
+  .doors-dog { left: 50.17%; top: 13.4%; width: 38.25%; }
+  .doors-shade { inset-inline: 0; background: linear-gradient(90deg, rgb(6 20 13 / 0.88), rgb(6 20 13 / 0.6) 45%, rgb(6 20 13 / 0) 82%); }
+  .doors-shop .doors-shade { top: 0; bottom: 45%; }
+  .doors-sell .doors-shade { top: 46%; bottom: 0; }
+  .doors-words { left: 1.25rem; width: min(13.5rem, 56vw); }
+  .doors-shop .doors-words { bottom: calc(100% - var(--cut) + 6%); }
+  .doors-sell .doors-words { bottom: max(1.4rem, env(safe-area-inset-bottom)); }
+  .doors-title { font-size: clamp(2.1rem, 10vw, 2.8rem); }
+  .doors-text { margin-top: 0.55rem; font-size: 0.9375rem; line-height: 1.35; }
+  .doors-button { margin-top: 0.9rem; min-height: 3rem; gap: 0.5rem; padding-inline: 0.95rem 1rem; font-size: 0.9375rem; }
+  /* Each on the floor of their own half, clear of the words and of the gold edge. */
+  .doors-shopper { right: 0.4rem; bottom: calc((100% - var(--top)) * 0.54); height: calc((100% - var(--top)) * 0.3); }
+  .doors-seller { right: 0.5rem; bottom: 1rem; height: calc((100% - var(--top)) * 0.32); }
+  @media (min-width: 600px) {
+    .doors { --top: 17rem; }
+    .doors-sign { width: 32rem; }
+    .doors-words { left: 2.5rem; width: 42vw; }
+    .doors-title { font-size: 3.75rem; }
+    .doors-text { margin-top: 0.9rem; font-size: 1.1875rem; line-height: 1.45; }
+    .doors-button { margin-top: 1.4rem; min-height: 3.75rem; padding-inline: 1.5rem 1.6rem; font-size: 1.1875rem; }
+    .doors-scene-shop { top: -4.5rem; right: 0; }
+    .doors-shopper { right: 2.5%; height: calc((100% - var(--top)) * 0.35); }
+    .doors-seller { right: 5%; }
+  }
+  @media (max-height: 700px) { .doors { min-height: 35rem; --top: 9.5rem; } .doors-sign { width: min(78vw, 17rem); } .doors-text { font-size: 0.875rem; } }
+}
+
+/* Computers, tablets and phones on their side: side by side, the question on a sign hanging from the ceiling. */
+@media (min-width: 900px), (orientation: landscape) {
+  .doors-shop { clip-path: polygon(0 0, calc(var(--cut) + var(--lean)) 0, calc(var(--cut) - var(--lean)) 100%, 0 100%); }
+  .doors-sell { clip-path: polygon(calc(var(--cut) + var(--lean)) 0, 100% 0, 100% 100%, calc(var(--cut) - var(--lean)) 100%); }
+  .doors-edge > * { --x: var(--cut); --y: 50%; --beam: clamp(1rem, 1.9vw, 2.5rem); --angle: atan2(6.8cqw, 100cqh); }
+  .doors-scene { --ratio: 1400 / 1419; top: 50%; width: max(62%, calc(100svh * 0.9866)); translate: 0 -50%; }
+  .doors-scene-shop { left: 0; }
+  .doors-scene-sell { right: 0; }
+  .doors-dog { left: 32.20%; top: 33.82%; width: 13.73%; }
+  /* Dark only behind the words, so the floor under the people stays bright. */
+  .doors-shade { inset-block: 0; width: 48%; background: radial-gradient(100% 62% at var(--from) 100%, rgb(6 20 13 / 0.95), rgb(6 20 13 / 0.82) 42%, rgb(6 20 13 / 0) 100%); }
+  .doors-shop .doors-shade { left: 0; --from: 0%; }
+  .doors-sell .doors-shade { right: 0; --from: 100%; }
+  .doors-words { bottom: clamp(1.25rem, 5.5vh, 3.5rem); z-index: 6; }
+  .doors-shop .doors-words { left: clamp(1.25rem, 4vw, 5rem); }
+  .doors-sell .doors-words { right: clamp(1.25rem, 4vw, 5rem); }
+  .doors-title { font-size: clamp(1.8rem, 3.8vw, 4.75rem); }
+  .doors-text { margin-top: 0.8rem; width: min(22rem, 22.5vw); font-size: clamp(0.95rem, 1.2vw, 1.15rem); }
+  .doors-button { margin-top: 1.3rem; }
+  /* Each stands on the floor of their own side. They are tied to the gold edge, so they move along when a side opens. */
+  .doors-person { translate: calc(var(--mx, 0) * -1.4rem) 0; }
+  .doors-shopper { right: calc(100% - var(--cut) + 6.8%); bottom: 3vh; height: min(44vh, 28vw); }
+  .doors-seller { left: calc(var(--cut) + 2.5%); bottom: 6vh; height: min(40vh, 25.5vw); }
+  .doors-sign {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    top: 0;
+    width: min(38vw, 63vh);
+    margin-top: max(-2.2vw, -3.6vh);
+    translate: -50% 0;
+    transform-origin: 50% 0;
+    transition: opacity 260ms, transform 500ms;
+    pointer-events: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .doors { min-height: 20rem; }
+  .doors-text { display: none; }
+  .doors-sign { width: 56vh; }
+  .doors-button { min-height: 2.75rem; margin-top: 0.7rem; }
+}
+
+/* The door somebody points at (or tabs to) opens wider, the other one steps back. */
+@media (hover: hover) and (min-width: 900px) {
+  .doors:has(.doors-shop:is(:hover, :focus-visible)) { --cut: 53%; }
+  .doors:has(.doors-sell:is(:hover, :focus-visible)) { --cut: 47%; }
+  .doors:has(.doors-shop:is(:hover, :focus-visible)) .doors-shopper, .doors:has(.doors-sell:is(:hover, :focus-visible)) .doors-seller { scale: 1.07; }
+  .doors:has(.doors-shop:hover) .doors-sell .doors-plate, .doors:has(.doors-sell:hover) .doors-shop .doors-plate { filter: saturate(0.6) brightness(0.8); }
+}
+/* Chosen: that side fills the screen while the camera walks in. */
+.doors[data-gone="shop"] { --cut: 112% !important; }
+.doors[data-gone="sell"] { --cut: -12% !important; }
+.doors[data-gone] .doors-sign { opacity: 0; transform: translateY(-3rem); }
+.doors[data-gone] :is(.doors-words, .doors-shade, .doors-dog, .doors-medallion) { opacity: 0; transition: opacity 220ms; }
+.doors[data-gone] .doors-plate { transform: scale(1.5); transition: transform 700ms cubic-bezier(0.5, 0, 0.6, 1); }
+.doors[data-gone] .doors-half .doors-scene { width: max(100%, 100svh); transition: width var(--glide); }
+.doors[data-gone="shop"] .doors-seller, .doors[data-gone="sell"] .doors-shopper { opacity: 0; }
+.doors[data-gone="shop"] .doors-shopper, .doors[data-gone="sell"] .doors-seller { scale: 1.5; opacity: 0; transition: scale var(--glide), opacity 500ms 120ms; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .doors-shopper { animation: doors-in-left 900ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .doors-seller { animation: doors-in-right 900ms 90ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  @media (min-width: 900px) { .doors-sign { animation: doors-swing 1500ms cubic-bezier(0.3, 0.8, 0.3, 1) both; } }
+}
+@keyframes doors-in-left { from { transform: translateX(-3.5rem); } }
+@keyframes doors-in-right { from { transform: translateX(3.5rem); } }
+@keyframes doors-swing {
+  0% { rotate: -2.6deg; }
+  35% { rotate: 1.5deg; }
+  65% { rotate: -0.7deg; }
+  100% { rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .doors, .doors-plate, .doors-person, .doors-dog { transition: none; }
+}
+/* ───────── end of the opening question ───────── */

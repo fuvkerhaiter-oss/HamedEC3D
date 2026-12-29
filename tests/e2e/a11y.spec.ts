@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * Fails on "serious" and "critical" violations. Automated rules catch only part of WCAG: this is a regression guard,
  * not a compliance claim. The 3D canvas itself is out of scope (the catalog is the accessible way to shop).
  */
-const PAGES = ["/", "/catalog", "/catalog/sea-salt-chips", "/checkout", "/rent-a-shop", "/contact", "/pages/terms"];
+const PAGES = ["/", "/shop", "/sell", "/catalog", "/catalog/sea-salt-chips", "/checkout", "/rent-a-shop", "/contact", "/pages/terms"];
 
 async function seriousViolations(page: Page) {
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

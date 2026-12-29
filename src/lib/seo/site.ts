@@ -197,3 +197,6 @@ export function articleLd(site: string, a: { path: string; title: string; descri
     ...(a.image ? { image: absoluteUrl(a.image, site) } : {}),
   };
 }
+
+/** Public profile URLs for schema.org sameAs (comma-separated, e.g. Instagram/TikTok). Empty = none listed. */
+export const socialUrls = (): string[] => (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((s) => s.trim()).filter((s) => s.startsWith("https://"));

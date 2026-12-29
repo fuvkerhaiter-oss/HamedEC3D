@@ -13,7 +13,7 @@ export default function StoreError({ reset }: { error: Error & { digest?: string
         <button type="button" onClick={reset} className="rounded-full bg-amber px-6 py-3 font-semibold text-ink">
           Try again
         </button>
-        <Link href="/" className="rounded-full border border-cream/30 px-6 py-3 font-semibold">
+        <Link href="/shop" className="rounded-full border border-cream/30 px-6 py-3 font-semibold">
           Back to home
         </Link>
       </div>

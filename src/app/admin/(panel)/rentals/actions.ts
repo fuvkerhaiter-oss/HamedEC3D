@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
 import { z } from "zod";
@@ -17,6 +18,7 @@ const refresh = () => {
   revalidatePath("/admin/rentals");
   revalidatePath("/store");
   revalidatePath("/rent-a-shop");
+  revalidateLanding();
 };
 
 async function friendly<T>(fn: () => Promise<T>): Promise<T> {

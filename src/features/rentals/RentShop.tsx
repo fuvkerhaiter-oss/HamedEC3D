@@ -1,6 +1,7 @@
 "use client";
 
 import { BrandName } from "@/components/Brand";
+import { Check, DoorOpen, KeyRound, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/features/cart/cart-store";
 import type { RentalCurrency, RentalPlanId, RentalQuote } from "@/lib/rentals/pricing";
@@ -97,11 +98,12 @@ export function PlanCards({
             </ul>
 
             <span
-              className={`mt-7 inline-flex justify-center rounded-full px-5 py-3 text-sm font-bold transition ${
+              className={`mt-7 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition ${
                 active ? "bg-amber text-ink" : featured ? "bg-white text-ink group-hover:bg-amber" : "bg-ink text-white group-hover:bg-brand"
               }`}
             >
-              {active ? "Selected ✓" : trial ? `Try ${t.name.toLowerCase()} free` : `${actionLabel} ${t.name.toLowerCase()}`}
+              {active ? <Check aria-hidden className="size-4" strokeWidth={3} /> : trial ? <DoorOpen aria-hidden className="size-4" /> : <KeyRound aria-hidden className="size-4" />}
+              {active ? "Selected" : trial ? `Try ${t.name.toLowerCase()} free` : `${actionLabel} ${t.name.toLowerCase()}`}
             </span>
           </button>
         );
@@ -350,6 +352,7 @@ export function RentShop({
                 {!paymentsReady && <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80">Online payment isn&apos;t switched on yet. You can still fill in the form; it will tell you if booking isn&apos;t possible.</p>}
 
                 <button type="submit" disabled={busy || !shopId} className="btn-yellow mt-6 w-full justify-center py-4 text-base disabled:opacity-60">
+                  {busy ? <LoaderCircle aria-hidden className="size-5 animate-spin" /> : trial ? <DoorOpen aria-hidden className="size-5" /> : <KeyRound aria-hidden className="size-5" />}
                   {busy ? "Opening secure payment…" : trial ? `Start my ${TRIAL_DAYS}-day free trial` : `Rent ${shop?.label ?? "shop"} · ${price}`}
                 </button>
                 <p className="mt-3 text-center text-xs text-white/70">Secure payment by <BrandName id="stripe" />. The shop is held for you for 30 minutes while you {trial ? "check your card" : "pay"}.</p>

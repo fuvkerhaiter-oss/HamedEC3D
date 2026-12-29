@@ -28,6 +28,14 @@ Live since 2026-12-24 (PR #2, merge commit 7bf1ee4): stay inside the free plans 
 - Checked on the live site: photos come from `/media` and are kept by the CDN, no file is read from Supabase by the browser, film plays on desktop and phone, 0 console errors on home, catalog, product and 3D store. Still to do: compare the usage pages of Supabase and Vercel after a day; open Admin → Limits & savings once signed in.
 
 ## Current task
+**One question, two landing pages** (2026-12-29):
+- `/` asks "Are you here to shop or to sell?" (`features/home/TwoDoors`, `.doors` in `globals.css`). Sign, divider beam, medallion and people are renders of our own 3D scene (`src/assets/home/doors`, `/cut`); people are tied to `--cut`, so they stay on their side.
+- `/shop` is the shoppers' page (no renting on it), `/sell` the brands' page (own sign in 3D, pick a shop from above, steps, tools, prices, questions). `/rent-a-shop` is only the booking now.
+- The menu follows the side (`components/SiteHeader`, `features/home/side.ts`). The admin's "homepage" words now belong to `/shop`.
+- Anything that changes products, points or shops calls `revalidateLanding()` (`lib/cache/landing.ts`).
+- Checks: typecheck clean, lint clean (src, tests, tools), production build, unit 409 of 410 (`voice/worklet.v1.js` only differs in Windows line endings on this computer), integration 181, e2e all passed / 2 skipped after two fixes.
+- Running lint over everything also reads `.claude/worktrees/`; use `npx eslint src tests tools` on this computer.
+
 **Commission on sales in rented shops, and renters' withdrawals** (released 2026-12-26; earns nothing until the rates are set and checkout in rented shops is switched on):
 - Admin → Commission: rates with a live example, waiting time, smallest withdrawal, instant withdrawals, "every sale through the checkout", earnings by shop and period, CSV for the accountant. An increase starts 15 days later and renters get an email (EU Regulation 2019/1150).
 - Renter: Balance page (ready, waiting, on its way, withdrawn), withdrawal to bank account or debit card, statement (CSV); rates shown before turning checkout on and on every order.

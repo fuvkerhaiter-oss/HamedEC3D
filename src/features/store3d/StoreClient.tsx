@@ -112,7 +112,7 @@ function Fallback({ title, body, children }: { title: string; body: string; chil
         <div className="mt-8 flex flex-col items-center gap-4">
           <Link href="/catalog" className="rounded-full bg-amber px-7 py-3 font-medium text-ink">Open the catalog</Link>
           {children}
-          <Link href="/" className="text-sm underline">Back to home</Link>
+          <Link href="/shop" className="text-sm underline">Back to home</Link>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bool, int, optInt, optStr, optUuid, reqStr, str, strList, uuid } from "@/lib/admin/form";
@@ -24,7 +25,7 @@ async function friendly<T>(fn: () => Promise<T>): Promise<T> {
 const refresh = () => {
   revalidatePath("/admin/club");
   revalidatePath("/club");
-  revalidatePath("/"); // the homepage explains the points
+  revalidateLanding(); // the homepage explains the points
 };
 
 /** Rows of repeated inputs; a row without a name/points is an empty line of the form. */

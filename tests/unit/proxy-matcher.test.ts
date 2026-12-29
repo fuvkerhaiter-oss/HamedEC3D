@@ -9,7 +9,7 @@ const match = (server as unknown as Record<string, (o: object) => boolean>).unst
 const runs = (url: string, { cookies, ...headers }: { cookies?: Record<string, string>; [header: string]: string | Record<string, string> | undefined } = {}) => match({ config, nextConfig: {}, url, headers, cookies });
 
 test("an anonymous visitor reading pages costs no server call", () => {
-  for (const url of ["/", "/store", "/catalog", "/catalog/dog-bed", "/category/dogs", "/club", "/rent-a-shop", "/pages/terms", "/media/w640/products/a/b.webp", "/_next/static/a.js", "/_next/image?url=x", "/video/mall-walk-wide.mp4", "/fonts/a.woff", "/sitemap.xml", "/api/health", "/api/visit", "/api/webhooks/stripe", "/api/cron/maintenance"])
+  for (const url of ["/", "/shop", "/sell", "/store", "/catalog", "/catalog/dog-bed", "/category/dogs", "/club", "/rent-a-shop", "/pages/terms", "/media/w640/products/a/b.webp", "/_next/static/a.js", "/_next/image?url=x", "/video/mall-walk-wide.mp4", "/fonts/a.woff", "/sitemap.xml", "/api/health", "/api/visit", "/api/webhooks/stripe", "/api/cron/maintenance"])
     assert.equal(runs(url), false, url);
   assert.equal(runs("/", { cookies: { theme: "dark", market: "EU", "not-sb-x": "1" } }), false);
 });

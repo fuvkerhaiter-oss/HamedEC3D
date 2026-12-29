@@ -50,7 +50,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             <nav aria-label="Breadcrumb" className="text-xs text-white/65">
               <ol className="flex items-center gap-1.5">
-                <li><Link href="/" className="hover:text-white hover:underline">Home</Link></li>
+                <li><Link href="/shop" className="hover:text-white hover:underline">Home</Link></li>
                 <li aria-hidden>/</li>
                 <li>{activeCategory ? <Link href="/catalog" className="hover:text-white hover:underline">Catalog</Link> : <span aria-current="page">Catalog</span>}</li>
                 {activeCategory && (
