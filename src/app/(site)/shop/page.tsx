@@ -1,62 +1,53 @@
-import { BrandText } from "@/components/Brand";
+import { Box, ChevronRight, CircleHelp, CreditCard, Gift, LayoutGrid, MapPin, ReceiptText, Shirt, Undo2, UserRound, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/SmartLink";
+import avenue from "@/assets/home/doors/avenue-wide.webp";
+import boy from "@/assets/home/cut/friend-boy.webp";
+import explorer from "@/assets/home/cut/friend-explorer.webp";
+import girl from "@/assets/home/cut/friend-girl.webp";
+import shopper from "@/assets/home/cut/shopper.webp";
 import park from "@/assets/home/mall/park.webp";
 import wardrobe from "@/assets/club/wardrobe.webp";
 import claw from "@/assets/home/mall/claw.webp";
 import duck from "@/assets/home/mall/duck.webp";
 import { cash } from "@/features/club/format";
-import { BrandShop } from "@/features/home/BrandShop";
+import { GoldieIcon } from "@/features/agent/GoldieIcon";
+import { AskGoldie } from "@/features/home/AskGoldie";
 import { MallWalk } from "@/features/home/MallWalk";
 import { PracticeWheel } from "@/features/home/PracticeWheel";
 import { EnterStoreButton } from "@/features/home/StorePortal";
 import { OrderingNotice } from "@/features/checkout/OrderingNotice";
-import { MarketPrice } from "@/features/rentals/MarketPrice";
-import { fmtDay } from "@/features/rentals/format";
-import { shopsFreeText } from "@/features/rentals/free-text";
-import { roomsOpen } from "@/features/store3d/multiplayer/rooms";
+import { getAgentAvailability } from "@/lib/agent/public";
+import { ROOM_CAPACITY, roomsOpen } from "@/features/store3d/multiplayer/rooms";
 import { DEFAULT_PROGRAM, type ClubProgram } from "@/lib/club/program";
 import { loadProgram } from "@/lib/club/service";
 import { getSql, isDbConfigured } from "@/lib/db/client";
 import { logError } from "@/lib/log";
 import { loadPublicShops } from "@/lib/rentals/public";
-import { TRIAL_DAYS } from "@/lib/rentals/trial";
-import { LAUNCH_PROMO, promoActive, quotePlan, type RentalPlanId } from "@/lib/rentals/pricing";
 import { getStorefrontSettings } from "@/lib/storefront/settings";
 import { PET_CATEGORIES } from "@/lib/catalog/pet-categories";
 import { getCatalog } from "@/lib/catalog/source";
 import { getChampions } from "@/lib/club/looks";
 import { findPiece, pointsFor } from "@/lib/club/wardrobe";
-import { JsonLd } from "@/components/JsonLd";
 import { ProductCard } from "@/components/ProductCard";
-import { categoryPath, isIndexable, organizationLd, siteUrl, websiteLd } from "@/lib/seo/site";
+import { categoryPath, isIndexable } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "WEGO SHIIIP · Online Pet Store · Happy Family, Happy Animals" },
-  description: "WEGO SHIIIP is an online pet store: products for dogs, cats and the families who love them. Shop the catalog, or walk our 3D store in your browser. Prices in EUR and USD.",
-  alternates: { canonical: "/" },
+  title: { absolute: "Shop for dogs and cats in a 3D mall · WEGO SHIIIP" },
+  description: "Toys, beds, bowls and walking gear for dogs and cats. Shop the catalog in seconds or walk through our 3D mall in your browser, alone or with friends. Prices in EUR and USD.",
+  alternates: { canonical: "/shop" },
 };
-
-/** Public profile URLs for schema.org sameAs (comma-separated, e.g. Instagram/TikTok). Empty = none listed. */
-const SOCIAL = (process.env.NEXT_PUBLIC_SOCIAL_URLS ?? "").split(",").map((s) => s.trim()).filter((s) => s.startsWith("https://"));
 
 // Hero copy is editable in Admin → Website Content (empty fields keep the defaults below).
 export const revalidate = 3600;
 
 /** Facts the code guarantees (no review counts, sales numbers or delivery promises). */
 const TRUST = [
-  { title: "Secure payment", body: "Card details go straight to Stripe, never to us." },
-  { title: "Guest checkout", body: "No account needed to order." },
-  { title: "14 days to change your mind", body: "EU orders can be withdrawn online, from the order page." },
-  { title: "Clear prices", body: "EU prices include VAT. Shipping is shown before you pay." },
-];
-
-const RENTAL_POINTS = [
-  { title: "Your sign", body: "Brand name and logo in lights above the door." },
-  { title: "Your colours", body: "Front, door lights and screens, changed whenever you like." },
-  { title: "Your products", body: "On the shelves, each one linked to your own site." },
-  { title: "Our work", body: "We set it up with you. Nothing to install." },
+  { icon: CreditCard, title: "Secure payment", body: "Card details go straight to Stripe, never to us." },
+  { icon: UserRound, title: "Guest checkout", body: "No account needed to order." },
+  { icon: Undo2, title: "14 days to change your mind", body: "EU orders can be withdrawn online, from the order page." },
+  { icon: ReceiptText, title: "Clear prices", body: "EU prices include VAT. Shipping is shown before you pay." },
 ];
 
 async function clubProgram(): Promise<ClubProgram> {
@@ -74,15 +65,11 @@ const FAQ = [
   { q: "What if my device can't run the 3D store?", a: "Use the catalog. It has the same products at the same prices, and it shares the same cart." },
   { q: "Where do you deliver?", a: "To the European Union, with prices in euros, and to the United States, with prices in US dollars. The delivery options and costs for your address are shown before you pay." },
   { q: "Can I change my mind after ordering?", a: "Yes. If you are a consumer in the EU you have 14 days from delivery to withdraw, and you can do it online from your order page." },
-  { q: "How does the free shop trial work?", a: "Choose a free shop and a monthly or yearly plan. We check your card without charging it, and your shop is yours for 7 days. If you keep it, your card is charged when the trial ends. If not, cancel online before then and you pay nothing." },
-  { q: "Who can rent a shop?", a: "Businesses and sellers with their own brand. We check every brand before it appears in the store." },
 ];
 
-export default async function HomePage() {
-  const [{ home, supporters, saver }, { categories, products }, shops, club, champions] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram(), getChampions()]);
-  const freeShops = shops.filter((s) => s.state === "available").length;
-  const site = siteUrl();
-  const now = new Date();
+/** The shoppers' landing page: walk in, find something, have fun. Brands have their own page (/sell). */
+export default async function ShopPage() {
+  const [{ home, supporters, saver }, { categories, products }, shops, club, champions, assistant] = await Promise.all([getStorefrontSettings(), getCatalog(), loadPublicShops(), clubProgram(), getChampions(), getAgentAvailability()]);
   // Real products only on the homepage grid (never mock data presented as stock); in development the sample
   // catalog is shown, labelled by the product cards / catalog banner.
   const featured = (products.some(isIndexable) ? products.filter(isIndexable) : products).filter((p) => p.variants.some((v) => v.stockQuantity > 0)).slice(0, 6);
@@ -95,65 +82,27 @@ export default async function HomePage() {
     .filter((c) => c.count > 0);
   const departments = [...stocked, ...PET_CATEGORIES.filter((c) => !stocked.some((s) => s.slug === c.slug)).map((c) => ({ slug: c.slug, name: c.name, count: 0 }))];
 
-  const price = (plan: RentalPlanId, field: "amount" | "perMonth" | "regularAmount") => ({ EUR: quotePlan(plan, "EUR", now)[field], USD: quotePlan(plan, "USD", now)[field] });
-
   return (
     <>
-      <JsonLd data={[organizationLd(site, SOCIAL), websiteLd(site)]} />
-
       <MallWalk
         title={home.heroTitle || "The pet store that opens into a mall."}
         text={home.heroSubtitle || "Food, toys and beds for dogs and cats, on shelves you can walk along. Behind them, two glass-roofed avenues of shops. All in your browser, nothing to download."}
         shopHref={featured.length ? "#in-stock" : "/catalog"}
-        freeText={shopsFreeText(freeShops, shops.length)}
         company={roomsOpen()}
         shops={shops.map((s) => ({ id: s.id, label: s.label.replace("SHOP", "Shop"), where: s.where, size: `${s.widthM} by ${s.depthM} metres`, brand: s.state === "rented" ? s.brand : null, free: s.state === "available" }))}
         catalog={{ categories, products, supporters, shops, champions, saver }}
       />
 
-      {/* Brands: type a name, see it on a real shop of the mall. Prices are the ones the checkout charges. */}
-      <section id="brands" aria-labelledby="brands-title" className="relative scroll-mt-16 overflow-hidden bg-brand-deep text-white">
-        <div aria-hidden className="vsw-awning [--a:#fcfcf9] [--b:var(--color-amber)]" />
-        <div className="mx-auto max-w-[88rem] px-5 pb-16 pt-10 sm:px-8 sm:pb-24 lg:px-12 lg:pt-14">
-          <BrandShop
-            cta={freeShops ? "Start my free trial" : "See the shops"}
-            intro={
-              <>
-                <h2 id="brands-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">
-                  <span className="block">Put your name on the door.</span> <span className="block text-amber">{TRIAL_DAYS} days free.</span>
-                </h2>
-                <p className="mt-5 max-w-md text-pretty text-lg leading-relaxed text-white/85">An ad gets scrolled past. A shop gets walked into. Rent one of the {shops.length} in our mall and give people a door.</p>
-              </>
-            }
-          >
-            <dl className="mt-8 grid grid-cols-3 divide-x divide-white/25 border-y border-white/25 py-4">
-              <div className="pr-3"><dt className="text-sm text-white/75">Today</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={{ EUR: 0, USD: 0 }} /></dd></div>
-              <div className="px-3 sm:px-4"><dt className="text-sm text-white/75">After {TRIAL_DAYS} days</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={price("monthly", "amount")} /><span className="block font-sans text-sm font-medium tracking-normal">a month</span></dd></div>
-              <div className="pl-3 sm:pl-4"><dt className="text-sm text-white/75">Or</dt><dd className="font-display text-3xl sm:text-4xl"><MarketPrice amounts={price("yearly", "amount")} /><span className="block font-sans text-sm font-medium tracking-normal">a year</span></dd></div>
-            </dl>
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-white/80">
-              Your card is checked today and charged when the {TRIAL_DAYS} days end, then every month or year until you cancel. Cancel online before that and you pay nothing.
-              {promoActive(now) && <> Introductory price for bookings made by {fmtDay(LAUNCH_PROMO.endsAt)}; later bookings cost <MarketPrice amounts={price("monthly", "regularAmount")} /> a month.</>}
-            </p>
-          </BrandShop>
-
-          <ul className="mt-14 grid gap-x-8 gap-y-6 border-t-[3px] border-amber pt-6 sm:grid-cols-2 lg:mt-16 lg:grid-cols-4">
-            {RENTAL_POINTS.map((t) => (
-              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-white/80"><BrandText>{t.body}</BrandText></p></li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
       {/* Products beside the department board, like the board at the entrance of a real store. */}
       <section id="in-stock" aria-labelledby="in-stock-title" className="scroll-mt-20 bg-cream">
+        <div aria-hidden className="vsw-awning [--a:var(--color-brand)] [--b:var(--color-amber)]" />
         <div className="mx-auto max-w-[88rem] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
           <div className={`grid gap-x-12 gap-y-16 ${few ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_25rem]"}`}>
             {featured.length > 0 && (
               <div>
                 <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
                   <h2 id="in-stock-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">On the shelves now</h2>
-                  <Link href="/catalog" className="pb-1 text-lg font-bold underline decoration-amber decoration-[3px] underline-offset-[6px] hover:decoration-ink">See everything</Link>
+                  <Link href="/catalog" className="btn-dark min-h-12 px-6"><LayoutGrid aria-hidden className="size-5" />See everything</Link>
                 </div>
                 <OrderingNotice className="mt-6 !bg-amber/30 sm:px-6 sm:py-5 sm:text-base" />
                 <ul className={`mt-8 grid grid-cols-2 gap-3 sm:gap-4 ${few ? "" : "md:grid-cols-3"}`}>
@@ -175,6 +124,7 @@ export default async function HomePage() {
                         <span aria-hidden className={`w-9 shrink-0 font-display text-xl font-extrabold ${d.count ? "text-amber" : "text-white/50"}`}>{i + 1}</span>
                         <span className={`flex-1 text-lg font-bold ${d.count ? "" : "text-white/75"}`}>{d.name}</span>
                         <span className={`text-sm ${d.count ? "font-semibold text-amber" : "text-white/70"}`}>{d.count ? `${d.count} product${d.count === 1 ? "" : "s"}` : "Opening soon"}</span>
+                        {d.count > 0 && <ChevronRight aria-hidden className="ml-1 size-5 text-amber" />}
                       </>
                     );
                     const cls = "-mx-2 flex min-h-13 items-center rounded-md px-2 py-2";
@@ -188,9 +138,45 @@ export default async function HomePage() {
           {/* Only facts the shop's code guarantees. */}
           <ul aria-label="Why shop with us" className="mt-16 grid gap-x-8 gap-y-6 border-t-[3px] border-ink pt-6 min-[480px]:grid-cols-2 lg:grid-cols-4">
             {TRUST.map((t) => (
-              <li key={t.title}><b className="font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-ink-soft">{t.body}</p></li>
+              <li key={t.title}><t.icon aria-hidden className="size-8 text-brand-light" strokeWidth={1.8} /><b className="mt-3 block font-display text-2xl leading-tight">{t.title}</b><p className="mt-1 leading-relaxed text-ink-soft">{t.body}</p></li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* Friends step out of the picture; Goldie answers in the chat of this page. */}
+      <section aria-labelledby="together-title" className="overflow-hidden bg-[#8ecdf2] text-ink">
+        <div className="mx-auto max-w-[88rem] px-5 pb-16 pt-16 sm:px-8 sm:pb-24 sm:pt-24 lg:px-12">
+          <div className="grid items-end gap-x-14 gap-y-24 lg:grid-cols-[1fr_1.35fr] lg:gap-y-16">
+            <div className="lg:pb-10">
+              <h2 id="together-title" className="font-display text-[clamp(2.7rem,5vw,5.25rem)] font-extrabold leading-[0.9] tracking-[-0.045em]">{roomsOpen() ? "Bring your friends along." : "A mall to stroll through."}</h2>
+              <p className="mt-5 max-w-md text-pretty text-lg font-medium leading-relaxed">
+                {roomsOpen()
+                  ? `Up to ${ROOM_CAPACITY} people walk through the mall together. See what they put in their trolley, dance at the fountain, or press V and talk.`
+                  : "Two avenues, a fountain, a pet park and a claw machine that really works. Take your time."}
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <EnterStoreButton className="btn-dark min-h-14 px-7 text-lg"><Users aria-hidden className="size-5" />Walk in together</EnterStoreButton>
+                <Link href="/store?at=fountain" className="btn-outline min-h-14 px-7 text-lg"><MapPin aria-hidden className="size-5" />Meet at the fountain</Link>
+              </div>
+            </div>
+            <div className="pop-frame">
+              <div className="pop-picture"><Image src={avenue} alt="Golden Avenue in the 3D mall, with shops on the left and trees down the middle" fill sizes="(min-width: 1024px) 55vw, 100vw" className="object-cover object-[60%_50%]" /></div>
+              <Image src={boy} alt="" sizes="260px" className="pop-out left-[6%] h-[96%]" />
+              <Image src={girl} alt="" sizes="260px" className="pop-out left-[34%] h-[104%]" />
+              <Image src={explorer} alt="" sizes="220px" className="pop-out left-[66%] h-[98%]" />
+            </div>
+          </div>
+          {assistant.shoppers && (
+            <div className="mt-20 flex flex-wrap items-center gap-x-8 gap-y-6 rounded-[2rem] bg-brand p-6 text-white sm:p-9 lg:mt-24">
+              <GoldieIcon size={112} className="-mt-16 rounded-[1.75rem] shadow-lift sm:-mt-20" />
+              <div className="min-w-0 flex-1 basis-80">
+                <h3 className="font-display text-3xl leading-tight sm:text-4xl">Not sure what fits? Ask Goldie.</h3>
+                <p className="mt-2 max-w-xl leading-relaxed text-white/85">Tell our AI shop dog about your animal. He looks through the shelves, answers in a few seconds and can walk you there in 3D.</p>
+                <AskGoldie />
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -215,15 +201,15 @@ export default async function HomePage() {
                 ))}
               </ul>
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <Link href="/club" className="btn-yellow min-h-14 px-7 text-lg">Join the club</Link>
-                <Link href="/store?at=wheel" className="font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]">Find the wheel in 3D</Link>
+                <Link href="/club" className="btn-yellow min-h-14 px-7 text-lg"><Gift aria-hidden className="size-5" />Join the club</Link>
+                <Link href="/store?at=wheel" className="inline-flex items-center gap-2 font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]"><MapPin aria-hidden className="size-5 text-amber" />Find the wheel in 3D</Link>
               </div>
             </div>
             <div className="border-t-2 border-dashed border-white/30 pt-10 lg:col-span-2 lg:grid lg:grid-cols-[1fr_1.9fr] lg:items-end lg:gap-10">
               <div className="lg:pb-10">
                 <h3 className="text-balance font-display text-[clamp(2rem,3.4vw,3.4rem)] font-extrabold leading-[0.94] tracking-[-0.035em]">Hoodie on day one. Crown at {pointsFor(findPiece("hat", "crown")!, club).toLocaleString("en")} points.</h3>
                 <p className="mt-4 max-w-md text-pretty text-lg leading-relaxed text-white/90">Your points dress your character in the 3D store, too. The three best members can stand at the entrance for everyone to see.</p>
-                <Link href="/store?wardrobe=1" className="mt-6 inline-block text-lg font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]">Try the costumes on</Link>
+                <Link href="/store?wardrobe=1" className="mt-6 inline-flex items-center gap-2 text-lg font-bold underline decoration-amber decoration-[3px] underline-offset-[6px]"><Shirt aria-hidden className="size-5 text-amber" />Try the costumes on</Link>
               </div>
               <Image src={wardrobe} alt="Five characters from the 3D store: in a hoodie, as an explorer, as a rock star, in a royal gown with a crown, and in gold with wings" sizes="(min-width: 1024px) 62vw, 100vw" className="mt-8 h-auto w-full lg:mt-0" />
             </div>
@@ -235,7 +221,7 @@ export default async function HomePage() {
         <div className="mx-auto grid max-w-[88rem] gap-x-16 gap-y-8 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1fr_1.5fr] lg:px-12">
           <div className="relative">
             <h2 id="faq-title" className="text-balance font-display text-[clamp(2.4rem,4vw,4.25rem)] font-extrabold leading-[0.92] tracking-[-0.045em]">Before you walk in</h2>
-            <p className="mt-4 max-w-sm text-ink-soft">Not in the list? <Link href="/contact" className="font-semibold text-ink underline underline-offset-4">Write to us</Link>.</p>
+            <Link href="/contact" className="btn-outline mt-6 min-h-12 px-6"><CircleHelp aria-hidden className="size-5" />Ask something else</Link>
             <Image src={claw} alt="" sizes="300px" className="mt-8 hidden w-60 lg:block" />
           </div>
           <div className="divide-y divide-line self-start border-y border-line">
@@ -255,12 +241,13 @@ export default async function HomePage() {
       <section aria-labelledby="doors-title" className="relative isolate flex min-h-[38rem] items-end overflow-hidden bg-brand text-white sm:min-h-[46rem]">
         <Image src={park} alt="The pet park at the end of the mall: a lawn with an agility course, trees and a glass roof" fill sizes="100vw" className="-z-10 object-cover object-[50%_60%]" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-t from-[#06140d] via-[#06140d]/70 via-35% to-transparent to-75%" />
+        <Image src={shopper} alt="" sizes="(min-width: 1024px) 36rem, 60vw" className="pointer-events-none absolute -bottom-6 right-[2%] h-[24rem] w-auto drop-shadow-[0_1.5rem_1.5rem_rgb(0_0_0/0.5)] max-lg:hidden lg:h-[34rem]" />
         <div className="mx-auto w-full max-w-[88rem] px-5 pb-12 sm:px-8 sm:pb-16 lg:px-12">
           <h2 id="doors-title" className="max-w-[12ch] text-balance font-display text-[clamp(3rem,8vw,8.5rem)] font-extrabold leading-[0.86] tracking-[-0.045em]">The doors are open.</h2>
           <div className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-5">
             <div className="flex flex-wrap gap-3">
-              <EnterStoreButton className="btn-yellow min-h-14 px-7 text-lg">Enter the store</EnterStoreButton>
-              <Link href="/catalog" className="inline-flex min-h-14 items-center rounded-full px-7 text-lg font-semibold ring-2 ring-white transition hover:bg-white hover:text-ink">Browse the catalog</Link>
+              <EnterStoreButton className="btn-yellow min-h-14 px-7 text-lg"><Box aria-hidden className="size-5" />Enter the store</EnterStoreButton>
+              <Link href="/catalog" className="inline-flex min-h-14 items-center gap-2 rounded-full px-7 text-lg font-semibold ring-2 ring-white transition hover:bg-white hover:text-ink"><LayoutGrid aria-hidden className="size-5" />Browse the catalog</Link>
             </div>
             <p className="max-w-sm font-medium text-white/90 pointer-coarse:hidden"><Key>W</Key><Key>A</Key><Key>S</Key><Key>D</Key> to walk, mouse to look, <Key>E</Key> to pick things up, <Key>N</Key> for the map.</p>
             <p className="hidden max-w-sm font-medium text-white/90 pointer-coarse:block">Turn your phone sideways: joystick to walk, swipe to look, tap the hand to pick things up.</p>

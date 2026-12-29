@@ -1,3 +1,4 @@
+import { revalidateLanding } from "@/lib/cache/landing";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
       result = await startRentalCheckout(db, { kind: "new", booking: parsed.data, userId: user?.id ?? null }, { provider, siteUrl: siteUrl(req) });
       expirePublicData(SHOPS_TAG);
       revalidatePath("/rent-a-shop"); // the shop now shows as "being booked"
-      revalidatePath("/");
+      revalidateLanding();
     }
     return NextResponse.json({ redirectUrl: result.redirectUrl, reference: result.reference }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

@@ -24,7 +24,7 @@ function Gate({ title, children }: { title: string; children: React.ReactNode })
   return (
     <main className="flex min-h-dvh items-center justify-center bg-cream px-5 py-12">
       <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-card ring-1 ring-line">
-        <Link href="/" className="inline-block" aria-label="WEGO SHIIIP home">
+        <Link href="/sell" className="inline-block" aria-label="WEGO SHIIIP home">
           <Image src={brandLogo} alt="" className="mx-auto h-14 w-auto" priority />
         </Link>
         <p className="mt-4 text-xs font-bold uppercase tracking-[0.16em] text-brand-light">Shop dashboard</p>

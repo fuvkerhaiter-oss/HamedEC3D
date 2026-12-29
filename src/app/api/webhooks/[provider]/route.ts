@@ -1,3 +1,4 @@
+import { revalidateLanding } from "@/lib/cache/landing";
 import { after, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { CATALOG_TAG, expirePublicData, SHOPS_TAG } from "@/lib/cache/public-data";
@@ -26,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
       expirePublicData(SHOPS_TAG);
       revalidatePath("/store");
       revalidatePath("/rent-a-shop");
-      revalidatePath("/");
+      revalidateLanding();
     }
     if (result.status === "processed") expirePublicData(CATALOG_TAG); // a failed or expired payment puts its items back in stock
     after(async () => {

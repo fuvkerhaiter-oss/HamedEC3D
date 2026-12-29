@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-/** Home page hook → booking form with the 7-day free trial. Every condition must be visible before the card page. */
-test("type a brand on the home page sign → it fills in the booking form, with the trial terms spelled out", async ({ page }) => {
-  await page.goto("/");
+/** Sellers' page hook → booking form with the 7-day free trial. Every condition must be visible before the card page. */
+test("type a brand on the sellers' page sign → it fills in the booking form, with the trial terms spelled out", async ({ page }) => {
+  await page.goto("/sell");
   await expect(page.getByRole("heading", { name: /7 days free/ })).toBeVisible();
-  // How many shops are free is written beside the view from above, at the end of the walk through the mall.
-  await page.locator(".walk").evaluate((walk) => window.scrollTo(0, walk.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+  // How many shops are free is written beside the view from above.
   await expect(page.getByText(/(All 40 shops are free|\d+ of 40 shops (is|are) free)/).first()).toBeVisible();
   await page.getByLabel("Type your brand name").fill("Pawsome Paris");
   await expect(page.getByText("Preview of a shop front with the sign “Pawsome Paris”")).toBeAttached();

@@ -1,4 +1,5 @@
 /** Shared handling for admin image uploads (route handlers). */
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { CATALOG_TAG, expirePublicData } from "../cache/public-data";
 import { NextResponse } from "next/server";
@@ -24,7 +25,7 @@ export function refreshProductPages(slug?: string | null) {
   expirePublicData(CATALOG_TAG); // new/replaced/removed photo → new URL in the catalog data at once
   revalidatePath("/catalog");
   revalidatePath("/store");
-  revalidatePath("/");
+  revalidateLanding();
   revalidatePath("/admin/products");
   revalidatePath("/admin/products/images");
   if (slug) revalidatePath(`/catalog/${slug}`);

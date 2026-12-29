@@ -3,13 +3,14 @@
 /**
  * The landing page's opening: scrolling walks through the real mall (a film of the 3D store, one shot: round the golden
  * dog in the entrance hall, through the gate, down Golden Avenue to the fountain), then the camera lifts through the
- * roof and every shop can be picked from above.
+ * roof and every shop can be picked from above. The same view from above is a section of the seller page (MallFromAbove).
  *
  * First paint is one still picture. The film downloads after the visitor's first move (tests/e2e/perf.spec.ts), can be
  * watched while it loads and follows the scroll position like a hand-held camera (./film). With "reduce motion", data
  * saver or no JavaScript the two pictures simply stand below each other (globals.css, .walk). Film and pictures share
  * one camera path, so they swap without a jump.
  */
+import { Box as Cube, Footprints, KeyRound, Map as MapIcon, ShoppingBasket } from "lucide-react";
 import { getImageProps } from "next/image";
 import Link from "@/components/SmartLink";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -18,6 +19,7 @@ import gateWide from "@/assets/home/mall/gate-wide.webp";
 import roofTall from "@/assets/home/mall/roof-tall.webp";
 import roofWide from "@/assets/home/mall/roof-wide.webp";
 import type { StoreCatalog } from "@/features/store3d/StoreScene";
+import { ROOM_CAPACITY } from "@/features/store3d/multiplayer/rooms";
 import { PawIcon } from "@/components/PawIcon";
 import { glide } from "./film/glide";
 import { openFilm, type Film } from "./film/player";
@@ -88,12 +90,11 @@ type Scene = "gate" | "hall" | "avenue" | "fountain" | "roof" | "";
 const SCENES: readonly (readonly [Scene, number, number])[] = [["gate", 0, 0.035], ["hall", 0.06, 0.2], ["avenue", 0.25, 0.44], ["fountain", 0.53, 0.66], ["roof", 0.992, 9]];
 const sceneAt = (u: number): Scene => SCENES.find(([, from, to]) => u >= from && u < to)?.[0] ?? "";
 
-export function MallWalk({ title, text, shopHref, shops, freeText, company, catalog }: {
+export function MallWalk({ title, text, shopHref, shops, company, catalog }: {
   title: string;
   text: string;
   shopHref: string;
   shops: RoofShop[];
-  freeText: string;
   /** Shoppers can meet in the store. */
   company: boolean;
   catalog: StoreCatalog;
@@ -257,8 +258,8 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
             <div className="lg:pb-2">
               <p className="max-w-md text-pretty text-sm font-medium leading-snug min-[360px]:text-[15px] sm:text-lg sm:leading-relaxed lg:text-base xl:text-lg short:hidden tiny:hidden">{text}</p>
               <div className="mt-4 flex flex-wrap gap-2 min-[360px]:gap-2.5 sm:mt-6 sm:gap-3 xl:gap-3 short:mt-0">
-                <Link href={shopHref} className="btn-dark min-h-13 whitespace-nowrap px-4 text-sm min-[360px]:px-5 min-[360px]:text-[15px] sm:px-6 sm:text-base xl:px-7">Shop pet products</Link>
-                <EnterStoreButton className="btn-yellow min-h-13 whitespace-nowrap px-4 text-sm min-[360px]:px-5 min-[360px]:text-[15px] sm:px-6 sm:text-base xl:px-7">Walk in, in 3D</EnterStoreButton>
+                <Link href={shopHref} className="btn-dark min-h-13 whitespace-nowrap px-4 text-sm min-[360px]:px-5 min-[360px]:text-[15px] sm:px-6 sm:text-base xl:px-7"><ShoppingBasket aria-hidden className="size-5" />Shop pet products</Link>
+                <EnterStoreButton className="btn-yellow min-h-13 whitespace-nowrap px-4 text-sm min-[360px]:px-5 min-[360px]:text-[15px] sm:px-6 sm:text-base xl:px-7"><Cube aria-hidden className="size-5" />Walk in, in 3D</EnterStoreButton>
               </div>
               <p className="walk-hint mt-4 flex items-center gap-2 text-sm font-semibold short:mt-2">
                 <span aria-hidden className="walk-paw"><PawIcon /></span>Keep scrolling, you&apos;re walking.
@@ -271,10 +272,10 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
           Four and a half metres of golden balloon dog, and yes, the cat rides along. Our own pet products are in the lit shelves around them.
         </Plaque>
         <Plaque on="avenue" title="Golden Avenue" note="Shops 01 to 20">
-          Twenty shops under one glass roof. Every door opens, and every one can carry a brand&apos;s own name.
+          Twenty shops under one glass roof, with real trees to sit under and a balcony full of flowers.
         </Plaque>
         <Plaque on="fountain" title="Fountain Court" note="Halfway to the pet park">
-          {company ? "A good place to meet: up to ten shoppers walk around together. " : "Take a seat, then carry on to the pet park. "}
+          {company ? `A good place to meet: up to ${ROOM_CAPACITY} shoppers walk around together. ` : "Take a seat, then carry on to the pet park. "}
           <Link href="/store?at=fountain" className="font-bold text-amber underline decoration-2 underline-offset-4">Start from here in 3D</Link>
         </Plaque>
 
@@ -288,10 +289,10 @@ export function MallWalk({ title, text, shopHref, shops, freeText, company, cata
             <path d={ROUTE_PATH} fill="none" stroke="#0d0f0e" strokeWidth="2.6" strokeLinecap="round" strokeDasharray=".1 5.5" />
             <circle ref={dot} r="6" fill="#c2281d" stroke="#fff" strokeWidth="2.4" transform={routeAt(0)} />
           </svg>
-          <a href="#brands" className="pointer-events-auto mt-2 block text-right text-sm font-bold [text-shadow:0_0_8px_#fff,0_0_2px_#fff] hover:underline">Skip the walk</a>
+          <a href="#in-stock" className="pointer-events-auto mt-2 block text-right text-sm font-bold [text-shadow:0_0_8px_#fff,0_0_2px_#fff] hover:underline">Skip the walk</a>
         </div>
 
-        <RoofView ref={roof} shops={shops} freeText={freeText} kind={kind} box={box} load={moved || plain} />
+        <RoofView ref={roof} shops={shops} kind={kind} box={box} load={moved || plain} />
       </section>
     </div>
   );
@@ -323,7 +324,36 @@ function Plaque({ on, title, note, children }: { on: Scene; title: string; note:
 }
 
 /** The mall without its roof: point at a shop, then rent it or walk there. */
-function RoofView({ ref, shops, freeText, kind, box, load }: { ref: React.Ref<HTMLDivElement>; shops: RoofShop[]; freeText: string; kind: RoofPicture | null; box: Box | null; load: boolean }) {
+/** The view from above on its own, for brands picking a place (/sell). Loads its picture when it comes near. */
+export function MallFromAbove({ shops, freeText }: { shops: RoofShop[]; freeText: string }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ kind: RoofPicture; box: Box } | null>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const measure = () => {
+      const kind: RoofPicture = window.matchMedia(TALL).matches ? "tall" : "wide";
+      setAt({ kind, box: roofBox(kind, el.clientWidth, el.clientHeight) });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const io = new IntersectionObserver(([e]) => e?.isIntersecting && (setNear(true), io.disconnect()), { rootMargin: "600px" });
+    io.observe(el);
+    return () => {
+      ro.disconnect();
+      io.disconnect();
+    };
+  }, []);
+  return (
+    <div className="relative h-[100svh] min-h-[38rem] overflow-hidden bg-amber text-ink">
+      <RoofView ref={frame} shops={shops} freeText={freeText} kind={at?.kind ?? null} box={at?.box ?? null} load={near} />
+    </div>
+  );
+}
+
+/** `freeText` = the words for brands: how many shops are free. Without it: for shoppers looking around. */
+function RoofView({ ref, shops, freeText, kind, box, load }: { ref: React.Ref<HTMLDivElement>; shops: RoofShop[]; freeText?: string; kind: RoofPicture | null; box: Box | null; load: boolean }) {
   const [over, setOver] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const shape = kind ?? "wide";
@@ -358,30 +388,29 @@ function RoofView({ ref, shops, freeText, kind, box, load }: { ref: React.Ref<HT
               onClick={() => setPicked(a.id)}
             />
           ))}
-          {marked && mark && <Pin x={marked.x} y={marked.y} s={shape === "wide" ? 1 : 0.62} text={mark.label.replace(/\D/g, "")} name={mark.brand ?? (mark.free ? "Free" : "Taken")} />}
+          {marked && mark && <Pin x={marked.x} y={marked.y} s={shape === "wide" ? 1 : 0.62} text={mark.label.replace(/\D/g, "")} name={mark.brand ?? (mark.free ? (freeText ? "Free" : "Opening soon") : "Taken")} />}
         </svg>
       </div>
 
       <div className="pointer-events-none relative mx-auto flex h-full max-w-[100rem] flex-col justify-end px-5 pb-6 sm:px-8 sm:pb-9 lg:px-12 lg:pb-11">
         <h2 className="font-display text-[clamp(2.1rem,11vw,2.9rem)] font-extrabold leading-[0.88] tracking-[-0.045em] sm:text-[clamp(2.8rem,4.8vw,5.5rem)] short:!text-[2rem]">
-          <span className="block">{shops.length} shops.</span> <span className="block">One roof.</span> <span className="block">We took it off.</span>
+          {freeText ? <><span className="block">Pick your</span> <span className="block">place in</span> <span className="block">the mall.</span></> : <><span className="block">{shops.length} shops.</span> <span className="block">One roof.</span> <span className="block">We took it off.</span></>}
         </h2>
         <div className="pointer-events-auto mt-4 w-full max-w-sm sm:min-h-[8.75rem] lg:max-w-xs xl:max-w-sm short:mt-2 short:min-h-0 short:max-w-none short:text-sm" aria-live="polite">
           {shown ? (
             <>
               <p className="font-display text-2xl leading-tight">{shown.brand ?? shown.label}</p>
-              <p className="mt-0.5 font-medium">{shown.brand ? `${shown.label}, ` : ""}{shown.where}. {shown.size}{shown.brand ? "" : shown.free ? ", free to rent" : ", taken right now"}.</p>
+              <p className="mt-0.5 font-medium">{shown.brand ? `${shown.label}, ` : ""}{shown.where}. {freeText ? <>{shown.size}{shown.brand ? "" : shown.free ? ", free to rent" : ", taken right now"}.</> : shown.brand ? "Come in and look around." : "A new shop opens here soon."}</p>
               <div className="mt-3.5 flex flex-wrap gap-2.5">
-                {shown.free && <Link href={`/rent-a-shop?shop=${shown.id}#book`} className="btn-dark min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5">Rent this shop</Link>}
-                <Link href={`/store?shop=${shown.id}`} className="btn-outline min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5">Walk there</Link>
+                {freeText && shown.free && <Link href={`/rent-a-shop?shop=${shown.id}#book`} className="btn-dark min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5"><KeyRound aria-hidden className="size-5" />Rent this shop</Link>}
+                <Link href={`/store?shop=${shown.id}`} className="btn-outline min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5"><Footprints aria-hidden className="size-5" />Walk there</Link>
               </div>
             </>
           ) : (
             <>
-              <p className="text-pretty font-medium leading-relaxed sm:text-lg lg:text-base xl:text-lg short:!text-sm short:!leading-snug"><b>{freeText}.</b> <span className="short:hidden tiny:hidden">Pick one to see who is inside, or how big yours would be.</span></p>
+              <p className="text-pretty font-medium leading-relaxed sm:text-lg lg:text-base xl:text-lg short:!text-sm short:!leading-snug">{freeText ? <><b>{freeText}.</b> <span className="short:hidden tiny:hidden">Tap one to see where it is and how big yours would be.</span></> : <>Tap a shop to see who is inside, or take the map with you.</>}</p>
               <div className="mt-3.5 flex flex-wrap gap-2.5">
-                <a href="#brands" className="btn-dark min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5">Put my brand on one</a>
-                <Link href="/store?map=1" className="btn-outline min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5">Open the map</Link>
+                <Link href={freeText ? "/rent-a-shop#book" : "/store?map=1"} className="btn-dark min-h-12 px-4 min-[360px]:px-5 lg:px-4 xl:px-5">{freeText ? <><KeyRound aria-hidden className="size-5" />See them as a list</> : <><MapIcon aria-hidden className="size-5" />Open the map</>}</Link>
               </div>
             </>
           )}

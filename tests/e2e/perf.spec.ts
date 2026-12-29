@@ -58,12 +58,13 @@ const report = (label: string, m: Measured) =>
   console.log(`[perf] ${label}: ${(m.bytes / MB).toFixed(2)} MB, LCP ${Math.round(m.lcp)} ms, CLS ${m.cls.toFixed(3)}; largest: ${m.largest.map((l) => `${l.name} ${(l.size / 1024).toFixed(0)} KB`).join(", ")}`);
 
 test.describe("performance budgets", () => {
-  test("phone home ≤ 1.5 MB, LCP ≤ 1.5 s, CLS < 0.05, no 3D models or audio before interaction", async ({ browser }) => {
+  // Three first pages: the question, and the landing page of each side.
+  for (const path of ["/", "/shop", "/sell"]) test(`phone ${path} ≤ 1.5 MB, LCP ≤ 1.5 s, CLS < 0.05, no 3D models or audio before interaction`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
     const page = await ctx.newPage();
-    const m = await measure(page, "/");
-    report("phone home", m);
-    expect(m.models, "no 3D models on the home page before 'Enter the 3D store'").toEqual([]);
+    const m = await measure(page, path);
+    report(`phone ${path}`, m);
+    expect(m.models, "no 3D models before somebody asks for them").toEqual([]);
     expect(m.audio, "no audio before interaction").toEqual([]);
     expect(m.bytes).toBeLessThanOrEqual(BUDGETS.phoneHome.bytes);
     expect(m.lcp).toBeLessThanOrEqual(BUDGETS.phoneHome.lcp);
@@ -71,11 +72,11 @@ test.describe("performance budgets", () => {
     await ctx.close();
   });
 
-  test("desktop home ≤ 3 MB (incl. any idle prefetch), LCP ≤ 1.5 s, CLS < 0.05, no audio", async ({ browser }) => {
+  for (const path of ["/", "/shop", "/sell"]) test(`desktop ${path} ≤ 3 MB (incl. any idle prefetch), LCP ≤ 1.5 s, CLS < 0.05, no audio`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    const m = await measure(page, "/", 9000);
-    report("desktop home", m);
+    const m = await measure(page, path, 9000);
+    report(`desktop ${path}`, m);
     expect(m.audio, "no audio before interaction").toEqual([]);
     expect(m.bytes).toBeLessThanOrEqual(BUDGETS.desktopHome.bytes);
     expect(m.lcp).toBeLessThanOrEqual(BUDGETS.desktopHome.lcp);

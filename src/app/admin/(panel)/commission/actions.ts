@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -49,6 +50,7 @@ export const saveFeesAction = adminAction(
     expirePublicData(SHOPS_TAG);
     revalidatePath("/store");
     revalidatePath("/rent-a-shop");
+    revalidateLanding();
     revalidatePath("/admin/commission");
     revalidatePath("/seller", "layout");
     return { ok: true, message: next.next ? `Saved. The higher rates start on ${new Date(next.next.from).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}: renters must know 15 days before.${told ? ` We emailed ${told} renter${told === 1 ? "" : "s"}.` : ""}` : "Saved. It counts for new orders from now on." };

@@ -14,9 +14,9 @@ function trackErrors(page: Page) {
   return errors;
 }
 
-test("home page links to the store and the catalog", async ({ page }) => {
+test("shoppers' page links to the store and the catalog", async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto("/");
+  await page.goto("/shop");
   // The headline says what the store sells; shopping the catalog comes first, the 3D store is optional.
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/\bpet/i);
   await expect(page.getByRole("main").getByRole("link", { name: "Shop pet products" }).first()).toHaveAttribute("href", /^(#in-stock|\/catalog)$/);
@@ -156,10 +156,10 @@ test.describe("3D store on a phone (touch emulation)", () => {
   });
 });
 
-test("the last button of the home page opens the store too, though the hero is far out of view by then", async ({ page }) => {
+test("the last button of the shoppers' page opens the store too, though the hero is far out of view by then", async ({ page }) => {
   test.setTimeout(120_000);
   const errors = trackErrors(page);
-  await page.goto("/");
+  await page.goto("/shop");
   const enter = page.getByRole("main").getByRole("link", { name: "Enter the store" }).last();
   await enter.scrollIntoViewIfNeeded();
   await enter.click();

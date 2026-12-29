@@ -1,4 +1,5 @@
 "use server";
+import { revalidateLanding } from "@/lib/cache/landing";
 import { revalidatePath } from "next/cache";
 import { CATALOG_TAG, expirePublicData } from "@/lib/cache/public-data";
 import { redirect } from "next/navigation";
@@ -18,7 +19,7 @@ function refreshStorefront(productId?: string) {
   revalidatePath("/category/[slug]", "page");
   revalidatePath("/catalog");
   revalidatePath("/store");
-  revalidatePath("/");
+  revalidateLanding();
   revalidatePath("/admin/products");
   if (productId) revalidatePath(`/admin/products/${productId}`);
 }

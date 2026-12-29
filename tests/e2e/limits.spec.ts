@@ -31,7 +31,7 @@ const filmParts = (page: Page) => {
 };
 
 test("public pages come from the cache for an hour, files for a year", async ({ request }) => {
-  for (const path of ["/", "/store", "/club", "/contact", "/about"]) {
+  for (const path of ["/", "/shop", "/sell", "/store", "/club", "/contact", "/about"]) {
     await request.get(path);
     const r = await request.get(path);
     expect(r.status(), path).toBe(200);
@@ -60,7 +60,7 @@ test("a page view loads no other page; pointing at a link does", async ({ page }
 
 test("the film is loaded in parts, and only as far as the visitor goes", async ({ page }) => {
   const parts = filmParts(page);
-  await page.goto("/");
+  await page.goto("/shop");
   await page.mouse.move(300, 300);
   await page.mouse.wheel(0, 60);
   await expect.poll(() => parts.length, { timeout: 20_000 }).toBeGreaterThan(0);
@@ -89,7 +89,7 @@ test("Limits & savings: shows the plans, and the saving mode reaches the website
   const filmLoads = async () => {
     const visitor = await browser.newPage();
     const parts = filmParts(visitor);
-    await visitor.goto("/");
+    await visitor.goto("/shop");
     await visitor.mouse.move(300, 300);
     await visitor.mouse.wheel(0, 300);
     await visitor.waitForTimeout(3500);

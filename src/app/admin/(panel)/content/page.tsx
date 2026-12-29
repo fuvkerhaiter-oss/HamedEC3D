@@ -22,10 +22,10 @@ export default async function ContentPage() {
   const unpublishedRequired = REQUIRED_LEGAL_PAGES.filter((s) => !pages.some((p) => p.slug === s && p.status === "published"));
   return (
     <>
-      <PageHeader title="Website text" description="The homepage banner and pages like Terms or Returns. Leave a homepage field empty to keep the default text. Pages stay hidden until you publish them." />
+      <PageHeader title="Website text" description="The words on the shoppers' landing page, the bar above the menu, and pages like Terms or Returns. Leave a field empty to keep the default text. Pages stay hidden until you publish them." />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Homepage">
-          <ActionForm action={homeContentAction} submitLabel="Publish homepage content">
+        <Card title="Shoppers' landing page (/shop)">
+          <ActionForm action={homeContentAction} submitLabel="Publish these words">
             <Field label="Announcement bar" hint="Shown above the site header when set"><input name="announcement" defaultValue={h.announcement} maxLength={200} className="admin-input" /></Field>
             <Field label="Hero eyebrow"><input name="heroEyebrow" defaultValue={h.heroEyebrow} maxLength={80} placeholder="(default)" className="admin-input" /></Field>
             <Field label="Hero title"><input name="heroTitle" defaultValue={h.heroTitle} maxLength={120} placeholder="(default)" className="admin-input" /></Field>

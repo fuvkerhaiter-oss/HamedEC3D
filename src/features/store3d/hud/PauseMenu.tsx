@@ -262,7 +262,7 @@ export function PauseMenu({ touchMode, onEnter }: { touchMode: boolean; onEnter:
                 List view
               </Link>
               <Link
-                href="/"
+                href="/shop"
                 className="rounded-full border border-[#d6d5cc] bg-white px-4 py-2.5 text-center text-sm font-medium text-[#0d0f0e] transition hover:border-[#0d0f0e]"
                 onClick={(e) => {
                   const leave = useStoreUi.getState().onLeave; // homepage embed: glide back to the hero
